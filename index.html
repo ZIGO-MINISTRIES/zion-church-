@@ -159,5 +159,24 @@
 <div class="bar"><a class="pill" href="#visit">Plan your visit <i>↗</i></a></div>
 
 <script src="assets/scripts/main.js" defer></script>
+<script>
+document.addEventListener("click", function (event) {
+  const link = event.target.closest('a[href^="#"]');
+  if (!link) return;
+
+  const id = decodeURIComponent(link.getAttribute("href").slice(1));
+  const section = document.getElementById(id);
+
+  if (!section) return;
+
+  event.preventDefault();
+  section.scrollIntoView({
+    behavior: "smooth",
+    block: "start"
+  });
+
+  history.replaceState(null, "", location.pathname + location.search);
+});
+</script>
 </body>
 </html>
