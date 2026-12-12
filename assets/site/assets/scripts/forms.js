@@ -1,0 +1,244 @@
+/* Zion Miracle Harvest Church | ZIGO Ministries — UI kit: fields, forms, tables, CRUD, tabs. */
+const TONES = {
+  ok: ["approved", "paid", "active", "done", "joined", "answered", "published", "member", "true"],
+  warn: ["pending", "new", "in-progress", "contacted", "visited-again", "leader"],
+  bad: ["rejected", "failed", "inactive", "not-interested", "false"],
+  info: ["admin", "pastor", "financial", "project"]
+};
+const toneOf = (v) => { const s = String(v).toLowerCase(); return Object.keys(TONES).find((k) => TONES[k].includes(s)) || "info"; };
+const badge = (v) => h("span", { class: "badge " + toneOf(v) }, cap(v));
+
+function tabsBar(items, active, onPick, label) {
+  const bar = h("div", { class: "tabs", role: "tablist", "aria-label": label || "Sections" });
+  items.forEach((it) => bar.append(h("button", { class: "tab", type: "button", role: "tab", "aria-selected": it.id === active ? "true" : "false", onclick: () => onPick(it.id) }, it.label)));
+  return bar;
+}
+
+/* ---------- a single form field ---------- */
+async function refOptions(table) {
+  const rows = await safeList(table, { order: table === "events" ? ["starts_at", false] : null, limit: 500 });
+  const lab = (r) => table === "profiles" ? r.full_name + (r.member_no ? " (" + r.member_no + ")" : "") : table === "events" ? r.title : r.name || r.title || r.id;
+  return rows.map((r) => [r.id, lab(r)]).sort((a, b) => a[1].localeCompare(b[1]));
+}
+function buildField(d, value, opts) {
+  opts = opts || {};
+  const id = "f" + Math.random().toString(36).slice(2, 8);
+  let control, get;
+  const dis = !!d.readonly;
+  if (d.t === "bool") {
+    control = h("input", { type: "checkbox", id, checked: !!value, disabled: dis });
+    get = () => control.checked;
+    const row = h("label", { class: "check", for: id }, control, h("span", null, d.l));
+    return { wrap: h("div", { class: "field" }, row, d.help ? h("p", { class: "help" }, d.help) : null), get, control };
+  }
+  if (d.t === "textarea") { control = h("textarea", { id, rows: d.rows || 4, maxLength: 3000, placeholder: d.ph || "", disabled: dis }); control.value = value || ""; get = () => control.value.trim(); }
+  else if (d.t === "select") {
+    control = h("select", { id, disabled: dis });
+    (d.options || []).forEach((o) => control.append(h("option", { value: o, selected: o === value }, o === "" ? "None" : cap(o))));
+    if (!value && d.placeholderOption) control.prepend(h("option", { value: "", selected: true }, d.placeholderOption));
+    get = () => control.value;
+  } else if (d.t === "ref") {
+    control = h("select", { id, disabled: dis }, h("option", { value: "" }, "Loading…"));
+    refOptions(d.ref).then((opts) => {
+      clear(control);
+      control.append(h("option", { value: "" }, d.req ? "Choose…" : "None"));
+      opts.forEach(([v, l]) => control.append(h("option", { value: v, selected: v === value }, l)));
+      if (value) control.value = value;
+    });
+    get = () => control.value || null;
+  } else if (d.t === "number") { control = h("input", { id, type: "number", step: "any", min: "0", disabled: dis }); control.value = value == null ? "" : value; get = () => control.value === "" ? null : Number(control.value); }
+  else if (d.t === "date") { control = h("input", { id, type: "date", disabled: dis }); control.value = value ? String(value).slice(0, 10) : ""; get = () => control.value || null; }
+  else if (d.t === "datetime") { control = h("input", { id, type: "datetime-local", disabled: dis }); control.value = toLocalInput(value); get = () => fromLocalInput(control.value); }
+  else {
+    control = h("input", { id, type: d.t === "email" ? "email" : d.t === "tel" ? "tel" : d.t === "url" ? "url" : "text", maxLength: 300, placeholder: d.ph || "", disabled: dis, autocomplete: d.ac || "off" });
+    control.value = value || ""; get = () => control.value.trim();
+  }
+  const kids = [h("label", { for: id }, d.l + (d.req ? " *" : "")), control];
+  if (d.upload && DB.mode !== "none") {
+    const pick = h("input", { type: "file", hidden: true });
+    const btn = h("button", { class: "btn soft sm", type: "button", onclick: () => pick.click() }, icon("download", 14), "Upload a file");
+    pick.addEventListener("change", async () => {
+      if (!pick.files[0]) return;
+      btn.disabled = true;
+      try { control.value = await DB.upload(pick.files[0], d.k); toast("File uploaded", "ok"); } catch (e) { toast(e.message || "Upload failed", "bad"); }
+      btn.disabled = false;
+    });
+    kids.push(h("div", { class: "upload-row" }, btn, pick));
+  }
+  if (d.help) kids.push(h("p", { class: "help" }, d.help));
+  return { wrap: h("div", { class: "field" }, kids), get, control };
+}
+
+/* A form built from field definitions. Returns { el, values(), validate() }. */
+function buildForm(fields, values, o) {
+  o = o || {};
+  const built = fields.map((d) => { const v = (values || {})[d.k]; return { d, f: buildField(d, v === undefined ? d.def : v, o) }; });
+  const el = h("form", { class: "form-grid", novalidate: true });
+  built.forEach(({ d, f }) => { const w = f.wrap; if (d.t === "textarea" || d.wide) w.classList.add("full"); el.append(w); });
+  const values_ = () => { const out = {}; built.forEach(({ d, f }) => { out[d.k] = f.get(); }); return out; };
+  const validate = () => {
+    let ok = true;
+    built.forEach(({ d, f }) => {
+      const v = f.get();
+      const bad = d.req && (v === "" || v === null || v === undefined || v === false && d.t !== "bool");
+      f.wrap.classList.toggle("invalid", !!bad);
+      if (bad) ok = false;
+    });
+    return ok;
+  };
+  return { el, values: values_, validate };
+}
+
+/* ---------- public forms (database first, WhatsApp as a fallback) ---------- */
+function formSuccess(title, text, extra) {
+  return h("div", { class: "card success", role: "status" }, h("div", { class: "ok-dot" }, icon("check", 22)), h("h3", null, title), h("p", null, text), extra || null);
+}
+function publicForm(cfg) {
+  const me = DB.profile;
+  const pre = (d) => d.k === "name" && me ? me.full_name : d.k === "phone" && me ? me.phone : d.k === "email" && me ? me.email : "";
+  const fields = cfg.fields.map((d) => Object.assign({}, d, { ac: d.k === "name" ? "name" : d.k === "phone" ? "tel" : d.k === "email" ? "email" : "off" }));
+  const form = buildForm(fields, Object.fromEntries(fields.map((d) => [d.k, pre(d)])));
+  const status = h("p", { class: "note", role: "status" });
+  const consent = cfg.consent ? buildField({ k: "_c", l: cfg.consent, t: "bool" }, false) : null;
+  const send = h("button", { class: "btn primary", type: "submit" }, cfg.submit || "Send", icon("arrow", 16));
+  const root = h("div");
+  const box = h("form", { class: "card form-card", novalidate: true });
+  if (cfg.heading) box.append(h("h3", null, cfg.heading));
+  if (cfg.intro) box.append(h("p", { class: "muted" }, cfg.intro));
+  box.append(form.el);
+  if (consent) box.append(consent.wrap);
+  box.append(h("div", { class: "row" }, send), status);
+  if (DB.mode === "none") box.append(h("p", { class: "help" }, "Your message will open in WhatsApp so it reaches the church team."));
+  box.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    status.textContent = "";
+    if (!form.validate()) { status.textContent = "Please fill in the highlighted fields."; return; }
+    if (consent && !consent.get()) { status.textContent = "Please tick the box to continue."; consent.wrap.classList.add("invalid"); return; }
+    const vals = form.values();
+    send.disabled = true;
+    try {
+      let via = "db";
+      try { await DB.insert(cfg.table || "requests", cfg.row(vals)); }
+      catch (err) {
+        if (err.message === "no-backend") { via = "wa"; window.open(waLink(cfg.wa(vals)), "_blank", "noopener"); }
+        else throw err;
+      }
+      root.replaceChildren(formSuccess(cfg.successTitle || "Thank you", via === "wa" ? "WhatsApp has opened with your message. Please press send there so it reaches us." : (cfg.success || "We have received your message and will be in touch soon."), cfg.after || null));
+      if (via === "db") toast("Sent", "ok");
+    } catch (err) {
+      console.error(err);
+      status.textContent = "Sorry, something went wrong. Please try again or message us on WhatsApp.";
+      send.disabled = false;
+    }
+  });
+  root.append(box);
+  return root;
+}
+/* Shortcut for the common "contact the church" request (stored in the requests inbox). */
+function requestForm(kind, o) {
+  o = o || {};
+  const fields = [f("name", "Your name", "text", { req: 1 }), f("phone", "Phone", "tel", { req: !o.noPhoneRequired }), f("email", "Email (optional)", "email")].concat(o.fields || [], [f("details", o.messageLabel || "Message", "textarea", { rows: 4 })]);
+  return publicForm({
+    heading: o.heading, intro: o.intro, fields, submit: o.submit, consent: o.consent || "I agree that the church team may contact me about this.",
+    row: (v) => { const extra = (o.fields || []).map((d) => d.l + ": " + (v[d.k] || "-")).join("\n"); return { kind, name: v.name, phone: v.phone, email: v.email, details: (o.prefix || "") + (extra ? extra + "\n\n" : "") + (v.details || ""), status: "new", profile_id: DB.user ? DB.user.id : null }; },
+    wa: (v) => (o.prefix || "") + (KIND_LABEL[kind] || "Request") + " — " + v.name + "\nPhone: " + v.phone + (v.email ? "\nEmail: " + v.email : "") + "\n" + (o.fields || []).map((d) => d.l + ": " + (v[d.k] || "-")).join("\n") + "\n\n" + (v.details || ""),
+    success: o.success, successTitle: o.successTitle, after: o.after
+  });
+}
+
+/* ---------- tables ---------- */
+function cellValue(d, v, refMap) {
+  if (v === null || v === undefined || v === "") return "—";
+  if (d.t === "bool") return v ? "Yes" : "No";
+  if (d.t === "date") return fmtDate(v);
+  if (d.t === "datetime") return fmtDateTime(v);
+  if (d.t === "ref") return (refMap[d.ref] && refMap[d.ref][v]) || "—";
+  if (d.t === "url") return h("a", { href: v, target: "_blank", rel: "noopener" }, "Open link");
+  if (d.t === "number" && /amount|raised|goal/.test(d.k)) return money(v);
+  if (d.t === "select" && /status|role|kind|audience/.test(d.k)) return badge(KIND_LABEL[v] || v);
+  const s = String(v);
+  return s.length > 90 ? s.slice(0, 90) + "…" : s;
+}
+const colDef = (res, k) => res.fields.find((x) => x.k === k) || (k === "created_at" ? { k, l: "Date", t: "datetime" } : k === "member_no" ? { k, l: "Member no.", t: "text" } : { k, l: cap(k), t: "text" });
+
+/* ---------- generic CRUD view ---------- */
+function crud(key, o) {
+  o = o || {};
+  const res = RES[key];
+  const root = h("div", { class: "crud" });
+  const cols = (o.cols || res.list).map((k) => colDef(res, k));
+  const canAdd = o.canAdd !== false, canEdit = o.canEdit !== false, canDelete = o.canDelete !== false;
+  let rows = [], refMap = {}, query = "", statusPick = "all";
+  const statusField = res.fields.find((x) => x.k === "status" && x.t === "select");
+  const search = h("input", { type: "search", placeholder: "Search…", "aria-label": "Search " + res.label, oninput: debounce((e) => { query = e.target.value.toLowerCase(); draw(); }, 150) });
+  const pick = statusField ? h("select", { "aria-label": "Filter by status", onchange: (e) => { statusPick = e.target.value; draw(); } }, h("option", { value: "all" }, "All statuses"), statusField.options.map((x) => h("option", { value: x }, cap(x)))) : null;
+  const count = h("span", { class: "muted small" });
+  const tools = h("div", { class: "toolbar" }, h("div", { class: "search-box" }, icon("search", 16), search), pick, count, h("span", { class: "grow" }), o.toolbar || null,
+    h("button", { class: "btn soft sm", type: "button", onclick: () => saveFile(key + ".csv", toCSV(filtered(), cols.map((c) => ({ k: c.k, l: c.l }))), "text/csv") }, icon("download", 14), "Export CSV"),
+    canAdd ? h("button", { class: "btn primary sm", type: "button", onclick: () => openForm(null) }, icon("plus", 14), "Add " + res.singular.toLowerCase()) : null);
+  const wrap = h("div", { class: "tbl-wrap" });
+  root.append(o.title ? h("h3", { class: "crud-title" }, o.title) : null, tools, wrap);
+
+  const filtered = () => rows.filter((r) => (statusPick === "all" || r.status === statusPick) && (!query || (res.search || cols.map((c) => c.k)).some((k) => String(r[k] == null ? "" : r[k]).toLowerCase().includes(query)) || cols.some((c) => c.t === "ref" && String((refMap[c.ref] || {})[r[c.k]] || "").toLowerCase().includes(query))));
+  function draw() {
+    const list = filtered();
+    count.textContent = list.length + " of " + rows.length;
+    clear(wrap);
+    if (!list.length) { wrap.append(h("div", { class: "empty" }, h("p", null, rows.length ? "Nothing matches your search." : "Nothing here yet."))); return; }
+    const head = h("tr", null, cols.map((c) => h("th", { scope: "col" }, c.l)), h("th", { scope: "col", class: "actions-col" }, "Actions"));
+    const body = list.map((r) => {
+      const acts = h("td", { class: "actions-col" });
+      (o.actions || []).forEach((a) => { if (!a.show || a.show(r)) acts.append(h("button", { class: "btn soft sm", type: "button", onclick: async () => { try { await a.fn(r, load); } catch (e) { toast(e.message || "Failed", "bad"); } } }, a.label)); });
+      if (canEdit) acts.append(h("button", { class: "icon-btn", type: "button", "aria-label": "Edit", title: "Edit", onclick: () => openForm(r) }, icon("edit", 16)));
+      if (canDelete) acts.append(h("button", { class: "icon-btn danger", type: "button", "aria-label": "Delete", title: "Delete", onclick: () => del(r) }, icon("trash", 16)));
+      return h("tr", null, cols.map((c) => h("td", { "data-label": c.l }, cellValue(c, r[c.k], refMap))), acts);
+    });
+    wrap.append(h("table", { class: "tbl" }, h("thead", null, head), h("tbody", null, body)));
+  }
+  async function del(r) {
+    if (!(await confirmBox("Delete this " + res.singular.toLowerCase() + "? This cannot be undone."))) return;
+    try { await DB.remove(key, r.id); toast("Deleted", "ok"); load(); } catch (e) { toast(e.message || "Could not delete", "bad"); }
+  }
+  function openForm(row) {
+    const hiddenDefaults = Object.assign({}, o.defaults || {});
+    const fields = res.fields.filter((d) => !(o.hideFields || []).includes(d.k) && !(d.hidden && (hiddenDefaults[d.k] !== undefined || row)))
+      .filter((d) => !(d.hidden && !row && hiddenDefaults[d.k] === undefined && false))
+      .map((d) => Object.assign({}, d, { readonly: d.readonly || (d.adminOnly && !DB.isAdmin()) }));
+    const visible = fields.filter((d) => !d.hidden);
+    const form = buildForm(visible, row || hiddenDefaults);
+    const err = h("p", { class: "note bad-text", role: "alert" });
+    const save = h("button", { class: "btn primary", type: "submit" }, row ? "Save changes" : "Add " + res.singular.toLowerCase());
+    const m = modal({ title: (row ? "Edit " : "Add ") + res.singular.toLowerCase(), wide: visible.length > 6, body: h("form", { novalidate: true, onsubmit: async (e) => {
+      e.preventDefault(); err.textContent = "";
+      if (!form.validate()) { err.textContent = "Please fill in the highlighted fields."; return; }
+      const vals = Object.assign({}, hiddenDefaults, form.values());
+      visible.forEach((d) => { if (d.readonly) delete vals[d.k]; });
+      save.disabled = true;
+      try {
+        if (row) await DB.update(key, row.id, vals); else await DB.insert(key, Object.assign({}, vals));
+        m.close(); toast("Saved", "ok"); load(); if (o.afterSave) o.afterSave();
+      } catch (ex) { console.error(ex); err.textContent = ex.message || "Could not save"; save.disabled = false; }
+    } }, form.el, err, h("div", { class: "row end" }, h("button", { class: "btn ghost", type: "button", onclick: () => m.close() }, "Cancel"), save)) });
+  }
+  async function load() {
+    clear(wrap); wrap.append(h("div", { class: "empty" }, h("p", null, "Loading…")));
+    try {
+      rows = await DB.list(key, { filter: o.filter, order: o.order || res.order });
+      const refs = [...new Set(cols.filter((c) => c.t === "ref").map((c) => c.ref))];
+      for (const r of refs) { refMap[r] = Object.fromEntries(await refOptions(r)); }
+      draw();
+    } catch (e) { console.error(e); clear(wrap); wrap.append(h("div", { class: "empty" }, h("p", { class: "bad-text" }, "Could not load this list. " + (e.message || "")))); }
+  }
+  root.reload = load;
+  load();
+  return root;
+}
+
+/* ---------- misc small components ---------- */
+function emptyState(title, text, action) { return h("div", { class: "empty card" }, h("h3", null, title), text ? h("p", null, text) : null, action || null); }
+function ctaBtn(c) {
+  const a = h("a", { class: "btn " + (c.kind || "primary") }, c.label, icon(c.icon || "arrow", 16));
+  if (c.wa) { a.href = waLink(c.wa); a.target = "_blank"; a.rel = "noopener noreferrer"; }
+  else { a.href = c.href; if (/^https?:/.test(c.href)) { a.target = "_blank"; a.rel = "noopener noreferrer"; } }
+  return a;
+}
