@@ -5,6 +5,7 @@ const ADMIN = [
   ["visitors", "Visitors and follow-up", "users", "People", false],
   ["attendance", "Attendance", "check", "People", false],
   ["members", "Members", "user", "People", true],
+  ["registrations", "Pending registrations", "users", "People", true],
   ["roles", "Roles and access", "id", "People", true],
   ["volunteers", "Volunteers", "gift", "People", false],
   ["requests", "Requests inbox", "chat", "Care", false],
@@ -33,10 +34,11 @@ function adminPage(sub) {
   const groups = [...new Set(ADMIN.map((x) => x[3]))];
   const side = h("nav", { class: "app-side", "aria-label": "Administration" }, h("div", { class: "who" }, h("b", null, me.full_name), h("small", null, cap(me.role) + " · " + me.member_no)),
     groups.map((g) => [h("h4", null, g), ADMIN.filter((x) => x[3] === g && (!x[4] || DB.isAdmin()) &&
-(x[0] !== "roles" || me.role === "admin")).map(([id, label, ico]) => h("a", { href: "#admin/" + id, "aria-current": id === cur[0] ? "page" : null }, icon(ico, 18), label))]),
+(x[0] !== "roles" || me.role === "admin") &&
+(x[0] !== "registrations" || canReviewRegistrations())).map(([id, label, ico]) => h("a", { href: "#admin/" + id, "aria-current": id === cur[0] ? "page" : null }, icon(ico, 18), label))]),
     h("h4", null, "Account"), h("a", { href: "#portal" }, icon("user", 18), "My member portal"));
   const main = h("div", { class: "app-main" }, h("h1", null, cur[1]));
- if ((cur[4] && !DB.isAdmin()) || (cur[0] === "roles" && me.role !== "admin")) main.append(h("div", { class: "card pastel-butter" }, h("h3", null, "Restricted access"), h("p", null, "Your role (" + cap(me.role) + ") cannot open this section.")));
+ if ((cur[4] && !DB.isAdmin()) || (cur[0] === "roles" && me.role !== "admin") || (cur[0] === "registrations" && !canReviewRegistrations())) main.append(h("div", { class: "card pastel-butter" }, h("h3", null, "Restricted access"), h("p", null, "Your role (" + cap(me.role) + ") cannot open this section.")));
   else main.append(ADMIN_VIEWS[cur[0]]());
   side.id = "admin-section-navigation";
   const toggle = h("button", { class: "btn ghost admin-nav-toggle", type: "button", "aria-controls": side.id, "aria-expanded": "false" }, "Administration menu");
@@ -447,7 +449,90 @@ function createMemberAccountModal(onSaved) {
   modal({ title: "Add new member", wide: true, body: form, onClose: () => { closed = true; password.value = ""; result.querySelectorAll("input").forEach(el => el.value = ""); clear(result); } });
 }
 
+/* ---------- secure public registration review ---------- */
+function canReviewRegistrations() {
+  return DB.mode === "supabase" && !!DB.user && DB.role() === "admin" &&
+    DB.profile?.status === "active" && DB.accountAccess?.access_allowed === true &&
+    typeof DB.accounts?.getPending === "function" && typeof DB.accounts?.review === "function";
+}
+function registrationReviewView() {
+  const root = h("div", { class: "stack" });
+  if (!canReviewRegistrations()) {
+    root.append(h("p", { role: "alert" }, "Administrator access required."));
+    return root;
+  }
+  const actor = DB.user.id;
+  const allowed = () => canReviewRegistrations() && DB.user?.id === actor;
+  const status = h("p", { class: "note", role: "status", "aria-live": "polite" });
+  const list = h("div", { class: "stack" });
+  let busy = false;
+  const refresh = h("button", { type: "button", class: "btn soft", onclick: () => load() }, "Refresh registrations");
+  root.append(h("div", { class: "card" },
+    h("h3", null, "Review public registrations"),
+    h("p", null, "New applicants remain inactive until approved. Approval requires a verified email. Rejection keeps the account inactive and removes it from the pending queue."), refresh, status), list);
+  function setBusy(value) {
+    busy = value; refresh.disabled = value;
+    list.querySelectorAll("button").forEach(b => { b.disabled = value || b.dataset.blocked === "true"; });
+  }
+  function deny() { clear(list); status.textContent = "Administrator session changed. Sign in again."; }
+  async function fetchRows() {
+    if (!allowed()) { deny(); return; }
+    const rows = await DB.accounts.getPending();
+    if (!allowed()) { deny(); return; }
+    if (!Array.isArray(rows)) throw new Error("Unexpected registration response");
+    clear(list);
+    status.textContent = rows.length + " pending registration(s).";
+    if (!rows.length) list.append(h("div", { class: "card" }, h("p", null, "No pending registrations.")));
+    for (const r of rows) {
+      const verified = r.email_verified === true;
+      const validId = typeof r.profile_id === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(r.profile_id) && r.profile_id !== actor;
+      const approve = h("button", { type: "button", class: "btn primary", onclick: () => review(r, "approve") }, "Approve");
+      const reject = h("button", { type: "button", class: "btn ghost", onclick: () => review(r, "reject") }, "Reject");
+      approve.dataset.blocked = String(!verified || !validId);
+      reject.dataset.blocked = String(!validId);
+      approve.disabled = busy || !verified || !validId; reject.disabled = busy || !validId;
+      const requested = new Date(r.requested_at || "");
+      list.append(h("div", { class: "card stack" },
+        h("h3", null, r.full_name || "Applicant"),
+        h("p", null, "Membership ID: " + (r.member_no || "—")),
+        h("p", null, "Email: " + (r.email || "—")),
+        h("p", null, "Phone: " + (r.phone || "—")),
+        h("p", null, "Church: " + (r.church_location || "—")),
+        h("p", null, "Requested: " + (Number.isNaN(requested.getTime()) ? "—" : requested.toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) + " IST")),
+        h("p", { class: "note" }, verified ? "Email verified" : "Email not verified — approval unavailable"),
+        h("div", { class: "row end" }, reject, approve)));
+    }
+  }
+  async function load() {
+    if (busy) return;
+    setBusy(true); clear(list); status.textContent = "Loading registrations…";
+    try { await fetchRows(); }
+    catch (_) { clear(list); status.textContent = "Unable to load registrations. Check access or refresh."; }
+    finally { setBusy(false); }
+  }
+  async function review(r, decision) {
+    if (busy || !allowed() || !r.profile_id || r.profile_id === actor || (decision === "approve" && r.email_verified !== true)) return;
+    setBusy(true);
+    try {
+      const label = decision === "approve" ? "Approve" : "Reject";
+      if (!(await confirmBox(label + " registration for " + (r.member_no || "this applicant") + "?", label))) return;
+      if (!allowed()) { deny(); return; }
+      status.textContent = "Submitting decision…";
+      const result = await DB.accounts.review(r.profile_id, decision);
+      if (!allowed()) { deny(); return; }
+      if (result === false || result?.success === false) throw new Error("Decision unsuccessful");
+      await fetchRows();
+      if (allowed()) toast("Review submitted. Pending queue refreshed.", "ok");
+    } catch (_) {
+      clear(list); status.textContent = "Review could not be confirmed. Refresh the queue before retrying.";
+    } finally { setBusy(false); }
+  }
+  load();
+  return root;
+}
+
 const ADMIN_VIEWS = {
+  registrations: registrationReviewView,
   dashboard: dashboardView,
   visitors: () => h("div", { class: "stack" }, tabbed2([{ id: "pipe", label: "Pipeline", render: pipeline }, { id: "all", label: "All visitors", render: () => crud("visitors", { actions: [{ label: "Notes", fn: async (r, reload) => followupModal(r, reload) }] }) }])),
   attendance: attendancePanel,
