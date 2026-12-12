@@ -288,6 +288,20 @@ const eventActions = [{ label: "Registrations", fn: async (e) => {
   modal({ title: "Registered for " + e.title + " (" + rows.length + ")", wide: true, body: h("div", null, rows.length ? h("div", { class: "list-card" }, rows.map((r) => h("div", { class: "list-row" }, h("div", null, h("b", null, r.name), h("small", null, r.phone || "")), h("small", null, fmtDate(r.created_at))))) : h("p", { class: "muted" }, "Nobody has registered yet."),
     rows.length ? h("div", { class: "row end" }, h("button", { class: "btn soft sm", type: "button", onclick: () => saveFile("registrations-" + e.id + ".csv", toCSV(rows, [{ k: "name", l: "Name" }, { k: "phone", l: "Phone" }, { k: "created_at", l: "Registered" }]), "text/csv") }, "Export CSV")) : null) });
 } }];
+function ministryContactControl(slug) {
+  const output = h('span', {class:'small', 'aria-live':'polite'});
+  const button = h('button', {class:'btn soft sm', type:'button', onclick:async () => {
+    if (output.textContent) { output.textContent = ''; button.textContent = 'View leader contact'; return; }
+    button.disabled = true;
+    try {
+      const phone = await DB.getMinistryLeaderPhone(slug);
+      output.textContent = phone || 'No contact number recorded.';
+    } catch (e) { output.textContent = 'Contact unavailable or access denied.'; }
+    finally { button.disabled = false; button.textContent = 'Hide contact'; }
+  }}, 'View leader contact');
+  return h('div', {class:'row'}, button, output);
+}
+
 function leaderMinistryMembersView() {
   const root = h('div', {class:'stack'}, h('p', null, 'Loading assigned ministries…'));
   async function load() {
@@ -323,7 +337,7 @@ function leaderMinistryMembersView() {
                 result.append(h('p', null, person.full_name + ' · ' + person.member_no), add);
               } catch(e) { result.textContent = e.message; } finally { search.disabled = false; }
             }}, 'Find member');
-            panel.replaceChildren(h('h3', null, m.name), h('div', {class:'row'}, number, search), result);
+            panel.replaceChildren(h('h3', null, m.name), ministryContactControl(m.slug), h('div', {class:'row'}, number, search), result);
             for (const person of names) {
               const record = memberships.find(a => a.profile_id === person.profile_id && a.role === 'member');
               const remove = record && person.ministry_role === 'member' ? h('button', {class:'btn ghost sm', type:'button', onclick:async () => {
@@ -370,6 +384,12 @@ const ADMIN_VIEWS = {
   sermons: () => crud("sermons"),
   media: () => crud("media_items"),
    ministries: () => crud("ministries", {
+    actions: [{ label: "View leader contact", fn: async (r) => {
+      try {
+        const phone = await DB.getMinistryLeaderPhone(r.slug);
+        await confirmBox(phone ? "Leader contact: " + phone : "No contact number recorded.", "Close");
+      } catch (e) { toast("Contact unavailable or access denied.", "bad"); }
+    }}],
     canDelete: DB.profile.role === "admin",
     hideFields: ["leader_phone"],
     cols: [
