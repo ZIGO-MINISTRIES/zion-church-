@@ -303,12 +303,19 @@ const DB = (() => {
       if (mode === "demo") { store.session = null; saveStore(); } else if (mode === "supabase") await sb.auth.signOut();
       state.user = null; state.profile = null; emit();
     },
-    async resetPassword(email) {
-      if (mode === "demo") return;
-      if (mode !== "supabase") throw new Error("Not available yet.");
-      const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.href.split("#")[0] });
-      if (error) throw error;
-    }
+   async resetPassword(email) {
+  if (mode === "demo") return;
+  if (mode !== "supabase") throw new Error("Not available yet.");
+  const { error } = await sb.auth.resetPasswordForEmail(email, {
+    redirectTo: "https://zigoministries.org/"
+  });
+  if (error) throw error;
+},
+async updatePassword(password) {
+  if (mode !== "supabase") throw new Error("Not available yet.");
+  const { error } = await sb.auth.updateUser({ password });
+  if (error) throw error;
+}
   };
   const role = () => (state.profile && state.profile.role) || null;
   return {
