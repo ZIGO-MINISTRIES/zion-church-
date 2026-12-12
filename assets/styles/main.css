@@ -573,3 +573,13 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: #7b6fd0
   .card.media-card, .card.gal { padding: 0; }
   .card.tile { padding-bottom: 46px; }
 }
+
+/* Collapsible administration navigation; member portal unaffected. */
+.admin-responsive-shell > .admin-nav-toggle { display: none; }
+@media (max-width: 900px) {
+  .admin-responsive-shell > .admin-nav-toggle { display: flex; width: 100%; min-height: 44px; justify-content: center; }
+  .admin-responsive-shell > .app-side { display: none; }
+  .admin-responsive-shell.admin-nav-open > .app-side { display: grid; grid-auto-flow: row; grid-auto-columns: auto; max-height: 55vh; overflow: auto; }
+  .admin-responsive-shell > .app-side .who, .admin-responsive-shell > .app-side h4 { display: block; }
+  .admin-responsive-shell > .app-side a { white-space: normal; }
+}
