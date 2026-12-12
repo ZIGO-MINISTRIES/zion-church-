@@ -1,0 +1,309 @@
+/* Zion Miracle Harvest Church | ZIGO Ministries — church administration dashboard (Phase 3).
+   Ministry leaders see the pastoral modules; pastors and administrators see everything. The database enforces the same rules. */
+const ADMIN = [
+  ["dashboard", "Dashboard", "grid", "Overview", false],
+  ["visitors", "Visitors and follow-up", "users", "People", false],
+  ["attendance", "Attendance", "check", "People", false],
+  ["members", "Members", "user", "People", true],
+  ["roles", "Roles and access", "id", "People", true],
+  ["volunteers", "Volunteers", "gift", "People", false],
+  ["requests", "Requests inbox", "chat", "Care", false],
+  ["prayers", "Prayer requests", "heart", "Care", false],
+  ["testimonies", "Testimonies", "book", "Care", false],
+  ["events", "Events", "calendar", "Programs", false],
+  ["announcements", "Announcements", "bell", "Programs", true],
+  ["notify", "Send notifications", "bell", "Programs", true],
+  ["sermons", "Sermon uploads", "video", "Media", true],
+  ["media", "Media library", "video", "Media", true],
+  ["ministries", "Ministries", "users", "Ministry", true],
+  ["cells", "Andrews cell groups", "users", "Ministry", false],
+  ["ministry_members", "Ministry members", "users", "Ministry", false],
+  ["outreach", "Outreach reports", "map", "Ministry", false],
+  ["reports", "Monthly reports", "book", "Ministry", false],
+  ["donations", "Donations", "gift", "Finance", true],
+  ["transparency", "Transparency and projects", "book", "Finance", true]
+];
+
+function adminPage(sub) {
+  if (!CONFIG.features.admin || DB.mode === "none") return backendNeeded("Church administration");
+  if (!DB.user) { returnTo = "#admin" + (sub ? "/" + sub : ""); setTimeout(() => { if (/^#(portal|admin)/.test(location.hash)) location.hash = "#login"; }, 0); return h("div", { class: "container section" }, h("p", null, "Please log in…")); }
+  if (!DB.isStaff()) return h("div", { class: "container section" }, h("div", { class: "card center-card" }, h("span", { class: "eyebrow" }, "Restricted"), h("h1", null, "Church team only"), h("p", null, "The administration dashboard is for pastors, administrators and ministry leaders. If you should have access, please ask a pastor to update your role."), h("div", { class: "cta-row" }, h("a", { class: "btn primary", href: "#portal" }, "Go to my portal"))));
+  const cur = ADMIN.find((x) => x[0] === sub) || ADMIN[0];
+  const me = DB.profile;
+  const groups = [...new Set(ADMIN.map((x) => x[3]))];
+  const side = h("nav", { class: "app-side", "aria-label": "Administration" }, h("div", { class: "who" }, h("b", null, me.full_name), h("small", null, cap(me.role) + " · " + me.member_no)),
+    groups.map((g) => [h("h4", null, g), ADMIN.filter((x) => x[3] === g && (!x[4] || DB.isAdmin())).map(([id, label, ico]) => h("a", { href: "#admin/" + id, "aria-current": id === cur[0] ? "page" : null }, icon(ico, 18), label))]),
+    h("h4", null, "Account"), h("a", { href: "#portal" }, icon("user", 18), "My member portal"));
+  const main = h("div", { class: "app-main" }, h("h1", null, cur[1]));
+  if (cur[4] && !DB.isAdmin()) main.append(h("div", { class: "card pastel-butter" }, h("h3", null, "Pastors and administrators only"), h("p", null, "Your role (" + cap(me.role) + ") cannot open this section.")));
+  else main.append(ADMIN_VIEWS[cur[0]]());
+  return h("div", { class: "container app-shell" }, side, main);
+}
+
+/* ---------- helpers ---------- */
+function barChart(items, fmt) {
+  const max = Math.max(1, ...items.map((x) => x[1]));
+  return h("div", { class: "bars" }, items.length ? items.map(([l, v]) => h("div", { class: "bar-row" }, h("span", null, l), h("div", { class: "track" }, h("i", { style: { width: Math.round(v / max * 100) + "%" } })), h("b", null, fmt ? fmt(v) : v))) : h("p", { class: "muted" }, "No data yet."));
+}
+const statGrid = (list) => h("div", { class: "stat-grid" }, list.map(([n, l]) => h("div", { class: "stat" }, h("b", null, n), h("span", null, l))));
+const weekStart = (iso) => { const d = new Date(String(iso).slice(0, 10) + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() - d.getUTCDay()); return d.toISOString().slice(0, 10); };
+const waNumber = (p) => { const d = String(p || "").replace(/\D/g, ""); return d.length === 10 ? "91" + d : d; };
+function recordModal(key, row, defaults, onSaved, title) {
+  const res = RES[key];
+  const visible = res.fields.filter((d) => !d.hidden);
+  const form = buildForm(visible, row || defaults || {});
+  const err = h("p", { class: "note bad-text", role: "alert" });
+  const m = modal({ title: title || ((row ? "Edit " : "Add ") + res.singular.toLowerCase()), wide: visible.length > 6, body: h("form", { novalidate: true, onsubmit: async (e) => {
+    e.preventDefault(); err.textContent = "";
+    if (!form.validate()) { err.textContent = "Please fill in the highlighted fields."; return; }
+    try { const vals = Object.assign({}, defaults || {}, form.values()); if (row) await DB.update(key, row.id, vals); else await DB.insert(key, vals); m.close(); toast("Saved", "ok"); if (onSaved) onSaved(); }
+    catch (ex) { err.textContent = ex.message || "Could not save"; }
+  } }, form.el, err, h("div", { class: "row end" }, h("button", { class: "btn ghost", type: "button", onclick: () => m.close() }, "Cancel"), h("button", { class: "btn primary", type: "submit" }, "Save"))) });
+}
+function askText(title, label, okLabel) {
+  return new Promise((resolve) => {
+    const ta = h("textarea", { rows: 4, maxLength: 1500 });
+    let done = false;
+    const m = modal({ title, onClose: () => { if (!done) resolve(null); }, body: h("form", { onsubmit: (e) => { e.preventDefault(); done = true; m.close(); resolve(ta.value.trim()); } }, plainField(label, ta), h("div", { class: "row end" }, h("button", { class: "btn ghost", type: "button", onclick: () => m.close() }, "Cancel"), h("button", { class: "btn primary", type: "submit" }, okLabel || "Save"))) });
+  });
+}
+const setStatus = (key, status) => async (r, reload) => { await DB.update(key, r.id, { status }); toast("Updated", "ok"); reload(); };
+
+/* ---------- visitor pipeline ---------- */
+function followupModal(v, onChange) {
+  const list = h("div"), ta = h("textarea", { rows: 3, maxLength: 1500, placeholder: "e.g. Called Ravi, he will come again on Sunday." });
+  async function load() {
+    const rows = await safeList("followups", { filter: { visitor_id: v.id }, order: ["created_at", false] });
+    clear(list); list.append(rows.length ? rows.map((r) => h("div", { class: "list-row" }, h("div", null, h("b", null, r.note), h("small", null, fmtDateTime(r.created_at) + (r.by_name ? " · " + r.by_name : ""))))) : h("p", { class: "muted" }, "No follow-up notes yet."));
+  }
+  modal({ title: "Follow-up: " + v.name, wide: true, body: h("div", { class: "stack" }, h("div", { class: "row" }, v.phone ? h("a", { class: "btn soft sm", href: "tel:" + v.phone.replace(/\s/g, "") }, icon("phone", 14), v.phone) : null, v.phone ? h("a", { class: "btn soft sm", href: "https://wa.me/" + waNumber(v.phone), target: "_blank", rel: "noopener noreferrer" }, "WhatsApp") : null), list, plainField("Add a note", ta),
+    h("div", { class: "row end" }, h("button", { class: "btn primary", type: "button", onclick: async () => { if (!ta.value.trim()) return; await DB.insert("followups", { visitor_id: v.id, note: ta.value.trim(), by_name: DB.profile.full_name }); ta.value = ""; toast("Note added", "ok"); load(); if (onChange) onChange(); } }, "Add note"))) });
+  load();
+}
+function pipeline() {
+  const root = h("div");
+  async function load() {
+    const rows = await safeList("visitors", { order: ["created_at", false] });
+    clear(root);
+    root.append(h("div", { class: "toolbar" }, h("span", { class: "muted" }, rows.length + " visitors"), h("span", { class: "grow" }), h("button", { class: "btn primary sm", type: "button", onclick: () => recordModal("visitors", null, { first_visit: todayIST(), status: "new" }, load) }, icon("plus", 14), "Register a visitor")));
+    const cols = h("div", { class: "columns" });
+    YN.forEach((st) => {
+      const list = rows.filter((r) => r.status === st);
+      cols.append(h("div", { class: "col-box" }, h("h4", null, cap(st), h("span", { class: "badge " + toneOf(st) }, list.length)),
+        list.length ? list.map((v) => h("div", { class: "mini" }, h("b", null, v.name), h("span", { class: "muted small" }, [v.location, v.first_visit ? "First visit " + fmtDate(v.first_visit) : "", v.how_heard].filter(Boolean).join(" · ")),
+          v.notes ? h("p", { class: "small", style: { margin: "6px 0 0" } }, v.notes) : null,
+          h("div", { class: "row" }, h("select", { "aria-label": "Move " + v.name, style: { width: "auto", minHeight: "36px", padding: "4px 8px" }, onchange: async (e) => { await DB.update("visitors", v.id, { status: e.target.value }); load(); } }, YN.map((x) => h("option", { value: x, selected: x === v.status }, cap(x)))), h("button", { class: "btn soft sm", type: "button", onclick: () => followupModal(v, load) }, "Notes"), v.phone ? h("a", { class: "icon-btn", href: "tel:" + v.phone.replace(/\s/g, ""), "aria-label": "Call " + v.name }, icon("phone", 16)) : null))) : h("p", { class: "muted small" }, "Nobody here.")));
+    });
+    root.append(cols);
+  }
+  load();
+  return root;
+}
+
+/* ---------- attendance marking ---------- */
+function attendancePanel() {
+  const root = h("div", { class: "stack" });
+  const date = h("input", { type: "date", value: todayIST() });
+  const svc = h("select", null, D.schedule.map((s) => h("option", { value: t(s.nameKey) + "|" + (s.online ? "Online" : D.locations[s.loc].name) }, t(s.nameKey) + " · " + t("day." + s.day))), h("option", { value: "Special service|" }, "Special service"));
+  const num = h("input", { type: "text", placeholder: "Member number or scanned code (e.g. ZMHC-000101)", autocomplete: "off", "aria-label": "Member number" });
+  const guest = h("input", { type: "text", placeholder: "Guest name", maxLength: 120, "aria-label": "Guest name" });
+  const msg = h("p", { class: "note", role: "status" });
+  const recent = h("div"), summary = h("div"), table = h("div");
+  const parts = () => svc.value.split("|");
+  async function mark(row, label) {
+    const [service, location] = parts();
+    const ex = await safeList("attendance", { filter: { service_date: date.value, service } });
+    if (row.profile_id && ex.some((x) => x.profile_id === row.profile_id)) { msg.textContent = label + " is already marked present."; msg.className = "note"; return; }
+    await DB.insert("attendance", Object.assign({ service_date: date.value, service, location, marked_by: DB.profile.full_name, guest_name: "", profile_id: null }, row));
+    msg.textContent = label + " marked present."; msg.className = "note"; toast("Marked present", "ok"); refresh();
+  }
+  async function markMember() {
+    const code = num.value.trim().toUpperCase().replace(/^ZMHC\|/, "");
+    if (!code) return;
+    const p = (await safeList("profiles", { filter: { member_no: code } }))[0];
+    if (!p) { msg.textContent = "No member found with number " + code + "."; msg.className = "note bad-text"; return; }
+    try { await mark({ profile_id: p.id }, p.full_name); num.value = ""; num.focus(); } catch (e) { msg.textContent = e.message; msg.className = "note bad-text"; }
+  }
+  async function refresh() {
+    const rows = await safeList("attendance", { order: ["service_date", false], limit: 400 });
+    const names = Object.fromEntries((await safeList("profiles", {})).map((p) => [p.id, p.full_name]));
+    clear(recent);
+    const todays = rows.filter((r) => r.service_date === date.value);
+    recent.append(h("h4", null, "Marked on " + fmtDate(date.value) + " (" + todays.length + ")"), todays.length ? h("div", { class: "list-card" }, todays.slice(0, 12).map((r) => h("div", { class: "list-row" }, h("div", null, h("b", null, names[r.profile_id] || r.guest_name || "Guest"), h("small", null, r.service)), h("small", null, r.marked_by || "")))) : h("p", { class: "muted" }, "Nobody marked yet."));
+    const wk = {};
+    rows.forEach((r) => { const k = weekStart(r.service_date); wk[k] = (wk[k] || 0) + 1; });
+    clear(summary); summary.append(h("h4", null, "Attendance by week"), barChart(Object.entries(wk).sort().slice(-8).map(([k, v]) => ["Week of " + fmtDate(k).replace(/, \d{4}/, ""), v])));
+  }
+  num.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); markMember(); } });
+  date.addEventListener("change", refresh);
+  root.append(h("div", { class: "card pastel-mint" }, h("h3", null, "Mark attendance"), h("div", { class: "form-grid" }, plainField("Date", date), plainField("Service", svc)),
+    h("div", { class: "row" }, h("div", { class: "grow" }, num), h("button", { class: "btn primary", type: "button", onclick: markMember }, icon("check", 16), "Mark present")),
+    h("p", { class: "help" }, "Type the member number, or use a barcode scanner on the member's digital ID QR code, then press Enter."),
+    h("div", { class: "row", style: { marginTop: "10px" } }, h("div", { class: "grow" }, guest), h("button", { class: "btn soft", type: "button", onclick: async () => { if (!guest.value.trim()) return; try { await mark({ guest_name: guest.value.trim() }, guest.value.trim()); guest.value = ""; } catch (e) { msg.textContent = e.message; } } }, "Add guest")), msg),
+    h("div", { class: "grid g2" }, h("div", { class: "card" }, recent), h("div", { class: "card" }, summary)), h("h3", null, "All attendance records"), crud("attendance", { cols: ["service_date", "service", "location", "profile_id", "guest_name"] }));
+  refresh();
+  return root;
+}
+
+/* ---------- finance ---------- */
+function donationsView() {
+  return lazy(async () => {
+    const rows = await safeList("donations", { order: ["donated_on", false] });
+    const paid = rows.filter((r) => r.status === "paid");
+    const ym = todayIST().slice(0, 7);
+    const sum = (a) => a.reduce((n, r) => n + Number(r.amount), 0);
+    const byFund = D.funds.map((fd) => [fd.label, sum(paid.filter((r) => r.fund === fd.id))]);
+    const months = {};
+    paid.forEach((r) => { const k = String(r.donated_on).slice(0, 7); months[k] = (months[k] || 0) + Number(r.amount); });
+    const root = h("div", { class: "stack" });
+    root.append(statGrid([[money(sum(paid)), "Total received"], [money(sum(paid.filter((r) => String(r.donated_on).slice(0, 7) === ym))), "This month"], [paid.length, "Gifts received"], [money(paid.length ? Math.round(sum(paid) / paid.length) : 0), "Average gift"]]),
+      h("div", { class: "grid g2" }, h("div", { class: "card" }, h("h3", null, "By fund"), barChart(byFund, money)), h("div", { class: "card" }, h("h3", null, "By month"), barChart(Object.entries(months).sort().slice(-6).map(([k, v]) => [MONTHS[Number(k.slice(5)) - 1] + " " + k.slice(0, 4), v]), money))),
+      h("div", { class: "card pastel-butter" }, h("p", { class: "small", style: { margin: 0 } }, "Online gifts through Razorpay are recorded automatically when Razorpay confirms the payment. Use “Add donation” for cash, UPI and bank gifts. Receipt numbers are assigned automatically to paid gifts.")),
+      crud("donations", { actions: [{ label: "Receipt", show: (r) => r.status === "paid", fn: async (r) => printReceipt(r) }, { label: "Mark paid", show: (r) => r.status !== "paid", fn: async (r, reload) => { await DB.update("donations", r.id, { status: "paid" }); reload(); } }] }));
+    return root;
+  });
+}
+
+/* ---------- notifications and greetings ---------- */
+async function sendGreetings() {
+  const profs = (await safeList("profiles", { filter: { status: "active" } }));
+  const today = todayIST().slice(5), notes = await safeList("notifications", { order: ["created_at", false], limit: 500 });
+  const sentToday = new Set(notes.filter((n) => String(n.created_at).slice(0, 10) === new Date().toISOString().slice(0, 10)).map((n) => n.profile_id + "|" + n.title));
+  const rows = [];
+  profs.forEach((p) => {
+    const first = p.full_name.split(" ")[0];
+    if (p.dob && p.dob.slice(5) === today) rows.push({ profile_id: p.id, title: "Happy birthday, " + first + "!", body: "Zion Miracle Harvest Church is praying that this new year of your life is full of God's goodness.", is_read: false });
+    if (p.anniversary && p.anniversary.slice(5) === today) rows.push({ profile_id: p.id, title: "Happy anniversary, " + first + "!", body: "May the Lord continue to bless your marriage and home.", is_read: false });
+  });
+  const fresh = rows.filter((r) => !sentToday.has(r.profile_id + "|" + r.title));
+  if (fresh.length) await DB.insert("notifications", fresh);
+  return fresh.length;
+}
+function notifyView() {
+  const root = h("div", { class: "stack" });
+  const who = h("select", { "aria-label": "Who should receive it?" }, h("option", { value: "all" }, "All active members"), h("option", { value: "leaders" }, "Ministry leaders and pastors only"), h("option", { value: "one" }, "One member…"));
+  const one = h("select", { hidden: true, "aria-label": "Choose a member" });
+  refOptions("profiles").then((opts) => opts.forEach(([v, l]) => one.append(h("option", { value: v }, l))));
+  who.addEventListener("change", () => { one.hidden = who.value !== "one"; });
+  const title = h("input", { type: "text", maxLength: 120 }), body = h("textarea", { rows: 4, maxLength: 1000 });
+  const msg = h("p", { class: "note", role: "status" });
+  const list = h("div");
+  const reload = () => { clear(list); list.append(crud("notifications", { canAdd: false, canEdit: false })); };
+  root.append(h("div", { class: "card form-card" }, h("h3", null, "Send a notification"), h("p", { class: "muted" }, "Members see it in their portal under Notifications."), plainField("Send to", h("div", null, who, h("div", { style: { height: "8px" } }), one)), plainField("Title *", title), plainField("Message", body),
+    h("div", { class: "row end" }, h("button", { class: "btn soft", type: "button", onclick: async () => { try { const n = await sendGreetings(); toast(n ? n + " greeting(s) sent" : "No new birthdays or anniversaries today", n ? "ok" : ""); reload(); } catch (e) { toast(e.message, "bad"); } } }, "Send today's birthday and anniversary greetings"), h("button", { class: "btn primary", type: "button", onclick: async () => {
+      msg.textContent = ""; if (!title.value.trim()) { msg.textContent = "Please add a title."; msg.className = "note bad-text"; return; }
+      try {
+        let targets;
+        if (who.value === "one") { if (!one.value) { msg.textContent = "Choose a member."; msg.className = "note bad-text"; return; } targets = [one.value]; }
+        else { const profs = await safeList("profiles", { filter: who.value === "leaders" ? { status: "active", role: ["leader", "admin", "pastor"] } : { status: "active" } }); targets = profs.map((p) => p.id); }
+        if (!targets.length) { msg.textContent = "There is nobody to send to."; msg.className = "note bad-text"; return; }
+        await DB.insert("notifications", targets.map((id) => ({ profile_id: id, title: title.value.trim(), body: body.value.trim(), is_read: false })));
+        toast("Sent to " + targets.length + (targets.length === 1 ? " member" : " members"), "ok"); title.value = ""; body.value = ""; reload();
+      } catch (e) { msg.textContent = e.message || "Could not send."; msg.className = "note bad-text"; }
+    } }, "Send"))), msg, h("h3", null, "Sent notifications"), list);
+  reload();
+  return root;
+}
+
+/* ---------- roles ---------- */
+function rolesView() {
+  return lazy(async () => {
+    const rows = await safeList("profiles", { order: ["full_name", true] });
+    const root = h("div", { class: "stack" });
+    root.append(h("div", { class: "card pastel-lav" }, h("h3", null, "What each role can do"), h("ul", { class: "blk-list" },
+      h("li", null, h("b", null, "Member: "), "their own portal only."), h("li", null, h("b", null, "Leader (ministry leader): "), "visitors, attendance, prayer requests, requests inbox, events, cell groups, ministry members, volunteers, outreach and monthly reports."),
+      h("li", null, h("b", null, "Administrator: "), "everything a leader can do, plus members, roles, testimonies, sermons, media, ministries, announcements, notifications and finance."), h("li", null, h("b", null, "Pastor: "), "the same access as an administrator."))));
+    const tbl = h("div", { class: "tbl-wrap" });
+    const draw = (q) => {
+      clear(tbl);
+      const r = rows.filter((p) => !q || (p.full_name + " " + p.member_no + " " + p.email).toLowerCase().includes(q));
+      tbl.append(h("table", { class: "tbl" }, h("thead", null, h("tr", null, ["Member", "Number", "Email", "Role"].map((x) => h("th", { scope: "col" }, x)))), h("tbody", null, r.map((p) => h("tr", null, h("td", { "data-label": "Member" }, p.full_name), h("td", { "data-label": "Number" }, p.member_no), h("td", { "data-label": "Email" }, p.email || "—"),
+        h("td", { "data-label": "Role" }, h("select", { "aria-label": "Role for " + p.full_name, style: { width: "auto" }, onchange: async (e) => {
+          const nv = e.target.value;
+          if (p.id === DB.user.id && !(await confirmBox("You are changing your own role. You may lose access to this dashboard. Continue?", "Change"))) { e.target.value = p.role; return; }
+          try { await DB.update("profiles", p.id, { role: nv }); p.role = nv; toast("Role updated", "ok"); } catch (err) { toast(err.message || "Could not change the role", "bad"); e.target.value = p.role; }
+        } }, ["member", "leader", "admin", "pastor"].map((x) => h("option", { value: x, selected: x === p.role }, cap(x))))))))));
+    };
+    const q = h("input", { type: "search", placeholder: "Search members…", "aria-label": "Search members", oninput: debounce((e) => draw(e.target.value.toLowerCase()), 120) });
+    root.append(h("div", { class: "search-box" }, icon("search", 16), q), tbl);
+    draw("");
+    return root;
+  });
+}
+
+/* ---------- dashboard ---------- */
+function dashboardView() {
+  return lazy(async () => {
+    const admin = DB.isAdmin();
+    const [profs, vis, att, pr, tes, req, don, evs] = await Promise.all([
+      safeList("profiles", {}), safeList("visitors", { order: ["created_at", false] }), safeList("attendance", {}), safeList("prayer_requests", { order: ["created_at", false] }),
+      safeList("testimonies", { order: ["created_at", false] }), safeList("requests", { order: ["created_at", false] }), admin ? safeList("donations", {}) : Promise.resolve([]), safeList("events", { order: ["starts_at", true] })]);
+    const ym = todayIST().slice(0, 7), cutoff = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
+    const pendPr = pr.filter((x) => x.status === "pending"), pendTe = tes.filter((x) => x.status === "pending"), newReq = req.filter((x) => x.status === "new");
+    const needFollow = vis.filter((v) => v.status === "new");
+    const giving = don.filter((d) => d.status === "paid" && String(d.donated_on).slice(0, 7) === ym).reduce((n, d) => n + Number(d.amount), 0);
+    const root = h("div", { class: "stack" });
+    root.append(statGrid([[profs.filter((p) => p.status === "active").length, "Active members"], [vis.filter((v) => (v.first_visit || "") >= cutoff).length, "New visitors (30 days)"], [needFollow.length, "Need follow-up"], [att.filter((a) => String(a.service_date).slice(0, 7) === ym).length, "Attendance this month"],
+      [pendPr.length, "Prayer requests to review"], [pendTe.length, "Testimonies to approve"], [newReq.length, "New requests"]].concat(admin ? [[money(giving), "Given this month"]] : [])));
+    const wk = {};
+    att.forEach((r) => { const k = weekStart(r.service_date); wk[k] = (wk[k] || 0) + 1; });
+    const stat = {}; vis.forEach((v) => { stat[v.status] = (stat[v.status] || 0) + 1; });
+    root.append(h("div", { class: "grid g2" }, h("div", { class: "card" }, h("h3", null, "Attendance, last weeks"), barChart(Object.entries(wk).sort().slice(-6).map(([k, v]) => [fmtDate(k).replace(/, \d{4}/, ""), v]))), h("div", { class: "card" }, h("h3", null, "Visitor follow-up"), barChart(YN.map((s) => [cap(s), stat[s] || 0])))));
+    const approveRow = (key, r, label, field) => h("div", { class: "list-row" }, h("div", null, h("b", null, label), h("small", null, String(r[field]).slice(0, 110))), h("div", { class: "row" },
+      h("button", { class: "btn primary sm", type: "button", onclick: async (e) => { await DB.update(key, r.id, { status: "approved" }); e.target.closest(".list-row").remove(); toast("Approved", "ok"); } }, "Approve"),
+      h("button", { class: "btn ghost sm", type: "button", onclick: async (e) => { await DB.update(key, r.id, { status: "rejected" }); e.target.closest(".list-row").remove(); } }, "Reject")));
+    root.append(h("div", { class: "grid g2" },
+      h("div", { class: "card" }, h("h3", null, "Waiting for review"), pendPr.length + pendTe.length ? [pendPr.slice(0, 4).map((r) => approveRow("prayer_requests", r, "Prayer · " + (r.name || "Anonymous"), "request")), pendTe.slice(0, 4).map((r) => approveRow("testimonies", r, "Testimony · " + (r.name || "Anonymous"), "text"))] : h("p", { class: "muted" }, "All caught up."), h("div", { class: "cta-row" }, h("a", { class: "btn soft sm", href: "#admin/prayers" }, "All prayer requests"), h("a", { class: "btn soft sm", href: "#admin/testimonies" }, "All testimonies"))),
+      h("div", { class: "card" }, h("h3", null, "Visitors to follow up"), needFollow.length ? needFollow.slice(0, 6).map((v) => h("div", { class: "list-row" }, h("div", null, h("b", null, v.name), h("small", null, (v.first_visit ? fmtDate(v.first_visit) + " · " : "") + (v.location || ""))), h("button", { class: "btn soft sm", type: "button", onclick: () => followupModal(v) }, "Follow up"))) : h("p", { class: "muted" }, "No new visitors waiting."), h("div", { class: "cta-row" }, h("a", { class: "btn soft sm", href: "#admin/visitors" }, "Open pipeline")))));
+    const cel = [];
+    profs.filter((p) => p.status === "active").forEach((p) => { [["dob", "Birthday"], ["anniversary", "Wedding anniversary"]].forEach(([k, lab]) => { if (p[k]) { const d = daysUntil(Number(p[k].slice(5, 7)), Number(p[k].slice(8, 10))); if (d <= 7) cel.push({ full_name: p.full_name, kind: lab, in: d, day: Number(p[k].slice(8, 10)), month: Number(p[k].slice(5, 7)) }); } }); });
+    cel.sort((a, b) => a.in - b.in);
+    const up = evs.filter((e) => new Date(e.starts_at) > new Date()).slice(0, 4);
+    root.append(h("div", { class: "grid g2" }, h("div", { class: "card pastel-rose" }, h("h3", null, "Birthdays and anniversaries this week"), cel.length ? cel.map((c) => h("div", { class: "list-row" }, h("div", null, h("b", null, c.full_name), h("small", null, c.kind + " · " + (c.in === 0 ? "Today" : c.in === 1 ? "Tomorrow" : "In " + c.in + " days"))))) : h("p", null, "None this week.")),
+      h("div", { class: "card pastel-sky" }, h("h3", null, "Upcoming events"), up.length ? up.map((e) => h("div", { class: "list-row" }, h("div", null, h("b", null, e.title), h("small", null, fmtDateTime(e.starts_at))))) : h("p", null, "No events scheduled."), h("div", { class: "cta-row" }, h("a", { class: "btn soft sm", href: "#admin/events" }, "Manage events")))));
+    return root;
+  });
+}
+
+/* ---------- module registry ---------- */
+const eventActions = [{ label: "Registrations", fn: async (e) => {
+  const rows = await safeList("event_registrations", { filter: { event_id: e.id }, order: ["created_at", true] });
+  modal({ title: "Registered for " + e.title + " (" + rows.length + ")", wide: true, body: h("div", null, rows.length ? h("div", { class: "list-card" }, rows.map((r) => h("div", { class: "list-row" }, h("div", null, h("b", null, r.name), h("small", null, r.phone || "")), h("small", null, fmtDate(r.created_at))))) : h("p", { class: "muted" }, "Nobody has registered yet."),
+    rows.length ? h("div", { class: "row end" }, h("button", { class: "btn soft sm", type: "button", onclick: () => saveFile("registrations-" + e.id + ".csv", toCSV(rows, [{ k: "name", l: "Name" }, { k: "phone", l: "Phone" }, { k: "created_at", l: "Registered" }]), "text/csv") }, "Export CSV")) : null) });
+} }];
+const ADMIN_VIEWS = {
+  dashboard: dashboardView,
+  visitors: () => h("div", { class: "stack" }, tabbed2([{ id: "pipe", label: "Pipeline", render: pipeline }, { id: "all", label: "All visitors", render: () => crud("visitors", { actions: [{ label: "Notes", fn: async (r, reload) => followupModal(r, reload) }] }) }])),
+  attendance: attendancePanel,
+  members: () => crud("profiles", { cols: ["member_no", "full_name", "phone", "church_location", "role", "status"], canAdd: false, canDelete: false, actions: [{ label: "Notify", fn: async (r) => { const note = await askText("Send a notification to " + r.full_name, "Message"); if (note) { await DB.insert("notifications", { profile_id: r.id, title: "A message from the church", body: note, is_read: false }); toast("Sent", "ok"); } } }] }),
+  roles: rolesView,
+  volunteers: () => lazy(async () => {
+    const [rows, profs] = await Promise.all([safeList("volunteer_records", {}), safeList("profiles", {})]);
+    const names = Object.fromEntries(profs.map((p) => [p.id, p.full_name])), tot = {};
+    rows.forEach((r) => { tot[r.profile_id] = (tot[r.profile_id] || 0) + Number(r.hours || 0); });
+    return h("div", { class: "stack" }, h("div", { class: "card" }, h("h3", null, "Service hours by volunteer"), barChart(Object.entries(tot).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([id, v]) => [names[id] || "Member", v]), (v) => v + " h")), crud("volunteer_records"));
+  }),
+  requests: () => crud("requests", { actions: [{ label: "In progress", show: (r) => r.status === "new", fn: setStatus("requests", "in-progress") }, { label: "Done", show: (r) => r.status !== "done", fn: setStatus("requests", "done") }, { label: "WhatsApp", show: (r) => !!r.phone, fn: async (r) => window.open("https://wa.me/" + waNumber(r.phone), "_blank", "noopener") }], canAdd: false }),
+  prayers: () => crud("prayer_requests", { actions: [{ label: "Approve", show: (r) => r.status === "pending", fn: setStatus("prayer_requests", "approved") }, { label: "Reject", show: (r) => r.status === "pending", fn: setStatus("prayer_requests", "rejected") },
+    { label: "Answered", show: (r) => r.status !== "answered", fn: async (r, reload) => { const note = await askText("How did God answer?", "Share the answer to prayer", "Save"); if (note !== null) { await DB.update("prayer_requests", r.id, { status: "answered", answered_note: note }); toast("Marked as answered", "ok"); reload(); } } }] }),
+  testimonies: () => crud("testimonies", { actions: [{ label: "Approve", show: (r) => r.status !== "approved", fn: setStatus("testimonies", "approved") }, { label: "Reject", show: (r) => r.status === "pending", fn: setStatus("testimonies", "rejected") }], canEdit: DB.isAdmin(), canDelete: DB.isAdmin(), canAdd: DB.isAdmin() }),
+  events: () => crud("events", { actions: eventActions }),
+  announcements: () => h("div", { class: "stack" }, h("div", { class: "card pastel-butter" }, h("h3", null, "Automatic announcements"), h("p", { class: "small" }, "Set when an announcement starts and stops showing, or repeat it every week on a chosen day (for example a Sunday reminder). Announcements appear automatically on the homepage ticker and in the member portal. “Pin to the top” keeps one first. Use Send notifications for birthday greetings.")), crud("announcements")),
+  notify: notifyView,
+  sermons: () => crud("sermons"),
+  media: () => crud("media_items"),
+  ministries: () => crud("ministries"),
+  cells: () => crud("cell_groups"),
+  ministry_members: () => crud("ministry_members"),
+  outreach: () => crud("outreach_reports"),
+  reports: () => h("div", { class: "stack" }, h("p", { class: "muted" }, "Each ministry leader submits a short report every month."), crud("monthly_reports", { defaults: { month: todayIST().slice(0, 7), submitted_by: DB.profile.full_name } })),
+  donations: donationsView,
+  transparency: () => crud("transparency_reports")
+};
+function tabbed2(tabs) {
+  let cur = tabs[0].id;
+  const panel = h("div"), bar = h("div");
+  const draw = () => { bar.replaceChildren(tabsBar(tabs, cur, (id) => { cur = id; draw(); }, "View")); clear(panel); panel.append(tabs.find((x) => x.id === cur).render()); };
+  draw();
+  return h("div", null, bar, panel);
+}
