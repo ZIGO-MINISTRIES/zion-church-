@@ -167,7 +167,7 @@ function crud(key, o) {
   const res = RES[key];
   const root = h("div", { class: "crud" });
   const cols = (o.cols || res.list).map((k) => colDef(res, k));
-  const canAdd = o.canAdd !== false, canEdit = o.canEdit !== false, canDelete = o.canDelete !== false;
+    const canAdd = o.canAdd !== false;    const canEdit = (row) =>     typeof o.canEdit === "function"       ? o.canEdit(row)       : o.canEdit !== false;    const canDelete = (row) =>     typeof o.canDelete === "function"       ? o.canDelete(row)       : o.canDelete !== false;
   let rows = [], refMap = {}, query = "", statusPick = "all";
   const statusField = res.fields.find((x) => x.k === "status" && x.t === "select");
   const search = h("input", { type: "search", placeholder: "Search…", "aria-label": "Search " + res.label, oninput: debounce((e) => { query = e.target.value.toLowerCase(); draw(); }, 150) });
@@ -189,21 +189,25 @@ function crud(key, o) {
     const body = list.map((r) => {
       const acts = h("td", { class: "actions-col" });
       (o.actions || []).forEach((a) => { if (!a.show || a.show(r)) acts.append(h("button", { class: "btn soft sm", type: "button", onclick: async () => { try { await a.fn(r, load); } catch (e) { toast(e.message || "Failed", "bad"); } } }, a.label)); });
-      if (canEdit) acts.append(h("button", { class: "icon-btn", type: "button", "aria-label": "Edit", title: "Edit", onclick: () => openForm(r) }, icon("edit", 16)));
-      if (canDelete) acts.append(h("button", { class: "icon-btn danger", type: "button", "aria-label": "Delete", title: "Delete", onclick: () => del(r) }, icon("trash", 16)));
+      if (canEdit(r)) acts.append(h("button", { class: "icon-btn", type: "button", "aria-label": "Edit", title: "Edit", onclick: () => openForm(r) }, icon("edit", 16)));
+      if (canDelete(r)) acts.append(h("button", { class: "icon-btn danger", type: "button", "aria-label": "Delete", title: "Delete", onclick: () => del(r) }, icon("trash", 16)));
       return h("tr", null, cols.map((c) => h("td", { "data-label": c.l }, cellValue(c, r[c.k], refMap))), acts);
     });
     wrap.append(h("table", { class: "tbl" }, h("thead", null, head), h("tbody", null, body)));
   }
-  async function del(r) {
+    async function del(r) {     if (!canDelete(r)) {       toast("You do not have permission to delete this record.", "bad");       return;     }
     if (!(await confirmBox("Delete this " + res.singular.toLowerCase() + "? This cannot be undone."))) return;
     try { await DB.remove(key, r.id); toast("Deleted", "ok"); load(); } catch (e) { toast(e.message || "Could not delete", "bad"); }
   }
   function openForm(row) {
+    if (row ? !canEdit(row) : !canAdd) {
+      toast("You do not have permission to perform this action.", "bad");
+      return;
+    }
     const hiddenDefaults = Object.assign({}, o.defaults || {});
     const fields = res.fields.filter((d) => !(o.hideFields || []).includes(d.k) && !(d.hidden && (hiddenDefaults[d.k] !== undefined || row)))
       .filter((d) => !(d.hidden && !row && hiddenDefaults[d.k] === undefined && false))
-      .map((d) => Object.assign({}, d, { readonly: d.readonly || (d.adminOnly && !DB.isAdmin()) }));
+      .map((d) => Object.assign({}, d, { readonly: d.readonly || (d.adminOnly && DB.role() !== "admin") }));
     const visible = fields.filter((d) => !d.hidden);
     const form = buildForm(visible, row || hiddenDefaults);
     const err = h("p", { class: "note bad-text", role: "alert" });
