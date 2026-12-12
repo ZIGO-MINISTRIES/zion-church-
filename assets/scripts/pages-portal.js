@@ -252,29 +252,100 @@ const SECTIONS = {
     return root;
   },
 
-  groups: (me) => lazy(async () => {
-    const [mm, cells] = await Promise.all([safeList("ministry_members", { filter: { profile_id: me.id } }), safeList("cell_groups", { filter: { active: true }, order: ["name", true] })]);
+    groups: (me) => lazy(async () => {
+    const [mm, cells] = await Promise.all([
+      safeList("ministry_members", {
+        filter: { profile_id: me.id }
+      }),
+      safeList("cell_groups", {
+        filter: { active: true },
+        order: ["name", true]
+      })
+    ]);
+
     const wrap = h("div", { class: "stack" });
-    const reload = () => { const old = wrap.parentElement; if (old) old.replaceChildren(SECTIONS.groups(me)); };
-    const mineAndrews = mm.find((x) => x.ministry_slug === "andrews");
-    const myCell = mineAndrews && cells.find((c) => c.id === mineAndrews.cell_group_id);
-    const sel = h("select", { "aria-label": "Choose your Andrews cell group" }, h("option", { value: "" }, "Choose a group…"), cells.map((c) => h("option", { value: c.id, selected: myCell && c.id === myCell.id }, c.name + " · " + c.area)));
-    wrap.append(h("div", { class: "card pastel-mint" }, h("span", { class: "eyebrow" }, "Andrews Ministry"), h("h3", null, myCell ? "Your cell group: " + myCell.name : "Join an Andrews cell group"),
-      myCell ? h("p", null, h("b", null, "Leader: "), myCell.leader_name, myCell.leader_phone ? " · " + myCell.leader_phone : "", " · ", [myCell.meeting_day, myCell.meeting_time].filter(Boolean).join(" ")) : h("p", null, "Cell groups are small neighbourhood gatherings for prayer, the Word and care."),
-      cells.length ? h("div", { class: "row" }, h("div", { class: "grow" }, sel), h("button", { class: "btn primary", type: "button", onclick: async () => {
-        if (!sel.value) { toast("Please choose a group first", "bad"); return; }
-        try { if (mineAndrews) await DB.update("ministry_members", mineAndrews.id, { cell_group_id: sel.value }); else await DB.insert("ministry_members", { ministry_slug: "andrews", profile_id: me.id, cell_group_id: sel.value, role: "member", joined_on: todayIST() }); toast("Saved", "ok"); reload(); }
-        catch (e) { toast(e.message || "Could not save", "bad"); }
-      } }, myCell ? "Change group" : "Join group")) : h("p", { class: "muted" }, "Cell groups will be listed here soon.")));
-    const mine = new Set(mm.map((x) => x.ministry_slug));
-    wrap.append(h("div", { class: "card" }, h("h3", null, "Ministries"), h("p", { class: "muted" }, "Tell us where you serve or would like to."),
-      D.ministries.map((slug) => { const it = hubItem("ministries", slug), row = mm.find((x) => x.ministry_slug === slug);
-        return h("div", { class: "list-row" }, h("div", null, h("b", null, it ? itemTitle(it) : cap(slug)), row ? h("small", null, "Joined " + (row.joined_on ? fmtDate(row.joined_on) : "")) : null),
-          row ? h("button", { class: "btn ghost sm", type: "button", onclick: async () => { if (await confirmBox("Leave this ministry?", "Leave")) { await DB.remove("ministry_members", row.id); reload(); } } }, "Leave")
-            : h("button", { class: "btn soft sm", type: "button", onclick: async () => { try { await DB.insert("ministry_members", { ministry_slug: slug, profile_id: me.id, role: "member", joined_on: todayIST() }); toast("Welcome to the ministry!", "ok"); reload(); } catch (e) { toast(e.message || "Could not join", "bad"); } } }, "Join")); })));
+
+    const mineAndrews = mm.find(
+      (x) => x.ministry_slug === "andrews"
+    );
+
+    const myCell = mineAndrews && cells.find(
+      (c) => c.id === mineAndrews.cell_group_id
+    );
+
+    wrap.append(
+      h("div", { class: "card pastel-mint" },
+        h("span", { class: "eyebrow" },
+          "Andrew's Ministry"),
+
+        h("h3", null,
+          myCell
+            ? "Your cell group: " + myCell.name
+            : "Cell group assignment"),
+
+        myCell
+          ? h("p", null,
+              h("b", null, "Leader: "),
+              myCell.leader_name || "Not assigned",
+              " · ",
+              [
+                myCell.meeting_day,
+                myCell.meeting_time
+              ].filter(Boolean).join(" "))
+          : h("p", { class: "muted" },
+              "No active cell group is currently displayed."),
+
+        h("p", { class: "muted small" },
+          "Please contact the church administration to join or change your cell group.")
+      )
+    );
+
+    wrap.append(
+      h("div", { class: "card" },
+        h("h3", null, "My ministries"),
+
+        h("p", { class: "muted" },
+          "Your ministry assignments are managed by the authorized church team."),
+
+        mm.length
+          ? mm.map((row) => {
+              const it = hubItem(
+                "ministries",
+                row.ministry_slug
+              );
+
+              return h("div", { class: "list-row" },
+                h("div", null,
+                  h("b", null,
+                    it
+                      ? itemTitle(it)
+                      : cap(row.ministry_slug)),
+
+                  h("small", null,
+                    row.joined_on
+                      ? "Joined " + fmtDate(row.joined_on)
+                      : "Assigned ministry")
+                ),
+
+                h("span", { class: "badge ok" },
+                  row.role === "leader"
+                    ? "Ministry leader"
+                    : "Member")
+              );
+            })
+          : h("p", { class: "muted" },
+              "No ministry memberships are currently displayed."),
+
+        h("div", { class: "cta-row" },
+          h("a", {
+            class: "btn soft",
+            href: "#contact"
+          }, "Contact church administration"))
+      )
+    );
+
     return wrap;
   }),
-
   events: (me) => lazy(async () => {
     const [regs, evs] = await Promise.all([safeList("event_registrations", { filter: { profile_id: me.id }, order: ["created_at", false] }), safeList("events", { order: ["starts_at", true] })]);
     const byId = Object.fromEntries(evs.map((e) => [e.id, e]));
