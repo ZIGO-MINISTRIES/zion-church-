@@ -140,7 +140,11 @@ function render(force) {
   currentRoute = { page: r.page, sub: r.sub, key };
   const main = $("#main");
   let node;
-  try { node = def ? def.view(r.sub) : notFound(); }
+  try {
+    const restricted = DB.mode === "supabase" && DB.user && (DB.accountAccess?.access_allowed !== true || !DB.profile);
+    const privateRoute = ["portal", "admin", "login", "register"].includes(r.page) || (r.page === "give" && ["receipts", "transparency"].includes(r.sub));
+    node = restricted && privateRoute ? accountAccessPage() : (def ? def.view(r.sub) : notFound());
+  }
   catch (e) { console.error(e); node = h("div", { class: "container section" }, h("div", { class: "card center-card" }, h("h2", null, "Something went wrong"), h("p", null, "Please refresh the page. If it keeps happening, message us on WhatsApp.")), h("div", { class: "cta-row center" }, h("a", { class: "btn primary", href: "#home" }, "Go home"))); }
   main.replaceChildren(node);
   document.title = (def && def.title ? def.title + " | " : "") + "Zion Miracle Harvest Church | ZIGO Ministries";
@@ -164,7 +168,7 @@ function render(force) {
   try { await DB.init(); } catch (e) { console.error("Database start-up failed", e); }
   const banner = $("#demo-banner");
   if (DB.mode === "demo") { banner.textContent = "Demo mode: the member portal and dashboard are using sample data stored only in this browser."; banner.hidden = false; }
-  DB.onChange(() => { renderHeader(); renderFooter(); const p = currentRoute.page; if (p === "portal" || p === "admin" || p === "login" || p === "register" || p === "give" || p === "") render(true); });
+  DB.onChange(() => { renderHeader(); renderFooter(); const p = currentRoute.page; if (p === "portal" || p === "admin" || p === "login" || p === "register" || p === "reset-password" || p === "give" || p === "") render(true); });
   initChatbot();
   render(true);
 })();
