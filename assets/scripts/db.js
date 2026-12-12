@@ -221,7 +221,10 @@ const DB = (() => {
     o = o || {};
     if (mode === "demo") return demoList(table, o);
     if (mode === "none") return table === "sermons" ? clone(D.sermons) : [];
-    let q = sb.from(table).select("*");
+   const columns = table === "ministries"
+  ? "id,slug,name,description,leader_name,meeting_info,active,created_at"
+  : "*";
+let q = sb.from(table).select(columns);
     Object.entries(o.filter || {}).forEach(([k, v]) => { q = Array.isArray(v) ? q.in(k, v) : v === null ? q.is(k, null) : q.eq(k, v); });
     if (o.search && o.search.q) {
       const s = o.search.q.replace(/[,()%*]/g, " ").trim();
@@ -262,7 +265,14 @@ const DB = (() => {
   }
   async function insertReturning(table, row) {
     if (mode !== "supabase") return insert(table, row);
-    const { data, error } = await sb.from(table).insert(row).select().single();
+    const columns = table === "ministries"
+  ? "id,slug,name,description,leader_name,meeting_info,active,created_at"
+  : "*";
+
+const { data, error } = await sb.from(table)
+  .insert(row)
+  .select(columns)
+  .single();
     if (error) throw error;
     return data;
   }
@@ -275,7 +285,15 @@ const DB = (() => {
       if (table === "profiles" && state.profile && state.profile.id === id) state.profile = clone(r);
       return clone(r);
     }
-    const { data, error } = await sb.from(table).update(patch).eq("id", id).select().single();
+    const columns = table === "ministries"
+  ? "id,slug,name,description,leader_name,meeting_info,active,created_at"
+  : "*";
+
+const { data, error } = await sb.from(table)
+  .update(patch)
+  .eq("id", id)
+  .select(columns)
+  .single();
     if (error) throw error;
     if (table === "profiles" && state.profile && state.profile.id === id) state.profile = data;
     return data;
