@@ -601,3 +601,29 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: #7b6fd0
   .portal-responsive-shell .cta-row { flex-wrap: wrap; }
   .portal-responsive-shell .field { min-width: 0; }
 }
+
+/* Phase 11.14 — mobile forms, dialogs and data tables */
+@media screen and (max-width: 900px) {
+  .crud, .tbl-wrap, .form-card, .modal-body, .form-grid { min-width: 0; max-width: 100%; }
+  .tbl-wrap { width: 100%; overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+  .tbl-wrap .tbl { min-width: 480px; }
+  .tbl-wrap .tbl th, .tbl-wrap .tbl td { overflow-wrap: anywhere; }
+  .tbl-wrap .actions-col { white-space: nowrap; }
+  .tbl-wrap .actions-col > button { min-height: 44px; min-width: 44px; }
+  .crud .toolbar { align-items: stretch; }
+  .crud .toolbar .grow { display: none; }
+  .crud .toolbar .btn { min-height: 44px; }
+}
+@media screen and (max-width: 600px) {
+  .form-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .field input:not([type="checkbox"]):not([type="radio"]), .field select, .field textarea { box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; min-height: 44px; font-size: 16px; }
+  .field textarea { min-height: 100px; resize: vertical; }
+  .crud .toolbar .search-box, .crud .toolbar select { flex: 1 1 100%; min-width: 0; }
+  .crud .toolbar .btn { flex: 1 1 130px; justify-content: center; }
+  .modal-back { padding: 8px; align-items: start; }
+  .modal, .modal.wide { box-sizing: border-box; max-width: 100%; max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); overflow-y: auto; overscroll-behavior-y: contain; }
+  .modal-head { padding: 12px; }
+  .modal-body { padding: 12px; }
+  .modal-body .row.end, .form-card .row.end { flex-wrap: wrap; gap: 8px; }
+  .modal-body .row.end > .btn, .form-card .row.end > .btn { flex: 1 1 120px; min-height: 44px; justify-content: center; }
+}
