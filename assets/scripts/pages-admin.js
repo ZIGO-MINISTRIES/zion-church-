@@ -38,7 +38,15 @@ function adminPage(sub) {
   const main = h("div", { class: "app-main" }, h("h1", null, cur[1]));
  if ((cur[4] && !DB.isAdmin()) || (cur[0] === "roles" && me.role !== "admin")) main.append(h("div", { class: "card pastel-butter" }, h("h3", null, "Restricted access"), h("p", null, "Your role (" + cap(me.role) + ") cannot open this section.")));
   else main.append(ADMIN_VIEWS[cur[0]]());
-  return h("div", { class: "container app-shell" }, side, main);
+  side.id = "admin-section-navigation";
+  const toggle = h("button", { class: "btn ghost admin-nav-toggle", type: "button", "aria-controls": side.id, "aria-expanded": "false" }, "Administration menu");
+  const shell = h("div", { class: "container app-shell admin-responsive-shell" }, toggle, side, main);
+  toggle.addEventListener("click", () => {
+    const open = shell.classList.toggle("admin-nav-open");
+    toggle.setAttribute("aria-expanded", String(open));
+    toggle.textContent = open ? "Close administration menu" : "Administration menu";
+  });
+  return shell;
 }
 
 /* ---------- helpers ---------- */
