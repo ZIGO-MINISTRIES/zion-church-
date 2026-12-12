@@ -30,11 +30,13 @@ function setNavOpen(open) {
   if (!nav || !tg) return;
   nav.classList.toggle("open", open); tg.setAttribute("aria-expanded", open ? "true" : "false");
   tg.replaceChildren(icon(open ? "close" : "menu", 22));
+  tg.setAttribute("aria-label", t(open ? "close" : "menu"));
   document.body.classList.toggle("lock", open && window.matchMedia("(max-width: 1120px)").matches);
   if (!open) closeMenus();
 }
 
 function renderHeader() {
+  const wasOpen = !!$("#main-nav.open");
   const head = $("#site-header");
   const cur = NAV_OF[currentRoute.page];
   const ul = h("ul");
@@ -50,17 +52,19 @@ function renderHeader() {
   });
   const nav = h("nav", { class: "main-nav", id: "main-nav", "aria-label": "Main" }, ul);
   nav.addEventListener("click", (e) => { if (e.target.closest("a")) { closeMenus(); setNavOpen(false); } });
-  const sel = h("select", { class: "lang-sw", "aria-label": t("lang.label"), onchange: (e) => setLang(e.target.value) }, I18N.langs.map((c) => h("option", { value: c, selected: c === lang }, LANG_NAMES[c])));
+  const sel = h("select", { class: "lang-sw", "aria-label": t("lang.label"), onchange: (e) => setLang(e.target.value) }, I18N.langs.map((c) => h("option", { value: c }, LANG_NAMES[c])));
+  sel.value = lang;
   const actions = h("div", { class: "nav-actions" }, sel);
   if (CONFIG.features.portal && DB.mode !== "none") {
     actions.append(DB.user
       ? h("a", { class: "btn soft sm", href: "#portal" }, icon("user", 16), h("span", { class: "lbl" }, DB.profile ? DB.profile.full_name.split(" ")[0] : t("nav.portal")))
       : h("a", { class: "btn primary sm", href: "#login" }, icon("user", 16), h("span", { class: "lbl" }, t("nav.login"))));
   }
-  actions.append(h("button", { class: "icon-btn menu-toggle", id: "menu-toggle", type: "button", "aria-label": "Menu", "aria-expanded": "false", "aria-controls": "main-nav", onclick: () => setNavOpen(!nav.classList.contains("open")) }, icon("menu", 22)));
+  actions.append(h("button", { class: "icon-btn menu-toggle", id: "menu-toggle", type: "button", "aria-label": t("menu"), "aria-expanded": "false", "aria-controls": "main-nav", onclick: () => setNavOpen(!nav.classList.contains("open")) }, icon("menu", 22)));
   head.replaceChildren(h("div", { class: "container nav-bar" },
     h("a", { class: "brand", href: "#home", "aria-label": CONFIG.churchName + " home" }, h("img", { src: "assets/media/brand/zigo-ministries-logo.webp", alt: "", width: 42, height: 42, onerror: (e) => { e.target.style.display = "none"; } }), h("span", { class: "name" }, "Zion Miracle Harvest", h("small", null, "ZIGO MINISTRIES"))),
     nav, actions));
+  setNavOpen(wasOpen && window.matchMedia("(max-width: 1120px)").matches);
 }
 
 function renderFooter() {
@@ -82,7 +86,12 @@ function setLang(code) {
   if (!I18N.langs.includes(code)) return;
   lang = code; store.set("zion-lang", code);
   document.documentElement.lang = code;
-  renderHeader(); renderFooter(); if (window.refreshChat) window.refreshChat(); render(true);
+  setNavOpen(false);
+  renderFooter();
+  render(true);
+  if (typeof window.refreshChat === "function") {
+    try { window.refreshChat(); } catch (e) { console.error("Chat language refresh failed", e); }
+  }
 }
 
 /* ---------- router ---------- */
@@ -147,6 +156,10 @@ function render(force) {
   document.addEventListener("click", (e) => { if (!e.target.closest(".has-menu")) closeMenus(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeMenus(); setNavOpen(false); } });
   window.addEventListener("hashchange", () => render());
+  const mobileQuery = window.matchMedia("(max-width: 1120px)");
+  const resetNavigation = () => setNavOpen(false);
+  if (mobileQuery.addEventListener) mobileQuery.addEventListener("change", resetNavigation);
+  else if (mobileQuery.addListener) mobileQuery.addListener(resetNavigation);
   renderHeader(); renderFooter();
   try { await DB.init(); } catch (e) { console.error("Database start-up failed", e); }
   const banner = $("#demo-banner");
