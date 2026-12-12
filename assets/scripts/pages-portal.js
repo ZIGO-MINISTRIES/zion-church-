@@ -14,6 +14,78 @@ function plainField(label, input, help) {
 const initials = (name) => String(name || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join("");
 const tone = (i) => ["lav", "mint", "peach", "sky", "butter", "rose"][i % 6];
 
+/* ---------- password recovery ---------- */
+function resetPasswordPage() {
+  const pass = h("input", {
+    type: "password",
+    autocomplete: "new-password",
+    required: true,
+    minLength: 8
+  });
+
+  const confirm = h("input", {
+    type: "password",
+    autocomplete: "new-password",
+    required: true
+  });
+
+  const msg = h("p", {
+    class: "note",
+    role: "alert"
+  });
+
+  const go = h("button", {
+    class: "btn primary block",
+    type: "submit"
+  }, "Update password");
+
+  const form = h("form", {
+    onsubmit: async (e) => {
+      e.preventDefault();
+
+      if (pass.value.length < 8) {
+        msg.textContent = "Use at least 8 characters.";
+        return;
+      }
+
+      if (pass.value !== confirm.value) {
+        msg.textContent = "Passwords do not match.";
+        return;
+      }
+
+      go.disabled = true;
+
+      try {
+        await DB.auth.updatePassword(pass.value);
+        await DB.auth.signOut();
+        msg.textContent = "Password updated successfully.";
+        setTimeout(() => {
+          location.hash = "#login";
+        }, 1500);
+      } catch (err) {
+        msg.textContent = err.message || "Could not update password.";
+        go.disabled = false;
+      }
+    }
+  },
+    plainField("New password", pass),
+    plainField("Confirm new password", confirm),
+    go,
+    msg
+  );
+
+  return h("div", { class: "container section" },
+    h("div", { class: "card auth-card" },
+      h("span", { class: "eyebrow" }, "Member portal"),
+      h("h1", null, "Set new password"),
+      h("p", null, "Enter and confirm your new password."),
+      form
+    )
+  );
+}
+
+
+
 /* ---------- login ---------- */
 function loginPage() {
   if (!CONFIG.features.portal || DB.mode === "none") return backendNeeded("Member login");
