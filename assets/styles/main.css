@@ -465,3 +465,111 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: #7b6fd0
   .modal-back { position: static; background: none; padding: 0; backdrop-filter: none; display: block; }
   .modal { box-shadow: none; width: 100%; max-height: none; overflow: visible; background: #fff; } .modal-head, .no-print { display: none !important; }
 }
+
+/* ---------- responsive upgrade: phase 11 ---------- */
+@media screen {
+  .grid > *, .split > *, .hero-grid > *, .yb-inner > *, .app-shell > *, .split-layout > *, .foot-grid > *, .row > *, .toolbar > *, .next-card > * { min-width: 0; }
+  .card, .app-main, .modal-body, .prose, .person, .list-row, .kv dd { overflow-wrap: anywhere; }
+  .g2 { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .g3 { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .tbl-wrap { max-width: 100%; min-width: 0; overscroll-behavior-x: contain; }
+  .field input, .field select, .field textarea, .search-box, .toolbar select { max-width: 100%; min-width: 0; }
+  .row .grow { min-width: 0; }
+  .stat-grid { grid-template-columns: repeat(auto-fit,minmax(min(170px,100%),1fr)); }
+  .columns { grid-template-columns: repeat(auto-fit,minmax(min(220px,100%),1fr)); }
+  .cal-grid { grid-template-columns: repeat(7,minmax(0,1fr)); }
+  .ticker-view, .chat-form input { min-width: 0; }
+  .legend { flex-wrap: wrap; }
+}
+@media screen and (max-width:1120px) {
+  /* A filtered ancestor establishes a containing block for fixed descendants. */
+  .site-header { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--bg); }
+  .main-nav { position: fixed; inset: var(--hdr) 0 auto; width: 100%; height: calc(100vh - var(--hdr)); height: calc(100dvh - var(--hdr)); overflow-y: auto; overscroll-behavior: contain; padding-bottom: max(40px,env(safe-area-inset-bottom)); }
+  .main-nav a, .main-nav .nav-top { white-space: normal; overflow-wrap: anywhere; text-align: left; min-height: 44px; }
+  .main-nav .menu { min-width: 0; }
+  .nav-bar .brand { min-width: 0; flex: 1 1 auto; }
+  .brand .name { min-width: 0; overflow-wrap: anywhere; }
+  .nav-actions { flex: 0 0 auto; }
+  .menu-toggle { flex: none; width: 44px; height: 44px; }
+}
+@media screen and (max-width:900px) {
+  .g3 { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .app-shell, .split-layout, .split.two, .hero-grid { grid-template-columns: minmax(0,1fr); }
+  .app-side, .side-nav { min-width: 0; max-width: 100%; grid-auto-flow: column; grid-auto-columns: max-content; overflow-x: auto; overscroll-behavior-x: contain; padding: 8px; }
+  .app-side a, .side-nav a { min-height: 44px; align-content: center; }
+  .app-shell { padding-block: 16px 32px; gap: 16px; }
+  .toolbar > * { flex: 0 1 auto; }
+  .toolbar .search-box { flex: 1 1 200px; }
+}
+@media screen and (max-width:700px) {
+  /* Preserve table headers and allow local scrolling, not page overflow. */
+  .tbl { display: table; width: 100%; min-width: 480px; }
+  .tbl thead { display: table-header-group; }
+  .tbl tbody { display: table-row-group; }
+  .tbl tr { display: table-row; padding: 0; }
+  .tbl td, .tbl th { display: table-cell; padding: 10px; text-align: left; vertical-align: middle; }
+  .tbl td { border-top: 1px solid var(--line); }
+  .tbl td::before { content: none; }
+  .tbl td.actions-col { text-align: right; }
+  .actions-col .icon-btn { width: 44px; height: 44px; }
+  .modal-back { padding: 10px; }
+  .modal, .modal.wide { width: 100%; min-width: 0; max-height: calc(100vh - 20px); max-height: calc(100dvh - 20px); border-radius: 16px; }
+  .modal-head, .modal-body { padding: 14px; }
+  .modal-head h3 { min-width: 0; overflow-wrap: anywhere; }
+  .modal-head .icon-btn { flex: none; }
+  .chat-panel { max-width: calc(100% - 24px); height: min(560px,calc(100dvh - 100px)); }
+}
+@media screen and (max-width:600px) {
+  :root { --gut: 14px; }
+  body { font-size: 16px; line-height: 1.6; }
+  h1 { font-size: clamp(1.8rem,7vw,2.5rem); }
+  h2 { font-size: clamp(1.4rem,5.5vw,1.85rem); }
+  .lead, .prose p { font-size: 1rem; }
+  .section { padding-block: 28px; }
+  .section.tight { padding-block: 14px; }
+  .hero, .welcome { padding-block: 28px; }
+  .welcome { min-height: auto; }
+  .g2, .g3, .form-grid, .fund-grid, .pager, .yb-inner { grid-template-columns: minmax(0,1fr); }
+  .pager .pg-next { grid-column: auto; }
+  .grid, .stack, .split { gap: 14px; }
+  .card { padding: 16px; }
+  .card.media-card, .card.gal { padding: 0; }
+  .card.tile { padding-bottom: 46px; }
+  .verse blockquote { min-height: 0; }
+  .yb-title { font-size: clamp(2.5rem,12vw,4rem); }
+  .btn, .btn.sm, .icon-btn, .chip-btn { min-height: 44px; }
+  .btn { max-width: 100%; white-space: normal; text-align: center; padding-inline: 14px; }
+  .icon-btn { width: 44px; }
+  .toolbar { gap: 8px; }
+  .toolbar .search-box, .toolbar select { width: 100%; flex: 1 1 100%; }
+  .field input, .field select, .field textarea, .search-box input { font-size: 16px; }
+  .row.end { gap: 8px; }
+  .kv { grid-template-columns: minmax(0,1fr); gap: 4px; }
+  .kv dd { margin-bottom: 8px; }
+  .bar-row { grid-template-columns: minmax(0,90px) minmax(0,1fr) 36px; gap: 6px; }
+  .foot-grid { grid-template-columns: minmax(0,1fr); gap: 22px; }
+  .site-footer { padding-block: 32px 24px; }
+  .stat { padding: 14px; }
+  .stat b { font-size: 1.8rem; }
+  .auth-wrap { min-height: auto; padding-block: 24px; }
+  .ticker-label { padding-inline: 8px; font-size: .7rem; }
+  .cal-cell { padding-inline: 2px; min-width: 0; }
+  .cal-dow { font-size: .65rem; overflow-wrap: anywhere; }
+  .chat-fab { bottom: max(12px,env(safe-area-inset-bottom)); }
+}
+@media screen and (max-width:520px) {
+  .nav-bar { gap: 6px; }
+  .nav-actions { gap: 4px; }
+  .brand { gap: 6px; font-size: .85rem; }
+  .brand img { flex: none; width: 30px; height: 30px; }
+  .nav-actions .lang-sw { width: 82px; min-height: 44px; padding-inline: 6px; font-size: .8rem; }
+  .nav-actions .btn.sm { width: 44px; min-height: 44px; flex: none; }
+}
+@media screen and (max-width:360px) {
+  :root { --gut: 10px; }
+  .nav-actions .lang-sw { width: 76px; }
+  .brand span.name { max-width: 100%; }
+  .card { padding: 12px; }
+  .card.media-card, .card.gal { padding: 0; }
+  .card.tile { padding-bottom: 46px; }
+}
