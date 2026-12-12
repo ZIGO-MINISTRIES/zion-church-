@@ -11,7 +11,8 @@ const DB = (() => {
   else if (CONFIG.demo && local) mode = "demo";
 
   const listeners = new Set();
-  const state = { user: null, profile: null };
+  const state = { user: null, profile: null, accountAccess: null };
+  let accessRevision = 0;
   let sb = null;
   const uid = () => (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : "id" + Math.random().toString(36).slice(2) + Date.now().toString(36);
   const nowISO = () => new Date().toISOString();
@@ -185,21 +186,16 @@ const DB = (() => {
           }
 
           setTimeout(async () => {
-            const newId = session ? session.user.id : null;
-            if ((state.user && state.user.id) === newId) return;
-
-            state.user = session ? session.user : null;
-            state.profile = null;
-
-            if (state.user) await refreshProfile();
+            // Read the current session outside the auth callback lock.
+            const { data, error } = await sb.auth.getSession();
+            if (error) { clearIdentity(); emit(); return; }
+            await applySession(data?.session || null);
             emit();
           }, 0);
         });
 
         const { data } = await sb.auth.getSession();
-        state.user = data && data.session ? data.session.user : null;
-
-        if (state.user) await refreshProfile();
+        await applySession(data?.session || null);
 
       } catch (e) {
         console.error("Supabase could not start", e);
@@ -211,9 +207,50 @@ const DB = (() => {
   function loadScript(src) {
     return new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = () => rej(new Error("Could not load " + src)); document.head.append(s); });
   }
+  function clearIdentity() {
+    ++accessRevision;
+    state.user = null;
+    state.profile = null;
+    state.accountAccess = null;
+  }
+  async function applySession(session) {
+    if (!session?.user) { clearIdentity(); return; }
+    state.user = session.user;
+    await refreshProfile();
+  }
   async function refreshProfile() {
-    if (!state.user) { state.profile = null; return null; }
-    try { const rows = await list("profiles", { filter: { id: state.user.id }, limit: 1 }); state.profile = rows[0] || null; } catch (e) { state.profile = null; }
+    const revision = ++accessRevision;
+    const id = state.user?.id;
+    state.profile = null;
+    state.accountAccess = null;
+    if (!id) return null;
+    const current = () => revision === accessRevision && state.user?.id === id;
+    try {
+      if (mode === "supabase") {
+        const access = await accountRpc("get_my_account_access");
+        if (!current()) return null;
+        if (!access || typeof access.access_allowed !== "boolean") throw new Error("Invalid account access response.");
+        state.accountAccess = access;
+        if (access.access_allowed !== true) return null;
+        // The portal helper additionally enforces the fresh-session requirement.
+        const allowed = await accountRpc("has_portal_access");
+        if (!current()) return null;
+        if (allowed !== true) {
+          state.accountAccess = { ...access, access_allowed: false, reason: "session_access_denied" };
+          return null;
+        }
+      }
+      const rows = await list("profiles", { filter: { id }, limit: 1 });
+      if (!current()) return null;
+      state.profile = rows[0] || null;
+      if (mode === "demo") state.accountAccess = { access_allowed: state.profile?.status === "active", reason: "demo" };
+      if (mode === "supabase" && !state.profile) state.accountAccess = { ...state.accountAccess, access_allowed: false, reason: "profile_unavailable" };
+    } catch (_) {
+      if (current()) {
+        state.profile = null;
+        state.accountAccess = { access_allowed: false, reason: "access_check_failed" };
+      }
+    }
     return state.profile;
   }
 
@@ -222,7 +259,7 @@ const DB = (() => {
     if (mode === "demo") return demoList(table, o);
     if (mode === "none") return table === "sermons" ? clone(D.sermons) : [];
    const columns = table === "ministries"
-  ? "id,slug,name,description,leader_name,meeting_info,active,created_at"
+  ? "id,slug,name,description,leader_name,meeting_info,active,created_at,gender_eligibility"
   : "*";
 let q = sb.from(table).select(columns);
     Object.entries(o.filter || {}).forEach(([k, v]) => { q = Array.isArray(v) ? q.in(k, v) : v === null ? q.is(k, null) : q.eq(k, v); });
@@ -266,7 +303,7 @@ let q = sb.from(table).select(columns);
   async function insertReturning(table, row) {
     if (mode !== "supabase") return insert(table, row);
     const columns = table === "ministries"
-  ? "id,slug,name,description,leader_name,meeting_info,active,created_at"
+  ? "id,slug,name,description,leader_name,meeting_info,active,created_at,gender_eligibility"
   : "*";
 
 const { data, error } = await sb.from(table)
@@ -286,7 +323,7 @@ const { data, error } = await sb.from(table)
       return clone(r);
     }
     const columns = table === "ministries"
-  ? "id,slug,name,description,leader_name,meeting_info,active,created_at"
+  ? "id,slug,name,description,leader_name,meeting_info,active,created_at,gender_eligibility"
   : "*";
 
 const { data, error } = await sb.from(table)
@@ -342,14 +379,15 @@ const { data, error } = await sb.from(table)
         return;
       }
       if (mode !== "supabase") throw new Error("Member login opens when the church connects its database.");
-      const { error } = await sb.auth.signInWithPassword({ email, password });
+      const { data, error } = await sb.auth.signInWithPassword({ email, password });
       if (error) throw error;
-      /* the auth listener loads the profile; wait for it */
-      for (let i = 0; i < 20 && !state.profile; i++) await new Promise((r) => setTimeout(r, 100));
+      await applySession(data.session);
+      emit();
+      return state.accountAccess;
     },
     async signOut() {
-      if (mode === "demo") { store.session = null; saveStore(); } else if (mode === "supabase") await sb.auth.signOut();
-      state.user = null; state.profile = null; emit();
+      if (mode === "demo") { store.session = null; saveStore(); } else if (mode === "supabase") { const { error } = await sb.auth.signOut(); if (error) throw error; }
+      clearIdentity(); emit();
     },
    async resetPassword(email) {
   if (mode === "demo") return;
@@ -361,10 +399,68 @@ const { data, error } = await sb.from(table)
 },
 async updatePassword(password) {
   if (mode !== "supabase") throw new Error("Not available yet.");
+  const access = await accountRpc("get_my_account_access");
+  if (access?.must_change_password !== false) throw new Error("Use mandatory password setup or contact the administrator.");
   const { error } = await sb.auth.updateUser({ password });
   if (error) throw error;
 }
   };
+  // Account operations are authorized on the server, never by UI role alone.
+  async function accountRpc(name, args = {}) {
+    if (mode !== "supabase" || !sb || !state.user) throw new Error("Sign in to the live website first.");
+    const { data, error } = await sb.rpc(name, args);
+    if (error) throw error;
+    return data;
+  }
+  async function accountEdge(name, body) {
+    if (mode !== "supabase" || !sb || !state.user) throw new Error("Sign in to the live website first.");
+    const { data, error } = await sb.auth.getSession();
+    if (error || !data?.session?.access_token || data.session.user.id !== state.user.id) throw new Error("Sign in again.");
+    const response = await fetch(CONFIG.supabase.url.replace(/\/$/, "") + "/functions/v1/" + name, {
+      method: "POST", cache: "no-store", redirect: "error",
+      headers: { apikey: CONFIG.supabase.anonKey, Authorization: "Bearer " + data.session.access_token, "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    });
+    const result = await response.json().catch(() => null);
+    if (!response.ok || result?.success !== true) {
+      const err = new Error(typeof result?.error === "string" ? result.error : "Account operation unsuccessful. Check account status before retrying.");
+      err.status = response.status;
+      // Retain only recovery metadata; never attach returned credentials.
+      for (const k of ["code", "reason", "profile_id", "request_id", "audit_id", "manual_recovery_required", "password_reissue_required"]) {
+        if (result && Object.hasOwn(result, k)) err[k] = result[k];
+      }
+      throw err;
+    }
+    return result;
+  }
+  const accounts = Object.freeze({
+    getAccess: () => accountRpc("get_my_account_access"),
+    refreshAccess: async () => { await refreshProfile(); emit(); return state.accountAccess; },
+    getPending: () => accountRpc("get_pending_registrations"),
+    review: (profileId, decision) => {
+      if (!["approve", "reject"].includes(decision)) throw new Error("Invalid registration decision.");
+      return accountRpc("review_member_registration", { p_profile_id: profileId, p_decision: decision });
+    },
+    create: (payload) => accountEdge("create-member-account", payload),
+    completePassword: async (currentPassword, newPassword, confirmPassword) => {
+      const result = await accountEdge("complete-member-password", { current_password: currentPassword, new_password: newPassword, confirm_password: confirmPassword });
+      // Completion requires a new login even if server-side revocation failed.
+      try {
+        const { error } = await sb.auth.signOut({ scope: "local" });
+        if (error) throw error;
+      } catch (_) {
+        // Server completion succeeded; report local logout separately.
+        result.local_logout_failed = true;
+      } finally { clearIdentity(); emit(); }
+      return result;
+    },
+    reissue: (payload) => accountEdge("reissue-member-password", { ...payload, confirm: "REISSUE_PASSWORD" }),
+    checkArchival: (profileId) => accountRpc("check_account_archival", { p_profile_id: profileId }),
+    delete: (profileId, confirmation) => {
+      if (confirmation !== "PERMANENT_DELETE") throw new Error("Explicit deletion confirmation required.");
+      return accountEdge("delete-member-account", { profile_id: profileId, confirm: confirmation });
+    }
+  });
   // Secure ministry functions: authorization is enforced by Supabase.
   async function ministryRpc(name, args) {
     if (mode !== "supabase" || !state.user) {
@@ -391,12 +487,13 @@ async updatePassword(password) {
   }
   const role = () => (state.profile && state.profile.role) || null;
   return {
-    get mode() { return mode; }, state, init, list, view, insert, insertReturning, update, remove, upload, auth,
+    get mode() { return mode; }, state, init, list, view, insert, insertReturning, update, remove, upload, auth, accounts,
+    get accountAccess() { return state.accountAccess; },
     lookupMinistryMember, getMinistryMemberNames, getMinistryLeaderPhone,
     onChange: (fn) => listeners.add(fn), refreshProfile,
     get user() { return state.user; }, get profile() { return state.profile; },
     role, isStaff: () => ["leader", "admin", "pastor"].includes(role()), isAdmin: () => ["admin", "pastor"].includes(role()),
-    reset() { if (mode === "demo") { localStorage.removeItem(KEY); store = seed(); saveStore(); state.user = null; state.profile = null; emit(); } }
+    reset() { if (mode === "demo") { localStorage.removeItem(KEY); store = seed(); saveStore(); clearIdentity(); emit(); } }
   };
 })();
 
