@@ -117,6 +117,7 @@ const PAGES = {
   contact: { title: "Contact", view: contactPage },
   login: { title: "Log in", view: () => loginPage() },
   register: { title: "Create your account", view: () => registerPage() },
+  "reset-password": { title: "Reset password", view: () => resetPasswordPage() },
   portal: { title: "Member portal", view: (sub) => portalPage(sub) },
   admin: { title: "Admin dashboard", view: (sub) => adminPage(sub) }
 };
