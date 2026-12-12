@@ -27,7 +27,7 @@ const ADMIN = [
 function adminPage(sub) {
   if (!CONFIG.features.admin || DB.mode === "none") return backendNeeded("Church administration");
   if (!DB.user) { returnTo = "#admin" + (sub ? "/" + sub : ""); setTimeout(() => { if (/^#(portal|admin)/.test(location.hash)) location.hash = "#login"; }, 0); return h("div", { class: "container section" }, h("p", null, "Please log in…")); }
-  if (!DB.profile || DB.profile.status !== "active" || !DB.isStaff()) return h("div", { class: "container section" }, h("div", { class: "card center-card" }, h("span", { class: "eyebrow" }, "Restricted"), h("h1", null, "Church team only"), h("p", null, "The administration dashboard is for pastors, administrators and ministry leaders. If you should have access, please ask an administrator to update your role.."), h("div", { class: "cta-row" }, h("a", { class: "btn primary", href: "#portal" }, "Go to my portal"))));
+  if (!DB.profile || DB.profile.status !== "active" || !DB.isStaff()) return h("div", { class: "container section" }, h("div", { class: "card center-card" }, h("span", { class: "eyebrow" }, "Restricted"), h("h1", null, "Church team only"), h("p", null, "The administration dashboard is for pastors, administrators and ministry leaders. If you should have access, please ask an administrator to update your role."), h("div", { class: "cta-row" }, h("a", { class: "btn primary", href: "#portal" }, "Go to my portal"))));
   const cur = ADMIN.find((x) => x[0] === sub) || ADMIN[0];
   const me = DB.profile;
   const groups = [...new Set(ADMIN.map((x) => x[3]))];
@@ -288,6 +288,66 @@ const eventActions = [{ label: "Registrations", fn: async (e) => {
   modal({ title: "Registered for " + e.title + " (" + rows.length + ")", wide: true, body: h("div", null, rows.length ? h("div", { class: "list-card" }, rows.map((r) => h("div", { class: "list-row" }, h("div", null, h("b", null, r.name), h("small", null, r.phone || "")), h("small", null, fmtDate(r.created_at))))) : h("p", { class: "muted" }, "Nobody has registered yet."),
     rows.length ? h("div", { class: "row end" }, h("button", { class: "btn soft sm", type: "button", onclick: () => saveFile("registrations-" + e.id + ".csv", toCSV(rows, [{ k: "name", l: "Name" }, { k: "phone", l: "Phone" }, { k: "created_at", l: "Registered" }]), "text/csv") }, "Export CSV")) : null) });
 } }];
+function leaderMinistryMembersView() {
+  const root = h('div', {class:'stack'}, h('p', null, 'Loading assigned ministries…'));
+  async function load() {
+    try {
+      const assignments = await DB.list('ministry_members', {filter:{profile_id:DB.user.id, role:'leader'}});
+      const ministries = await DB.list('ministries', {filter:{active:true}});
+      const allowed = ministries.filter(m => assignments.some(a => a.ministry_slug === m.slug));
+      root.replaceChildren();
+      if (!allowed.length) { root.append(h('p', null, 'No active ministry leader assignments.')); return; }
+      for (const m of allowed) {
+        const panel = h('div', {class:'card stack'});
+        root.append(panel);
+        async function refresh() {
+          panel.replaceChildren(h('h3', null, m.name), h('p', null, 'Loading roster…'));
+          try {
+            const [names, memberships] = await Promise.all([DB.getMinistryMemberNames(m.slug), DB.list('ministry_members', {filter:{ministry_slug:m.slug}})]);
+            const number = h('input', {type:'text', placeholder:'Membership number', 'aria-label':'Membership number'});
+            const result = h('div');
+            const search = h('button', {class:'btn primary', type:'button', onclick:async () => {
+              result.replaceChildren();
+              if (!number.value.trim()) return;
+              search.disabled = true;
+              try {
+                const matches = await DB.lookupMinistryMember(m.slug, number.value);
+                const person = matches[0];
+                if (!person) { result.textContent = 'No eligible member found.'; return; }
+                if (memberships.some(a => a.profile_id === person.profile_id)) { result.textContent = 'Already assigned to this ministry.'; return; }
+                const add = h('button', {class:'btn soft', type:'button', onclick:async () => {
+                  add.disabled = true;
+                  try { await DB.insert('ministry_members', {ministry_slug:m.slug, profile_id:person.profile_id, role:'member'}); await refresh(); }
+                  catch(e) { toast(e.message, 'bad'); add.disabled = false; }
+                }}, 'Add member');
+                result.append(h('p', null, person.full_name + ' · ' + person.member_no), add);
+              } catch(e) { result.textContent = e.message; } finally { search.disabled = false; }
+            }}, 'Find member');
+            panel.replaceChildren(h('h3', null, m.name), h('div', {class:'row'}, number, search), result);
+            for (const person of names) {
+              const record = memberships.find(a => a.profile_id === person.profile_id && a.role === 'member');
+              const remove = record && person.ministry_role === 'member' ? h('button', {class:'btn ghost sm', type:'button', onclick:async () => {
+                if (!(await confirmBox('Remove this member from ' + m.name + '?', 'Remove'))) return;
+                remove.disabled = true;
+                try {
+                  await DB.remove('ministry_members', record.id);
+                  const remaining = await DB.list('ministry_members', {filter:{id:record.id}});
+                  if (remaining.length) throw new Error('Removal was not confirmed.');
+                  await refresh();
+                } catch(e) { toast(e.message, 'bad'); remove.disabled = false; }
+              }}, 'Remove') : null;
+              panel.append(h('div', {class:'list-row'}, h('div', null, h('b', null, person.full_name), h('small', null, person.member_no + ' · ' + person.ministry_role)), remove));
+            }
+          } catch(e) { panel.replaceChildren(h('h3', null, m.name), h('p', null, e.message)); }
+        }
+        await refresh();
+      }
+    } catch(e) { root.replaceChildren(h('p', null, e.message)); }
+  }
+  load();
+  return root;
+}
+
 const ADMIN_VIEWS = {
   dashboard: dashboardView,
   visitors: () => h("div", { class: "stack" }, tabbed2([{ id: "pipe", label: "Pipeline", render: pipeline }, { id: "all", label: "All visitors", render: () => crud("visitors", { actions: [{ label: "Notes", fn: async (r, reload) => followupModal(r, reload) }] }) }])),
@@ -321,7 +381,7 @@ const ADMIN_VIEWS = {
   }),
   cells: () => crud("cell_groups"),
 
-  ministry_members: () => crud("ministry_members", {
+  ministry_members: () => DB.role() === "leader" ? leaderMinistryMembersView() : crud("ministry_members", {
     canAdd: ["admin", "pastor"].includes(DB.role()),
     canEdit: DB.role() === "admin",
     canDelete: (row) =>
