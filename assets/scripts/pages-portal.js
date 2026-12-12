@@ -1,545 +1,662 @@
-/* Zion Miracle Harvest Church | ZIGO Ministries — sign in, registration and the member portal (Phase 2). */
-let returnTo = "";
-
-function backendNeeded(title) {
-  return h("div", { class: "container section" }, h("div", { class: "card center-card no-backend" }, h("span", { class: "eyebrow" }, "Coming soon"), h("h1", null, title),
-    h("p", null, "This part of the website needs the church database, which is not connected yet. Once the church team connects it, members will be able to use it here."),
-    h("div", { class: "cta-row" }, h("a", { class: "btn primary", href: "#contact" }, "Contact the church"), h("a", { class: "btn ghost", href: "#home" }, "Back to home"))));
-}
-function plainField(label, input, help) {
-  const id = "pf" + Math.random().toString(36).slice(2, 8);
-  input.id = id;
-  return h("div", { class: "field" }, h("label", { for: id }, label), input, help ? h("p", { class: "help" }, help) : null);
-}
-const initials = (name) => String(name || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join("");
-const tone = (i) => ["lav", "mint", "peach", "sky", "butter", "rose"][i % 6];
-
-/* ---------- secure account access and mandatory password setup ---------- */
-let passwordSetupBusy = false;
-let passwordSetupNotice = "";
-let passwordSetupNoticeUser = null;
-function accountAccessPage() {
-  const access = DB.accountAccess || {};
-  const reason = access.reason;
-  const userId = DB.user?.id;
-  if (passwordSetupNoticeUser !== userId) { passwordSetupNotice = ""; passwordSetupNoticeUser = userId; }
-  const msg = h("p", { class: "note", role: "alert" });
-  const logout = h("button", { class: "btn ghost", type: "button", onclick: async () => {
-    logout.disabled = true;
-    try { await DB.auth.signOut(); returnTo = ""; location.hash = "#login"; }
-    catch (_) { msg.textContent = "Could not log out. Please close this browser session and try again."; logout.disabled = false; }
-  } }, "Log out");
-  const retry = h("button", { class: "btn soft", type: "button", onclick: async () => {
-    retry.disabled = true;
-    try { await DB.accounts.refreshAccess(); }
-    catch (_) { msg.textContent = "Could not check account status. Please try again."; retry.disabled = false; }
-  } }, "Check account status");
-  const wrap = (title, description, content) => h("div", { class: "container section" }, h("div", { class: "card auth-card" }, h("span", { class: "eyebrow" }, "Secure member access"), h("h1", null, title), h("p", null, description), content, msg));
-  const contact = h("a", { class: "btn soft", href: "#contact" }, "Contact the church");
-  if (passwordSetupBusy) return wrap("Updating your password", "Please wait. Do not submit another password change.");
-  if (reason === "password_change_required" && access.must_change_password === true && access.temporary_password_expired !== true) {
-    const current = h("input", { type: "password", autocomplete: "current-password", required: true });
-    const next = h("input", { type: "password", autocomplete: "new-password", required: true });
-    const confirm = h("input", { type: "password", autocomplete: "new-password", required: true });
-    const submit = h("button", { class: "btn primary block", type: "submit" }, "Set my personal password");
-    const status = h("p", { class: "note bad-text", role: "alert" }, passwordSetupNotice);
-    const expires = new Date(access.temporary_password_expires_at || NaN);
-    const form = h("form", { onsubmit: async (e) => {
-      e.preventDefault();
-      if (passwordSetupBusy || DB.user?.id !== userId) return;
-      const old = current.value, value = next.value, repeated = confirm.value;
-      if (!old || Array.from(value).length < 12 || new TextEncoder().encode(value).length > 72 || !/[A-Z]/.test(value) || !/[a-z]/.test(value) || !/[0-9]/.test(value) || !/[^A-Za-z0-9\s]/.test(value)) { status.textContent = "Use at least 12 characters, uppercase and lowercase letters, a number and a special character (maximum 72 UTF-8 bytes)."; return; }
-      if (value !== repeated || value === old) { status.textContent = "Choose a different password and make sure both new passwords match."; return; }
-      passwordSetupBusy = true; passwordSetupNotice = ""; submit.disabled = true; logout.disabled = true;
-      current.value = next.value = confirm.value = "";
-      status.textContent = "Updating your password…";
-      try {
-        const result = await DB.accounts.completePassword(old, value, repeated);
-        passwordSetupBusy = false; returnTo = "";
-        location.hash = "#login";
-        toast(result.local_logout_failed ? "Password saved. If login does not appear, close this session and sign in again." : "Password saved. Sign in with your new personal password.", "ok");
-        render(true);
-      } catch (err) {
-        passwordSetupBusy = false;
-        passwordSetupNotice = err.manual_recovery_required ? "Password setup was interrupted. Contact the administrator before retrying." : "Password setup could not be confirmed. Check account status before retrying. If the problem continues, contact the administrator.";
-        await DB.accounts.refreshAccess().catch(() => {});
-        render(true);
-      }
-    } }, plainField("Current temporary password", current), plainField("New personal password", next, "At least 12 characters with uppercase, lowercase, a number and a special character."), plainField("Confirm personal password", confirm), submit, status);
-    return wrap("Create your personal password", "Your administrator issued a temporary password. Set a personal password before accessing the member portal.", [Number.isFinite(expires.getTime()) ? h("p", { class: "note" }, "Temporary password expires: " + expires.toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) + " IST") : null, form, h("div", { class: "cta-row" }, logout, contact)]);
-  }
-  const messages = {
-    pending: ["Awaiting administrator approval", "Your registration is awaiting review. Portal access will become available after approval."],
-    rejected: ["Registration not approved", "Your registration has not been approved. Contact the church for assistance."],
-    processing: ["Account setup in progress", "The administrator is still preparing your account."],
-    inactive: ["Account inactive", "Your account is currently inactive. Contact the church."],
-    email_verification_required: ["Verify your email", "Open the verification link sent to your email before continuing."],
-    expired: ["Temporary password expired", "Contact the administrator for a new temporary password."],
-    temporary_password_expired: ["Temporary password expired", "Contact the administrator for a new temporary password."],
-    session_access_denied: ["Sign in again", "Your current session cannot access the portal. Log out and sign in again."],
-    profile_unavailable: ["Profile unavailable", "Your profile could not be loaded. Check account status or sign in again."],
-    access_check_failed: ["Account status unavailable", "We could not verify your access. Please check again."]
-  };
-  const pair = access.temporary_password_expired === true ? messages.expired : (messages[reason] || messages[access.registration_status] || ["Account access restricted", "Your access has not been confirmed. Check account status or contact the church."]);
-  return wrap(pair[0], pair[1], h("div", { class: "cta-row" }, retry, logout, contact));
-}
-
-/* ---------- password recovery ---------- */
-function resetPasswordPage() {
-  if (!DB.user) return h("div", { class: "container section" }, h("div", { class: "card auth-card" }, h("h1", null, "Password reset"), h("p", null, "Open a valid password reset link or request a new one."), h("a", { class: "btn primary", href: "#login" }, "Go to login")));
-  if (DB.mode === "supabase" && DB.accountAccess?.must_change_password !== false) return accountAccessPage();
-  const pass = h("input", {
-    type: "password",
-    autocomplete: "new-password",
-    required: true,
-    minLength: 8
-  });
-
-  const confirm = h("input", {
-    type: "password",
-    autocomplete: "new-password",
-    required: true
-  });
-
-  const msg = h("p", {
-    class: "note",
-    role: "alert"
-  });
-
-  const go = h("button", {
-    class: "btn primary block",
-    type: "submit"
-  }, "Update password");
-
-  const form = h("form", {
-    onsubmit: async (e) => {
-      e.preventDefault();
-
-      if (pass.value.length < 8) {
-        msg.textContent = "Use at least 8 characters.";
-        return;
-      }
-
-      if (pass.value !== confirm.value) {
-        msg.textContent = "Passwords do not match.";
-        return;
-      }
-
-      go.disabled = true;
-
-      try {
-        await DB.auth.updatePassword(pass.value);
-        await DB.auth.signOut();
-        msg.textContent = "Password updated successfully.";
-        setTimeout(() => {
-          location.hash = "#login";
-        }, 1500);
-      } catch (err) {
-        msg.textContent = err.message || "Could not update password.";
-        go.disabled = false;
-      }
-    }
-  },
-    plainField("New password", pass),
-    plainField("Confirm new password", confirm),
-    go,
-    msg
-  );
-
-  return h("div", { class: "container section" },
-    h("div", { class: "card auth-card" },
-      h("span", { class: "eyebrow" }, "Member portal"),
-      h("h1", null, "Set new password"),
-      h("p", null, "Enter and confirm your new password."),
-      form
-    )
-  );
-}
-
-
-
-/* ---------- login ---------- */
-function loginPage() {
-  if (!CONFIG.features.portal || DB.mode === "none") return backendNeeded("Member login");
-  if (DB.user) { setTimeout(() => { if (/^#(login|register)/.test(location.hash)) location.hash = "#portal"; }, 0); return h("div", { class: "container section" }, h("p", null, "Opening your portal…")); }
-  const email = h("input", { type: "email", autocomplete: "username", required: true, maxLength: 200 });
-  const pass = h("input", { type: "password", autocomplete: "current-password", required: true, maxLength: 200 });
-  const msg = h("p", { class: "note", role: "alert" });
-  const go = h("button", { class: "btn primary block", type: "submit" }, "Log in");
-  const form = h("form", { novalidate: true, onsubmit: async (e) => {
-    e.preventDefault(); msg.textContent = ""; msg.className = "note";
-    if (!email.value.trim() || !pass.value) { msg.textContent = "Please enter your email and password."; msg.classList.add("bad-text"); return; }
-    go.disabled = true;
-    try { await DB.auth.signIn(email.value.trim(), pass.value); const to = returnTo || "#portal"; returnTo = ""; location.hash = to; }
-    catch (err) { msg.textContent = err.message || "Could not log in."; msg.classList.add("bad-text"); go.disabled = false; }
-  } }, plainField("Email", email), plainField("Password", pass), go, msg,
-  h("div", { class: "row" }, h("button", { class: "btn ghost sm", type: "button", onclick: async () => {
-    if (!email.value.trim()) { msg.textContent = "Type your email above first, then press this button."; msg.className = "note bad-text"; return; }
-    try { await DB.auth.resetPassword(email.value.trim()); msg.textContent = DB.mode === "demo" ? "In demo mode there are no emails. Use the demo accounts below." : "If an account exists, a password reset link is on its way."; msg.className = "note"; }
-    catch (err) { msg.textContent = err.message; msg.className = "note bad-text"; }
-  } }, "Forgot password?"), h("a", { class: "btn ghost sm", href: "#register" }, "Create an account")));
-  const card = h("div", { class: "card auth-card" }, h("span", { class: "eyebrow" }, "Member portal"), h("h1", null, "Welcome back"), h("p", { class: "muted" }, "Log in to see your profile, groups, giving and notifications."), form);
-  if (DB.mode === "demo") {
-    const fill = (em) => { email.value = em; pass.value = "demo1234"; };
-    card.append(h("div", { class: "demo-box" }, h("b", null, "Demo accounts"), h("p", { class: "small" }, "Sample data only. Password for all: demo1234"),
-      [["Member", "member@zion.demo"], ["Ministry leader", "leader@zion.demo"], ["Pastor (admin)", "admin@zion.demo"]].map(([l, em]) => h("button", { class: "btn soft sm", type: "button", onclick: () => fill(em) }, l)),
-      h("button", { class: "btn ghost sm", type: "button", onclick: async () => { if (await confirmBox("Reset all demo data to the starting sample?", "Reset")) { DB.reset(); toast("Demo data reset", "ok"); } } }, "Reset demo data")));
-  }
-  return h("div", { class: "container auth-wrap" }, card);
-}
-
-/* ---------- registration ---------- */
-function registerPage() {
-  if (!CONFIG.features.portal || DB.mode === "none") return backendNeeded("Member registration");
-  if (DB.user) { setTimeout(() => { if (/^#(login|register)/.test(location.hash)) location.hash = "#portal"; }, 0); return h("div", { class: "container section" }, h("p", null, "You are already logged in.")); }
-  const name = h("input", { type: "text", autocomplete: "name", maxLength: 120 });
-  const phone = h("input", { type: "tel", autocomplete: "tel", maxLength: 30 });
-  const email = h("input", { type: "email", autocomplete: "email", maxLength: 200 });
-  const pass = h("input", { type: "password", autocomplete: "new-password", maxLength: 200 });
-  const church = h("select", null, h("option", { value: "" }, "Choose…"), D.churchList.map((c) => h("option", { value: c }, c)));
-  const agree = h("input", { type: "checkbox" });
-  const msg = h("p", { class: "note", role: "alert" });
-  const go = h("button", { class: "btn primary block", type: "submit" }, "Create my account");
-  const card = h("div", { class: "card auth-card" });
-  const form = h("form", { novalidate: true, onsubmit: async (e) => {
-    e.preventDefault(); msg.textContent = ""; msg.className = "note bad-text";
-    if (!name.value.trim() || !email.value.trim() || !pass.value) { msg.textContent = "Please enter your name, email and a password."; return; }
-    if (!/^\S+@\S+\.\S+$/.test(email.value.trim())) { msg.textContent = "That email address does not look right."; return; }
-    if (pass.value.length < 8) { msg.textContent = "Please choose a password of at least 8 characters."; return; }
-    if (!agree.checked) { msg.textContent = "Please tick the box to continue."; return; }
-    go.disabled = true;
-    try {
-      const r = await DB.auth.signUp({ email: email.value.trim(), password: pass.value, full_name: name.value.trim(), phone: phone.value.trim(), church_location: church.value });
-      if (r.needsConfirm) card.replaceChildren(formSuccess("Check your email", "We sent a confirmation link to " + email.value.trim() + ". Open it, then log in. Your registration must also be approved by the church administrator before portal access is granted.", h("div", { class: "cta-row center" }, h("a", { class: "btn primary", href: "#login" }, "Go to log in"))));
-      else location.hash = "#portal";
-    } catch (err) { msg.textContent = err.message || "Could not create the account."; go.disabled = false; }
-  } }, plainField("Full name *", name), plainField("Phone", phone), plainField("Email *", email), plainField("Password *", pass, "At least 8 characters."), plainField("Your church", church),
-  h("label", { class: "check" }, agree, h("span", null, "I agree that the church may store my details to serve me as a member. I can ask to have them removed at any time.")), go, msg,
-  h("p", { class: "muted small" }, "Already a member? ", h("a", { href: "#login" }, "Log in")));
-  card.append(h("span", { class: "eyebrow" }, "Member portal"), h("h1", null, "Create your account"), h("p", { class: "muted" }, "Free for everyone who calls Zion home."), form);
-  return h("div", { class: "container auth-wrap" }, card);
-}
-
-/* ---------- portal shell ---------- */
-const PORTAL = [
-  ["overview", "Overview", "grid"], ["profile", "My profile", "user"], ["family", "Family", "users"], ["id", "Digital ID", "id"], ["attendance", "Attendance", "check"],
-  ["groups", "Groups and ministries", "users"], ["events", "My events", "calendar"], ["prayers", "My prayers", "heart"], ["volunteer", "Volunteering", "gift"],
-  ["giving", "Giving", "gift"], ["directory", "Directory", "book"], ["celebrations", "Birthdays", "calendar"], ["notifications", "Notifications", "bell"]
+/* Zion Miracle Harvest Church | ZIGO Ministries — church administration dashboard (Phase 3).
+   Ministry leaders see the pastoral modules; pastors and administrators see everything. The database enforces the same rules. */
+const ADMIN = [
+  ["dashboard", "Dashboard", "grid", "Overview", false],
+  ["visitors", "Visitors and follow-up", "users", "People", false],
+  ["attendance", "Attendance", "check", "People", false],
+  ["members", "Members", "user", "People", true],
+  ["registrations", "Pending registrations", "users", "People", true],
+  ["roles", "Roles and access", "id", "People", true],
+  ["volunteers", "Volunteers", "gift", "People", false],
+  ["requests", "Requests inbox", "chat", "Care", false],
+  ["prayers", "Prayer requests", "heart", "Care", false],
+  ["testimonies", "Testimonies", "book", "Care", false],
+  ["events", "Events", "calendar", "Programs", false],
+  ["announcements", "Announcements", "bell", "Programs", true],
+  ["notify", "Send notifications", "bell", "Programs", true],
+  ["sermons", "Sermon uploads", "video", "Media", true],
+  ["media", "Media library", "video", "Media", true],
+  ["ministries", "Ministries", "users", "Ministry", true],
+  ["cells", "Andrews cell groups", "users", "Ministry", false],
+  ["ministry_members", "Ministry members", "users", "Ministry", false],
+  ["outreach", "Outreach reports", "map", "Ministry", false],
+  ["reports", "Monthly reports", "book", "Ministry", false],
+  ["donations", "Donations", "gift", "Finance", true],
+  ["transparency", "Transparency and projects", "book", "Finance", true]
 ];
-function portalPage(sub) {
-  if (!CONFIG.features.portal || DB.mode === "none") return backendNeeded("Member portal");
-  if (!DB.user) { returnTo = "#portal" + (sub ? "/" + sub : ""); setTimeout(() => { if (/^#(portal|admin)/.test(location.hash)) location.hash = "#login"; }, 0); return h("div", { class: "container section" }, h("p", null, "Please log in…")); }
+
+function adminPage(sub) {
+  if (!CONFIG.features.admin || DB.mode === "none") return backendNeeded("Church administration");
+  if (!DB.user) { returnTo = "#admin" + (sub ? "/" + sub : ""); setTimeout(() => { if (/^#(portal|admin)/.test(location.hash)) location.hash = "#login"; }, 0); return h("div", { class: "container section" }, h("p", null, "Please log in…")); }
+  if (!DB.profile || DB.profile.status !== "active" || !DB.isStaff()) return h("div", { class: "container section" }, h("div", { class: "card center-card" }, h("span", { class: "eyebrow" }, "Restricted"), h("h1", null, "Church team only"), h("p", null, "The administration dashboard is for pastors, administrators and ministry leaders. If you should have access, please ask an administrator to update your role."), h("div", { class: "cta-row" }, h("a", { class: "btn primary", href: "#portal" }, "Go to my portal"))));
+  const cur = ADMIN.find((x) => x[0] === sub) || ADMIN[0];
   const me = DB.profile;
-  if (!me || (DB.mode === "supabase" && DB.accountAccess?.access_allowed !== true)) return accountAccessPage();
-  const cur = PORTAL.find((x) => x[0] === sub) || PORTAL[0];
-  const unread = h("span", { class: "count", hidden: true });
-  safeList("notifications", { filter: { profile_id: me.id, is_read: false } }).then((r) => { if (r.length) { unread.textContent = r.length; unread.hidden = false; } });
-  const side = h("nav", { class: "app-side", "aria-label": "Member portal" }, h("div", { class: "who" }, h("b", null, me.full_name), h("small", null, me.member_no + " · " + cap(me.role))),
-    PORTAL.map(([id, label, ico]) => h("a", { href: "#portal/" + id, "aria-current": id === cur[0] ? "page" : null }, icon(ico, 18), label, id === "notifications" ? unread : null)),
-    DB.isStaff() && CONFIG.features.admin ? [h("h4", null, "Church team"), h("a", { href: "#admin" }, icon("grid", 18), "Admin dashboard")] : null,
-    h("h4", null, "Account"), h("button", { class: "btn ghost sm", type: "button", onclick: async () => { await DB.auth.signOut(); location.hash = "#home"; toast("You have been logged out", "ok"); } }, t("nav.logout")));
+  const groups = [...new Set(ADMIN.map((x) => x[3]))];
+  const side = h("nav", { class: "app-side", "aria-label": "Administration" }, h("div", { class: "who" }, h("b", null, me.full_name), h("small", null, cap(me.role) + " · " + me.member_no)),
+    groups.map((g) => [h("h4", null, g), ADMIN.filter((x) => x[3] === g && (!x[4] || DB.isAdmin()) &&
+(x[0] !== "roles" || me.role === "admin") &&
+(x[0] !== "registrations" || canReviewRegistrations())).map(([id, label, ico]) => h("a", { href: "#admin/" + id, "aria-current": id === cur[0] ? "page" : null }, icon(ico, 18), label))]),
+    h("h4", null, "Account"), h("a", { href: "#portal" }, icon("user", 18), "My member portal"));
   const main = h("div", { class: "app-main" }, h("h1", null, cur[1]));
-  main.append(SECTIONS[cur[0]](me));
-  side.id = "portal-section-navigation";
-  const toggle = h("button", { class: "btn ghost portal-nav-toggle", type: "button", "aria-controls": side.id, "aria-expanded": "false" }, "Member portal menu");
-  const shell = h("div", { class: "container app-shell portal-responsive-shell" }, toggle, side, main);
-  function setMenu(open) {
-    shell.classList.toggle("portal-nav-open", open);
+ if ((cur[4] && !DB.isAdmin()) || (cur[0] === "roles" && me.role !== "admin") || (cur[0] === "registrations" && !canReviewRegistrations())) main.append(h("div", { class: "card pastel-butter" }, h("h3", null, "Restricted access"), h("p", null, "Your role (" + cap(me.role) + ") cannot open this section.")));
+  else main.append(ADMIN_VIEWS[cur[0]]());
+  side.id = "admin-section-navigation";
+  const toggle = h("button", { class: "btn ghost admin-nav-toggle", type: "button", "aria-controls": side.id, "aria-expanded": "false" }, "Administration menu");
+  const shell = h("div", { class: "container app-shell admin-responsive-shell" }, toggle, side, main);
+  toggle.addEventListener("click", () => {
+    const open = shell.classList.toggle("admin-nav-open");
     toggle.setAttribute("aria-expanded", String(open));
-    toggle.textContent = open ? "Close member portal menu" : "Member portal menu";
-  }
-  toggle.addEventListener("click", () => setMenu(!shell.classList.contains("portal-nav-open")));
-  side.addEventListener("click", (event) => { if (event.target.closest("a")) setMenu(false); });
-  shell.addEventListener("keydown", (event) => { if (event.key === "Escape" && shell.classList.contains("portal-nav-open")) { setMenu(false); toggle.focus(); } });
+    toggle.textContent = open ? "Close administration menu" : "Administration menu";
+  });
   return shell;
 }
 
-/* ---------- sections ---------- */
-function daysUntil(month, day) {
-  const now = istNow(), y = now.getUTCFullYear();
-  const today = Date.UTC(y, now.getUTCMonth(), now.getUTCDate());
-  let d = Date.UTC(y, month - 1, day);
-  if (d < today) d = Date.UTC(y + 1, month - 1, day);
-  return Math.round((d - today) / 864e5);
+/* ---------- helpers ---------- */
+function barChart(items, fmt) {
+  const max = Math.max(1, ...items.map((x) => x[1]));
+  return h("div", { class: "bars" }, items.length ? items.map(([l, v]) => h("div", { class: "bar-row" }, h("span", null, l), h("div", { class: "track" }, h("i", { style: { width: Math.round(v / max * 100) + "%" } })), h("b", null, fmt ? fmt(v) : v))) : h("p", { class: "muted" }, "No data yet."));
 }
-async function upcomingCelebrations(withinDays) {
-  const rows = await Promise.resolve().then(() => DB.view("celebrations")).catch(() => []);
-  return rows.map((r) => Object.assign({}, r, { in: daysUntil(r.month, r.day) })).filter((r) => r.in <= withinDays).sort((a, b) => a.in - b.in);
+const statGrid = (list) => h("div", { class: "stat-grid" }, list.map(([n, l]) => h("div", { class: "stat" }, h("b", null, n), h("span", null, l))));
+const weekStart = (iso) => { const d = new Date(String(iso).slice(0, 10) + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() - d.getUTCDay()); return d.toISOString().slice(0, 10); };
+const waNumber = (p) => { const d = String(p || "").replace(/\D/g, ""); return d.length === 10 ? "91" + d : d; };
+function recordModal(key, row, defaults, onSaved, title) {
+  const res = RES[key];
+  const visible = res.fields.filter((d) => !d.hidden);
+  const form = buildForm(visible, row || defaults || {});
+  const err = h("p", { class: "note bad-text", role: "alert" });
+  const m = modal({ title: title || ((row ? "Edit " : "Add ") + res.singular.toLowerCase()), wide: visible.length > 6, body: h("form", { novalidate: true, onsubmit: async (e) => {
+    e.preventDefault(); err.textContent = "";
+    if (!form.validate()) { err.textContent = "Please fill in the highlighted fields."; return; }
+    try { const vals = Object.assign({}, defaults || {}, form.values()); if (row) await DB.update(key, row.id, vals); else await DB.insert(key, vals); m.close(); toast("Saved", "ok"); if (onSaved) onSaved(); }
+    catch (ex) { err.textContent = ex.message || "Could not save"; }
+  } }, form.el, err, h("div", { class: "row end" }, h("button", { class: "btn ghost", type: "button", onclick: () => m.close() }, "Cancel"), h("button", { class: "btn primary", type: "submit" }, "Save"))) });
 }
-const celebLine = (r) => (r.kind === "birthday" ? "Birthday" : "Wedding anniversary") + " · " + (r.in === 0 ? "Today" : r.in === 1 ? "Tomorrow" : "In " + r.in + " days (" + r.day + " " + MONTHS[r.month - 1] + ")");
+function askText(title, label, okLabel) {
+  return new Promise((resolve) => {
+    const ta = h("textarea", { rows: 4, maxLength: 1500 });
+    let done = false;
+    const m = modal({ title, onClose: () => { if (!done) resolve(null); }, body: h("form", { onsubmit: (e) => { e.preventDefault(); done = true; m.close(); resolve(ta.value.trim()); } }, plainField(label, ta), h("div", { class: "row end" }, h("button", { class: "btn ghost", type: "button", onclick: () => m.close() }, "Cancel"), h("button", { class: "btn primary", type: "submit" }, okLabel || "Save"))) });
+  });
+}
+const setStatus = (key, status) => async (r, reload) => { await DB.update(key, r.id, { status }); toast("Updated", "ok"); reload(); };
 
-const SECTIONS = {
-  overview: (me) => lazy(async () => {
-    const [att, notes, ann, cel, don] = await Promise.all([
-      safeList("attendance", { filter: { profile_id: me.id } }), safeList("notifications", { filter: { profile_id: me.id }, order: ["created_at", false], limit: 3 }),
-      loadAnnouncements(), upcomingCelebrations(14), safeList("donations", { filter: { profile_id: me.id, status: "paid" } })
-    ]);
-    const thisMonth = att.filter((a) => String(a.service_date).slice(0, 7) === todayIST().slice(0, 7)).length;
-    const mine = cel.filter((c) => c.full_name === me.full_name);
-    const wrap = h("div", { class: "stack" });
-    wrap.append(h("div", { class: "stat-grid" }, [[att.length, "Services attended"], [thisMonth, "This month"], [notes.filter((n) => !n.is_read).length, "Unread notifications"], [money(don.reduce((n, d) => n + Number(d.amount), 0)), "Total given"]].map(([n, l]) => h("div", { class: "stat" }, h("b", null, n), h("span", null, l)))));
-    if (mine.length) wrap.append(h("div", { class: "card pastel-rose" }, h("h3", null, "Happy celebration!"), mine.map((c) => h("p", null, celebLine(c)))));
-    wrap.append(nextGatheringCard());
-    wrap.append(h("div", { class: "grid g2" },
-      h("div", { class: "card" }, h("h3", null, "Announcements"), ann.filter((a) => a.audience !== "public").length ? ann.filter((a) => a.audience !== "public").slice(0, 4).map((a) => h("div", { class: "list-row" }, h("div", null, h("b", null, a.title), a.body ? h("small", null, a.body) : null))) : h("p", { class: "muted" }, "No announcements right now.")),
-      h("div", { class: "card" }, h("h3", null, "Coming up"), cel.length ? cel.slice(0, 5).map((c) => h("div", { class: "list-row" }, h("div", null, h("b", null, c.full_name), h("small", null, celebLine(c))))) : h("p", { class: "muted" }, "No birthdays or anniversaries in the next two weeks."))));
-    wrap.append(h("div", { class: "cta-row" }, h("a", { class: "btn soft", href: "#portal/id" }, "My digital ID"), h("a", { class: "btn soft", href: "#portal/attendance" }, "Check in"), h("a", { class: "btn soft", href: "#give" }, "Give"), h("a", { class: "btn soft", href: "#pray/room" }, "Prayer room")));
-    return wrap;
-  }),
-
-  profile: (me) => {
-    const keys = ["full_name", "email", "phone", "church_location", "dob", "anniversary", "address"];
-    const priv = ["directory_visible", "show_phone", "show_email", "share_dates"];
-    const pick = (ks) => ks.map((k) => RES.profiles.fields.find((d) => d.k === k)).map((d) => k2(d));
-    const k2 = (d) => d.k === "email" ? Object.assign({}, d, { readonly: true, help: "Your login email. Contact the church office to change it." }) : d;
-    const details = buildForm(pick(keys), me), privacy = buildForm(pick(priv), me);
-    const msg = h("p", { class: "note", role: "status" });
-    const save = async (form, extra) => {
-      msg.textContent = "";
-      if (!form.validate()) { msg.textContent = "Please fill in the highlighted fields."; msg.className = "note bad-text"; return; }
-      const vals = form.values(); delete vals.email;
-      try { await DB.update("profiles", me.id, vals); await DB.refreshProfile(); renderHeader(); toast("Saved", "ok"); msg.textContent = ""; }
-      catch (e) { msg.textContent = e.message || "Could not save."; msg.className = "note bad-text"; }
-    };
-    return h("div", { class: "stack" },
-      h("div", { class: "card" }, h("h3", null, "My details"), h("p", { class: "muted" }, "Member no. " + me.member_no + (me.joined_on ? " · Member since " + fmtDate(me.joined_on) : "")), details.el, h("div", { class: "row end" }, h("button", { class: "btn primary", type: "button", onclick: () => save(details) }, "Save my details"))),
-      h("div", { class: "card pastel-lav" }, h("h3", null, "Privacy controls"), h("p", { class: "muted" }, "You decide what other members can see in the directory. Church staff can always see your details to serve you."), privacy.el, h("div", { class: "row end" }, h("button", { class: "btn primary", type: "button", onclick: () => save(privacy) }, "Save privacy settings"))), msg);
-  },
-
-  family: (me) => crud("family_members", { filter: { profile_id: me.id }, defaults: { profile_id: me.id }, title: "People in your family" }),
-
-  id: (me) => digitalId(me),
-
-  attendance: (me) => {
-    const root = h("div", { class: "stack" });
-    const sel = h("select", { "aria-label": "Which service?" });
-    const todayDay = istNow().getUTCDay();
-    const svc = D.schedule.slice().sort((a, b) => (a.day === todayDay ? -1 : 0) - (b.day === todayDay ? -1 : 0));
-    svc.forEach((s) => sel.append(h("option", { value: s.id }, t(s.nameKey) + " · " + t("day." + s.day))));
-    const list = h("div");
-    const msg = h("p", { class: "note", role: "status" });
-    async function load() {
-      const rows = await safeList("attendance", { filter: { profile_id: me.id }, order: ["service_date", false] });
-      clear(list);
-      list.append(rows.length ? h("div", { class: "card list-card" }, rows.map((r) => h("div", { class: "list-row" }, h("div", null, h("b", null, r.service), h("small", null, r.location || "")), h("span", { class: "accent" }, fmtDate(r.service_date))))) : emptyState("No attendance yet", "Check in when you arrive, or the church team will mark you present."));
-    }
-    const checkin = h("button", { class: "btn primary", type: "button", onclick: async () => {
-      msg.textContent = ""; const s = D.schedule.find((x) => x.id === sel.value), name = t(s.nameKey);
-      const rows = await safeList("attendance", { filter: { profile_id: me.id, service_date: todayIST() } });
-      if (rows.some((r) => r.service === name)) { msg.textContent = "You are already checked in for this service today."; return; }
-      try { await DB.insert("attendance", { profile_id: me.id, guest_name: "", service_date: todayIST(), service: name, location: s.online ? "Online" : D.locations[s.loc].name, marked_by: "self" }); toast("Checked in. God bless you!", "ok"); load(); }
-      catch (e) { msg.textContent = e.message || "Could not check in."; msg.className = "note bad-text"; }
-    } }, icon("check", 16), "I am here today");
-    root.append(h("div", { class: "card pastel-mint" }, h("h3", null, "Check in"), h("p", null, "Let us know you joined us today, at church or online."), h("div", { class: "row" }, h("div", { class: "grow" }, sel), checkin), msg), list);
-    load();
-    return root;
-  },
-
-    groups: (me) => lazy(async () => {
-    const [mm, cells] = await Promise.all([
-      safeList("ministry_members", {
-        filter: { profile_id: me.id }
-      }),
-      safeList("cell_groups", {
-        filter: { active: true },
-        order: ["name", true]
-      })
-    ]);
-
-    const wrap = h("div", { class: "stack" });
-
-    const mineAndrews = mm.find(
-      (x) => x.ministry_slug === "andrews"
-    );
-
-    const myCell = mineAndrews && cells.find(
-      (c) => c.id === mineAndrews.cell_group_id
-    );
-
-    wrap.append(
-      h("div", { class: "card pastel-mint" },
-        h("span", { class: "eyebrow" },
-          "Andrew's Ministry"),
-
-        h("h3", null,
-          myCell
-            ? "Your cell group: " + myCell.name
-            : "Cell group assignment"),
-
-        myCell
-          ? h("p", null,
-              h("b", null, "Leader: "),
-              myCell.leader_name || "Not assigned",
-              " · ",
-              [
-                myCell.meeting_day,
-                myCell.meeting_time
-              ].filter(Boolean).join(" "))
-          : h("p", { class: "muted" },
-              "No active cell group is currently displayed."),
-
-        h("p", { class: "muted small" },
-          "Please contact the church administration to join or change your cell group.")
-      )
-    );
-
-    wrap.append(
-      h("div", { class: "card" },
-        h("h3", null, "My ministries"),
-
-        h("p", { class: "muted" },
-          "Your ministry assignments are managed by the authorized church team."),
-
-        mm.length
-          ? mm.map((row) => {
-              const it = hubItem(
-                "ministries",
-                row.ministry_slug
-              );
-
-              return h("div", { class: "list-row" },
-                h("div", null,
-                  h("b", null,
-                    it
-                      ? itemTitle(it)
-                      : cap(row.ministry_slug)),
-
-                  h("small", null,
-                    row.joined_on
-                      ? "Joined " + fmtDate(row.joined_on)
-                      : "Assigned ministry")
-                ),
-
-                h("span", { class: "badge ok" },
-                  row.role === "leader"
-                    ? "Ministry leader"
-                    : "Member")
-              );
-            })
-          : h("p", { class: "muted" },
-              "No ministry memberships are currently displayed."),
-
-        h("div", { class: "cta-row" },
-          h("a", {
-            class: "btn soft",
-            href: "#contact"
-          }, "Contact church administration"))
-      )
-    );
-
-    return wrap;
-  }),
-  events: (me) => lazy(async () => {
-    const [regs, evs] = await Promise.all([safeList("event_registrations", { filter: { profile_id: me.id }, order: ["created_at", false] }), safeList("events", { order: ["starts_at", true] })]);
-    const byId = Object.fromEntries(evs.map((e) => [e.id, e]));
-    const regIds = new Set(regs.map((r) => r.event_id));
-    const up = evs.filter((e) => new Date(e.starts_at) > new Date() && !regIds.has(e.id));
-    const reload = () => { const old = $(".app-main"); if (old) { old.replaceChildren(h("h1", null, "My events"), SECTIONS.events(me)); } };
-    return h("div", { class: "stack" },
-      h("div", { class: "card" }, h("h3", null, "My registrations"), regs.length ? regs.map((r) => { const e = byId[r.event_id]; return h("div", { class: "list-row" }, h("div", null, h("b", null, e ? e.title : "Event"), h("small", null, e ? fmtDateTime(e.starts_at) : "")), h("span", { class: "badge " + (e && new Date(e.starts_at) < new Date() ? "info" : "ok") }, e && new Date(e.starts_at) < new Date() ? "Attended / past" : "Registered")); }) : h("p", { class: "muted" }, "You have not registered for any event yet.")),
-      h("div", { class: "card pastel-sky" }, h("h3", null, "Open for registration"), up.length ? up.map((e) => h("div", { class: "list-row" }, h("div", null, h("b", null, e.title), h("small", null, fmtDateTime(e.starts_at) + (e.location ? " · " + e.location : ""))), h("button", { class: "btn primary sm", type: "button", onclick: async () => { try { await DB.insert("event_registrations", { event_id: e.id, profile_id: me.id, name: me.full_name, phone: me.phone }); toast("You are registered", "ok"); reload(); } catch (err) { toast(err.message || "Could not register", "bad"); } } }, "Register"))) : h("p", { class: "muted" }, "No other upcoming events right now.")));
-  }),
-
-  prayers: (me) => {
-    const root = h("div", { class: "stack" }), list = h("div");
-    const form = buildForm([f("request", "What would you like us to pray for?", "textarea", { req: 1 }), f("is_public", "Share on the public prayer wall after approval (first name only)", "bool")], {});
-    const msg = h("p", { class: "note", role: "status" });
-    async function load() {
-      const rows = await safeList("prayer_requests", { filter: { profile_id: me.id }, order: ["created_at", false] });
-      clear(list);
-      list.append(rows.length ? h("div", { class: "stack" }, rows.map((r) => h("article", { class: "card" }, h("div", { class: "row" }, h("span", { class: "eyebrow" }, fmtDate(r.created_at)), badge(r.status)), h("p", null, r.request), r.answered_note ? h("div", { class: "answered" }, h("b", null, "God answered: "), r.answered_note) : null))) : emptyState("No requests yet", "Your private prayer requests will be listed here."));
-    }
-    root.append(h("div", { class: "card form-card" }, h("h3", null, "New prayer request"), form.el, h("div", { class: "row end" }, h("button", { class: "btn primary", type: "button", onclick: async () => {
-      msg.textContent = ""; if (!form.validate()) { msg.textContent = "Please write your request."; msg.className = "note bad-text"; return; }
-      const v = form.values();
-      try { await DB.insert("prayer_requests", { name: v.is_public ? me.full_name.split(/\s+/)[0] : me.full_name, request: v.request, is_public: !!v.is_public, status: "pending", answered_note: "", profile_id: me.id }); toast("Sent to the prayer team", "ok"); form.el.querySelector("textarea").value = ""; load(); }
-      catch (e) { msg.textContent = e.message || "Could not send."; msg.className = "note bad-text"; }
-    } }, "Send request")), msg), h("h3", null, "My requests"), list);
-    load();
-    return root;
-  },
-
-  volunteer: (me) => h("div", { class: "stack" }, h("p", { class: "muted" }, "Log the time you give to serving. It helps us thank and support our volunteers."),
-    crud("volunteer_records", { filter: { profile_id: me.id }, defaults: { profile_id: me.id }, hideFields: ["profile_id"], cols: ["service_date", "team", "hours", "notes"], canEdit: false, canDelete: false })),
-
-  giving: (me) => h("div", { class: "stack" }, receiptsTab(), h("div", { class: "cta-row" }, h("a", { class: "btn primary", href: "#give/online" }, "Give now"), h("a", { class: "btn soft", href: "#give/transparency" }, "Financial transparency and projects"))),
-
-  directory: () => lazy(async () => {
-    const rows = await Promise.resolve().then(() => DB.view("directory")).catch(() => []);
-    const q = h("input", { type: "search", placeholder: "Search by name or church…", "aria-label": "Search the member directory" });
-    const list = h("div", { class: "card" });
-    const draw = () => {
-      const s = q.value.trim().toLowerCase();
-      const r = rows.filter((x) => !s || (x.full_name + " " + (x.church_location || "")).toLowerCase().includes(s));
-      clear(list);
-      if (!r.length) { list.append(h("p", { class: "muted" }, "No members found.")); return; }
-      r.sort((a, b) => a.full_name.localeCompare(b.full_name)).forEach((p) => list.append(h("div", { class: "person" }, h("span", { class: "avatar" }, initials(p.full_name)), h("div", { class: "grow" }, h("b", null, p.full_name), h("small", { class: "muted", style: { display: "block" } }, p.church_location || "")),
-        h("div", null, p.phone ? h("a", { class: "btn soft sm", href: "tel:" + p.phone.replace(/\s/g, "") }, icon("phone", 14), "Call") : null, " ", p.email ? h("a", { class: "btn soft sm", href: "mailto:" + p.email }, "Email") : null))));
-    };
-    q.addEventListener("input", debounce(draw, 120));
-    draw();
-    return h("div", { class: "stack" }, h("div", { class: "card pastel-lav" }, h("p", null, "Only members who chose to appear in the directory are shown, and each person decides whether their phone and email are visible. You can change yours in ", h("a", { href: "#portal/profile" }, "My profile"), ".")), h("div", { class: "search-box" }, icon("search", 16), q), list);
-  }),
-
-  celebrations: () => lazy(async () => {
-    const rows = await upcomingCelebrations(45);
-    if (!rows.length) return emptyState("Nothing in the next 45 days", "Members who share their dates will appear here.");
-    return h("div", { class: "card list-card" }, rows.map((c) => h("div", { class: "list-row" }, h("div", null, h("b", null, c.full_name), h("small", null, celebLine(c))), h("span", { class: "badge " + (c.in <= 1 ? "ok" : "info") }, c.kind === "birthday" ? "Birthday" : "Anniversary"))));
-  }),
-
-  notifications: (me) => lazy(async () => {
-    const [rows, ann] = await Promise.all([safeList("notifications", { filter: { profile_id: me.id }, order: ["created_at", false] }), loadAnnouncements()]);
-    const root = h("div", { class: "stack" });
-    const memberAnn = ann.filter((a) => a.audience !== "public");
-    if (memberAnn.length) root.append(h("div", { class: "card pastel-butter" }, h("h3", null, "Announcements"), memberAnn.map((a) => h("div", { class: "list-row" }, h("div", null, h("b", null, a.title), a.body ? h("small", null, a.body) : null)))));
-    const box = h("div", { class: "card", style: { padding: 0 } });
-    async function mark(n) { await DB.update("notifications", n.id, { is_read: true }); n.is_read = true; draw(); const c = $(".app-side .count"); if (c) { const left = rows.filter((x) => !x.is_read).length; c.textContent = left; c.hidden = !left; } }
-    function draw() {
-      clear(box);
-      if (!rows.length) { box.append(h("div", { class: "empty" }, h("p", null, "You have no notifications."))); return; }
-      rows.forEach((n) => box.append(h("div", { class: "notif" + (n.is_read ? "" : " unread") }, h("span", { class: "nd" }, ""), h("div", { class: "grow" }, h("b", null, n.title), n.body ? h("p", { class: "muted", style: { margin: 0 } }, n.body) : null, h("small", { class: "muted" }, fmtDateTime(n.created_at))), n.is_read ? null : h("button", { class: "btn soft sm", type: "button", onclick: () => mark(n) }, "Mark read"))));
-    }
-    draw();
-    root.append(rows.some((n) => !n.is_read) ? h("div", { class: "row end" }, h("button", { class: "btn ghost sm", type: "button", onclick: async () => { for (const n of rows.filter((x) => !x.is_read)) await mark(n); } }, "Mark all as read")) : null, box);
-    return root;
-  })
-};
-
-/* ---------- digital ID card ---------- */
-function drawIdCard(canvas, me) {
-  const W = 840, H = 520, c = canvas.getContext("2d");
-  canvas.width = W; canvas.height = H;
-  const g = c.createLinearGradient(0, 0, W, H); g.addColorStop(0, "#e6e0f8"); g.addColorStop(.6, "#fbe3d6"); g.addColorStop(1, "#fbf0c9");
-  const rr = (x, y, w, h2, r) => { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h2, r); c.arcTo(x + w, y + h2, x, y + h2, r); c.arcTo(x, y + h2, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); };
-  rr(0, 0, W, H, 36); c.fillStyle = g; c.fill();
-  c.fillStyle = "rgba(255,255,255,.45)"; c.beginPath(); c.arc(W - 40, 20, 190, 0, Math.PI * 2); c.fill();
-  c.fillStyle = "#4b3fa0"; c.fillRect(0, 0, W, 14);
-  c.fillStyle = "#1f2440"; c.font = "700 34px Fraunces, Georgia, serif"; c.fillText("Zion Miracle Harvest Church", 44, 82);
-  c.fillStyle = "#565c7a"; c.font = "600 18px 'DM Sans', system-ui, sans-serif"; c.fillText("ZIGO MINISTRIES · MEMBER ID", 44, 112);
-  c.fillStyle = "#1f2440"; c.font = "700 44px Fraunces, 'Noto Sans Kannada', Georgia, serif";
-  let name = me.full_name; while (c.measureText(name).width > 480 && name.length > 4) name = name.slice(0, -2);
-  c.fillText(name === me.full_name ? name : name + "…", 44, 250);
-  c.fillStyle = "#4b3fa0"; c.font = "700 30px 'DM Sans', system-ui, sans-serif"; c.fillText(me.member_no || "", 44, 304);
-  c.fillStyle = "#565c7a"; c.font = "500 21px 'DM Sans', system-ui, sans-serif";
-  c.fillText(me.church_location || "Zion Miracle Harvest Church", 44, 352);
-  c.fillText("Member since " + (me.joined_on ? fmtDate(me.joined_on) : "—"), 44, 386);
-  c.fillStyle = "rgba(31,36,64,.7)"; c.font = "500 16px 'DM Sans', system-ui, sans-serif"; c.fillText("Show this QR code to the welcome team to check in.", 44, 470);
-  /* QR code on a white tile */
-  rr(W - 292, H - 312, 252, 252, 22); c.fillStyle = "#fff"; c.fill();
-  if (typeof qrcode !== "undefined") {
-    const q = qrcode(0, "M"); q.addData("ZMHC|" + (me.member_no || me.id)); q.make();
-    const n = q.getModuleCount(), cell = Math.floor(216 / n), off = (252 - cell * n) / 2;
-    c.fillStyle = "#1f2440";
-    for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) c.fillRect(W - 292 + off + k * cell, H - 312 + off + r * cell, cell, cell);
+/* ---------- visitor pipeline ---------- */
+function followupModal(v, onChange) {
+  const list = h("div"), ta = h("textarea", { rows: 3, maxLength: 1500, placeholder: "e.g. Called Ravi, he will come again on Sunday." });
+  async function load() {
+    const rows = await safeList("followups", { filter: { visitor_id: v.id }, order: ["created_at", false] });
+    clear(list); list.append(rows.length ? rows.map((r) => h("div", { class: "list-row" }, h("div", null, h("b", null, r.note), h("small", null, fmtDateTime(r.created_at) + (r.by_name ? " · " + r.by_name : ""))))) : h("p", { class: "muted" }, "No follow-up notes yet."));
   }
+  modal({ title: "Follow-up: " + v.name, wide: true, body: h("div", { class: "stack" }, h("div", { class: "row" }, v.phone ? h("a", { class: "btn soft sm", href: "tel:" + v.phone.replace(/\s/g, "") }, icon("phone", 14), v.phone) : null, v.phone ? h("a", { class: "btn soft sm", href: "https://wa.me/" + waNumber(v.phone), target: "_blank", rel: "noopener noreferrer" }, "WhatsApp") : null), list, plainField("Add a note", ta),
+    h("div", { class: "row end" }, h("button", { class: "btn primary", type: "button", onclick: async () => { if (!ta.value.trim()) return; await DB.insert("followups", { visitor_id: v.id, note: ta.value.trim(), by_name: DB.profile.full_name }); ta.value = ""; toast("Note added", "ok"); load(); if (onChange) onChange(); } }, "Add note"))) });
+  load();
 }
-function digitalId(me) {
-  const canvas = h("canvas", { "aria-label": "Digital member ID card for " + me.full_name, role: "img" });
-  const redraw = () => drawIdCard(canvas, me);
-  redraw();
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(redraw);
-  const dl = h("button", { class: "btn primary", type: "button", onclick: () => { const a = h("a", { href: canvas.toDataURL("image/png"), download: "Zion-ID-" + (me.member_no || "member") + ".png" }); document.body.append(a); a.click(); a.remove(); } }, icon("download", 16), "Download ID as image");
-  return h("div", { class: "id-wrap" }, canvas, h("div", { class: "stack" }, h("div", { class: "card" }, h("h3", null, "Your digital church ID"), h("p", null, "Save this on your phone. The church team can scan the QR code to confirm your membership and mark your attendance."),
-    h("div", { class: "cta-row" }, dl, null), h("p", { class: "muted small" }, "The QR code holds only your member number. Keep your ID private.")),
-    h("div", { class: "card pastel-lav" }, h("dl", { class: "kv" }, h("dt", null, "Name"), h("dd", null, me.full_name), h("dt", null, "Member no."), h("dd", null, me.member_no || "—"), h("dt", null, "Church"), h("dd", null, me.church_location || "—"), h("dt", null, "Role"), h("dd", null, cap(me.role))))));
+function pipeline() {
+  const root = h("div");
+  async function load() {
+    const rows = await safeList("visitors", { order: ["created_at", false] });
+    clear(root);
+    root.append(h("div", { class: "toolbar" }, h("span", { class: "muted" }, rows.length + " visitors"), h("span", { class: "grow" }), h("button", { class: "btn primary sm", type: "button", onclick: () => recordModal("visitors", null, { first_visit: todayIST(), status: "new" }, load) }, icon("plus", 14), "Register a visitor")));
+    const cols = h("div", { class: "columns" });
+    YN.forEach((st) => {
+      const list = rows.filter((r) => r.status === st);
+      cols.append(h("div", { class: "col-box" }, h("h4", null, cap(st), h("span", { class: "badge " + toneOf(st) }, list.length)),
+        list.length ? list.map((v) => h("div", { class: "mini" }, h("b", null, v.name), h("span", { class: "muted small" }, [v.location, v.first_visit ? "First visit " + fmtDate(v.first_visit) : "", v.how_heard].filter(Boolean).join(" · ")),
+          v.notes ? h("p", { class: "small", style: { margin: "6px 0 0" } }, v.notes) : null,
+          h("div", { class: "row" }, h("select", { "aria-label": "Move " + v.name, style: { width: "auto", minHeight: "36px", padding: "4px 8px" }, onchange: async (e) => { await DB.update("visitors", v.id, { status: e.target.value }); load(); } }, YN.map((x) => h("option", { value: x, selected: x === v.status }, cap(x)))), h("button", { class: "btn soft sm", type: "button", onclick: () => followupModal(v, load) }, "Notes"), v.phone ? h("a", { class: "icon-btn", href: "tel:" + v.phone.replace(/\s/g, ""), "aria-label": "Call " + v.name }, icon("phone", 16)) : null))) : h("p", { class: "muted small" }, "Nobody here.")));
+    });
+    root.append(cols);
+  }
+  load();
+  return root;
+}
+
+/* ---------- attendance marking ---------- */
+function attendancePanel() {
+  const root = h("div", { class: "stack" });
+  const date = h("input", { type: "date", value: todayIST() });
+  const svc = h("select", null, D.schedule.map((s) => h("option", { value: t(s.nameKey) + "|" + (s.online ? "Online" : D.locations[s.loc].name) }, t(s.nameKey) + " · " + t("day." + s.day))), h("option", { value: "Special service|" }, "Special service"));
+  const num = h("input", { type: "text", placeholder: "Member number or scanned code (e.g. ZMHC-000101)", autocomplete: "off", "aria-label": "Member number" });
+  const guest = h("input", { type: "text", placeholder: "Guest name", maxLength: 120, "aria-label": "Guest name" });
+  const msg = h("p", { class: "note", role: "status" });
+  const recent = h("div"), summary = h("div"), table = h("div");
+  const parts = () => svc.value.split("|");
+  async function mark(row, label) {
+    const [service, location] = parts();
+    const ex = await safeList("attendance", { filter: { service_date: date.value, service } });
+    if (row.profile_id && ex.some((x) => x.profile_id === row.profile_id)) { msg.textContent = label + " is already marked present."; msg.className = "note"; return; }
+    await DB.insert("attendance", Object.assign({ service_date: date.value, service, location, marked_by: DB.profile.full_name, guest_name: null, profile_id: null }, row));
+    msg.textContent = label + " marked present."; msg.className = "note"; toast("Marked present", "ok"); refresh(); attendanceTable.reload();
+  }
+  async function markMember() {
+    const code = num.value.trim().toUpperCase().replace(/^ZMHC\|/, "");
+    if (!code) return;
+    const p = (await safeList("profiles", { filter: { member_no: code } }))[0];
+    if (!p) { msg.textContent = "No member found with number " + code + "."; msg.className = "note bad-text"; return; }
+    try { await mark({ profile_id: p.id }, p.full_name); num.value = ""; num.focus(); } catch (e) { msg.textContent = e.message; msg.className = "note bad-text"; }
+  }
+  async function refresh() {
+    const rows = await safeList("attendance", { order: ["service_date", false], limit: 400 });
+    const names = Object.fromEntries((await safeList("profiles", {})).map((p) => [p.id, p.full_name]));
+    clear(recent);
+    const todays = rows.filter((r) => r.service_date === date.value);
+    recent.append(h("h4", null, "Marked on " + fmtDate(date.value) + " (" + todays.length + ")"), todays.length ? h("div", { class: "list-card" }, todays.slice(0, 12).map((r) => h("div", { class: "list-row" }, h("div", null, h("b", null, names[r.profile_id] || r.guest_name || "Guest"), h("small", null, r.service)), h("small", null, r.marked_by || "")))) : h("p", { class: "muted" }, "Nobody marked yet."));
+    const wk = {};
+    rows.forEach((r) => { const k = weekStart(r.service_date); wk[k] = (wk[k] || 0) + 1; });
+    clear(summary); summary.append(h("h4", null, "Attendance by week"), barChart(Object.entries(wk).sort().slice(-8).map(([k, v]) => ["Week of " + fmtDate(k).replace(/, \d{4}/, ""), v])));
+  }
+  num.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); markMember(); } });
+  date.addEventListener("change", refresh);
+  const attendanceTable = crud("attendance", { cols: ["service_date", "service", "location", "profile_id", "guest_name"], afterSave: refresh });
+  root.append(h("div", { class: "card pastel-mint" }, h("h3", null, "Mark attendance"), h("div", { class: "form-grid" }, plainField("Date", date), plainField("Service", svc)),
+    h("div", { class: "row" }, h("div", { class: "grow" }, num), h("button", { class: "btn primary", type: "button", onclick: markMember }, icon("check", 16), "Mark present")),
+    h("p", { class: "help" }, "Type the member number, or use a barcode scanner on the member's digital ID QR code, then press Enter."),
+    h("div", { class: "row", style: { marginTop: "10px" } }, h("div", { class: "grow" }, guest), h("button", { class: "btn soft", type: "button", onclick: async () => { if (!guest.value.trim()) return; try { await mark({ guest_name: guest.value.trim() }, guest.value.trim()); guest.value = ""; } catch (e) { msg.textContent = e.message; } } }, "Add guest")), msg),
+    h("div", { class: "grid g2" }, h("div", { class: "card" }, recent), h("div", { class: "card" }, summary)), h("h3", null, "All attendance records"), attendanceTable);
+  refresh();
+  return root;
+}
+
+/* ---------- finance ---------- */
+function donationsView() {
+  return lazy(async () => {
+    const rows = await safeList("donations", { order: ["donated_on", false] });
+    const paid = rows.filter((r) => r.status === "paid");
+    const ym = todayIST().slice(0, 7);
+    const sum = (a) => a.reduce((n, r) => n + Number(r.amount), 0);
+    const byFund = D.funds.map((fd) => [fd.label, sum(paid.filter((r) => r.fund === fd.id))]);
+    const months = {};
+    paid.forEach((r) => { const k = String(r.donated_on).slice(0, 7); months[k] = (months[k] || 0) + Number(r.amount); });
+    const root = h("div", { class: "stack" });
+    root.append(statGrid([[money(sum(paid)), "Total received"], [money(sum(paid.filter((r) => String(r.donated_on).slice(0, 7) === ym))), "This month"], [paid.length, "Gifts received"], [money(paid.length ? Math.round(sum(paid) / paid.length) : 0), "Average gift"]]),
+      h("div", { class: "grid g2" }, h("div", { class: "card" }, h("h3", null, "By fund"), barChart(byFund, money)), h("div", { class: "card" }, h("h3", null, "By month"), barChart(Object.entries(months).sort().slice(-6).map(([k, v]) => [MONTHS[Number(k.slice(5)) - 1] + " " + k.slice(0, 4), v]), money))),
+      h("div", { class: "card pastel-butter" }, h("p", { class: "small", style: { margin: 0 } }, "Online gifts through Razorpay are recorded automatically when Razorpay confirms the payment. Use “Add donation” for cash, UPI and bank gifts. Receipt numbers are assigned automatically to paid gifts.")),
+      crud("donations", { actions: [{ label: "Receipt", show: (r) => r.status === "paid", fn: async (r) => printReceipt(r) }, { label: "Mark paid", show: (r) => r.status !== "paid", fn: async (r, reload) => { await DB.update("donations", r.id, { status: "paid" }); reload(); } }] }));
+    return root;
+  });
+}
+
+/* ---------- notifications and greetings ---------- */
+async function sendGreetings() {
+  const profs = (await safeList("profiles", { filter: { status: "active" } }));
+  const today = todayIST().slice(5), notes = await safeList("notifications", { order: ["created_at", false], limit: 500 });
+  const sentToday = new Set(notes.filter((n) => String(n.created_at).slice(0, 10) === new Date().toISOString().slice(0, 10)).map((n) => n.profile_id + "|" + n.title));
+  const rows = [];
+  profs.forEach((p) => {
+    const first = p.full_name.split(" ")[0];
+    if (p.dob && p.dob.slice(5) === today) rows.push({ profile_id: p.id, title: "Happy birthday, " + first + "!", body: "Zion Miracle Harvest Church is praying that this new year of your life is full of God's goodness.", is_read: false });
+    if (p.anniversary && p.anniversary.slice(5) === today) rows.push({ profile_id: p.id, title: "Happy anniversary, " + first + "!", body: "May the Lord continue to bless your marriage and home.", is_read: false });
+  });
+  const fresh = rows.filter((r) => !sentToday.has(r.profile_id + "|" + r.title));
+  if (fresh.length) await DB.insert("notifications", fresh);
+  return fresh.length;
+}
+function notifyView() {
+  const root = h("div", { class: "stack" });
+  const who = h("select", { "aria-label": "Who should receive it?" }, h("option", { value: "all" }, "All active members"), h("option", { value: "leaders" }, "Ministry leaders and pastors only"), h("option", { value: "one" }, "One member…"));
+  const one = h("select", { hidden: true, "aria-label": "Choose a member" });
+  refOptions("profiles").then((opts) => opts.forEach(([v, l]) => one.append(h("option", { value: v }, l))));
+  who.addEventListener("change", () => { one.hidden = who.value !== "one"; });
+  const title = h("input", { type: "text", maxLength: 120 }), body = h("textarea", { rows: 4, maxLength: 1000 });
+  const msg = h("p", { class: "note", role: "status" });
+  const list = h("div");
+  const reload = () => { clear(list); list.append(crud("notifications", { canAdd: false, canEdit: false })); };
+  root.append(h("div", { class: "card form-card" }, h("h3", null, "Send a notification"), h("p", { class: "muted" }, "Members see it in their portal under Notifications."), plainField("Send to", h("div", null, who, h("div", { style: { height: "8px" } }), one)), plainField("Title *", title), plainField("Message", body),
+    h("div", { class: "row end" }, h("button", { class: "btn soft", type: "button", onclick: async () => { try { const n = await sendGreetings(); toast(n ? n + " greeting(s) sent" : "No new birthdays or anniversaries today", n ? "ok" : ""); reload(); } catch (e) { toast(e.message, "bad"); } } }, "Send today's birthday and anniversary greetings"), h("button", { class: "btn primary", type: "button", onclick: async () => {
+      msg.textContent = ""; if (!title.value.trim()) { msg.textContent = "Please add a title."; msg.className = "note bad-text"; return; }
+      try {
+        let targets;
+        if (who.value === "one") { if (!one.value) { msg.textContent = "Choose a member."; msg.className = "note bad-text"; return; } targets = [one.value]; }
+        else { const profs = await safeList("profiles", { filter: who.value === "leaders" ? { status: "active", role: ["leader", "admin", "pastor"] } : { status: "active" } }); targets = profs.map((p) => p.id); }
+        if (!targets.length) { msg.textContent = "There is nobody to send to."; msg.className = "note bad-text"; return; }
+        await DB.insert("notifications", targets.map((id) => ({ profile_id: id, title: title.value.trim(), body: body.value.trim(), is_read: false })));
+        toast("Sent to " + targets.length + (targets.length === 1 ? " member" : " members"), "ok"); title.value = ""; body.value = ""; reload();
+      } catch (e) { msg.textContent = e.message || "Could not send."; msg.className = "note bad-text"; }
+    } }, "Send"))), msg, h("h3", null, "Sent notifications"), list);
+  reload();
+  return root;
+}
+
+/* ---------- roles ---------- */
+function rolesView() {
+  return lazy(async () => {
+    const rows = await safeList("profiles", { order: ["full_name", true] });
+    const root = h("div", { class: "stack" });
+       root.append(
+      h("div", { class: "card pastel-lav" },
+        h("h3", null, "What each role can do"),
+        h("ul", { class: "blk-list" },
+          h("li", null,
+            h("b", null, "Member: "),
+            "View their own ministry assignments and use their member portal."),
+          h("li", null,
+            h("b", null, "Ministry leader: "),
+            "Manage ordinary members within their assigned ministries."),
+          h("li", null,
+            h("b", null, "Administrator: "),
+            "Full ministry management, role management and leader assignments."),
+          h("li", null,
+            h("b", null, "Pastor: "),
+            "Create and edit ministries and manage ordinary ministry members. Cannot change user roles, assign ministry leaders or delete ministries.")
+        )
+      )
+    );   
+     const tbl = h("div", { class: "tbl-wrap" });
+    const draw = (q) => {
+      clear(tbl);
+      const r = rows.filter((p) => !q || (p.full_name + " " + p.member_no + " " + p.email).toLowerCase().includes(q));
+      tbl.append(h("table", { class: "tbl" }, h("thead", null, h("tr", null, ["Member", "Number", "Email", "Role"].map((x) => h("th", { scope: "col" }, x)))), h("tbody", null, r.map((p) => h("tr", null, h("td", { "data-label": "Member" }, p.full_name), h("td", { "data-label": "Number" }, p.member_no), h("td", { "data-label": "Email" }, p.email || "—"),
+        h("td", { "data-label": "Role" }, h("select", { "aria-label": "Role for " + p.full_name, style: { width: "auto" }, onchange: async (e) => {
+          const nv = e.target.value;
+          if (p.id === DB.user.id && !(await confirmBox("You are changing your own role. You may lose access to this dashboard. Continue?", "Change"))) { e.target.value = p.role; return; }
+          try { await DB.update("profiles", p.id, { role: nv }); p.role = nv; toast("Role updated", "ok"); } catch (err) { toast(err.message || "Could not change the role", "bad"); e.target.value = p.role; }
+        } }, ["member", "leader", "admin", "pastor"].map((x) => h("option", { value: x, selected: x === p.role }, cap(x))))))))));
+    };
+    const q = h("input", { type: "search", placeholder: "Search members…", "aria-label": "Search members", oninput: debounce((e) => draw(e.target.value.toLowerCase()), 120) });
+    root.append(h("div", { class: "search-box" }, icon("search", 16), q), tbl);
+    draw("");
+    return root;
+  });
+}
+
+/* ---------- dashboard ---------- */
+function dashboardView() {
+  return lazy(async () => {
+    const admin = DB.isAdmin();
+    const [profs, vis, att, pr, tes, req, don, evs] = await Promise.all([
+      safeList("profiles", {}), safeList("visitors", { order: ["created_at", false] }), safeList("attendance", {}), safeList("prayer_requests", { order: ["created_at", false] }),
+      safeList("testimonies", { order: ["created_at", false] }), safeList("requests", { order: ["created_at", false] }), admin ? safeList("donations", {}) : Promise.resolve([]), safeList("events", { order: ["starts_at", true] })]);
+    const ym = todayIST().slice(0, 7), cutoff = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
+    const pendPr = pr.filter((x) => x.status === "pending"), pendTe = tes.filter((x) => x.status === "pending"), newReq = req.filter((x) => x.status === "new");
+    const needFollow = vis.filter((v) => v.status === "new");
+    const giving = don.filter((d) => d.status === "paid" && String(d.donated_on).slice(0, 7) === ym).reduce((n, d) => n + Number(d.amount), 0);
+    const root = h("div", { class: "stack" });
+    root.append(statGrid([[profs.filter((p) => p.status === "active").length, "Active members"], [vis.filter((v) => (v.first_visit || "") >= cutoff).length, "New visitors (30 days)"], [needFollow.length, "Need follow-up"], [att.filter((a) => String(a.service_date).slice(0, 7) === ym).length, "Attendance this month"],
+      [pendPr.length, "Prayer requests to review"], [pendTe.length, "Testimonies to approve"], [newReq.length, "New requests"]].concat(admin ? [[money(giving), "Given this month"]] : [])));
+    const wk = {};
+    att.forEach((r) => { const k = weekStart(r.service_date); wk[k] = (wk[k] || 0) + 1; });
+    const stat = {}; vis.forEach((v) => { stat[v.status] = (stat[v.status] || 0) + 1; });
+    root.append(h("div", { class: "grid g2" }, h("div", { class: "card" }, h("h3", null, "Attendance, last weeks"), barChart(Object.entries(wk).sort().slice(-6).map(([k, v]) => [fmtDate(k).replace(/, \d{4}/, ""), v]))), h("div", { class: "card" }, h("h3", null, "Visitor follow-up"), barChart(YN.map((s) => [cap(s), stat[s] || 0])))));
+    const approveRow = (key, r, label, field) => h("div", { class: "list-row" }, h("div", null, h("b", null, label), h("small", null, String(r[field]).slice(0, 110))), h("div", { class: "row" },
+      h("button", { class: "btn primary sm", type: "button", onclick: async (e) => { await DB.update(key, r.id, { status: "approved" }); e.target.closest(".list-row").remove(); toast("Approved", "ok"); } }, "Approve"),
+      h("button", { class: "btn ghost sm", type: "button", onclick: async (e) => { await DB.update(key, r.id, { status: "rejected" }); e.target.closest(".list-row").remove(); } }, "Reject")));
+    root.append(h("div", { class: "grid g2" },
+      h("div", { class: "card" }, h("h3", null, "Waiting for review"), pendPr.length + pendTe.length ? [pendPr.slice(0, 4).map((r) => approveRow("prayer_requests", r, "Prayer · " + (r.name || "Anonymous"), "request")), pendTe.slice(0, 4).map((r) => approveRow("testimonies", r, "Testimony · " + (r.name || "Anonymous"), "text"))] : h("p", { class: "muted" }, "All caught up."), h("div", { class: "cta-row" }, h("a", { class: "btn soft sm", href: "#admin/prayers" }, "All prayer requests"), h("a", { class: "btn soft sm", href: "#admin/testimonies" }, "All testimonies"))),
+      h("div", { class: "card" }, h("h3", null, "Visitors to follow up"), needFollow.length ? needFollow.slice(0, 6).map((v) => h("div", { class: "list-row" }, h("div", null, h("b", null, v.name), h("small", null, (v.first_visit ? fmtDate(v.first_visit) + " · " : "") + (v.location || ""))), h("button", { class: "btn soft sm", type: "button", onclick: () => followupModal(v) }, "Follow up"))) : h("p", { class: "muted" }, "No new visitors waiting."), h("div", { class: "cta-row" }, h("a", { class: "btn soft sm", href: "#admin/visitors" }, "Open pipeline")))));
+    const cel = [];
+    profs.filter((p) => p.status === "active").forEach((p) => { [["dob", "Birthday"], ["anniversary", "Wedding anniversary"]].forEach(([k, lab]) => { if (p[k]) { const d = daysUntil(Number(p[k].slice(5, 7)), Number(p[k].slice(8, 10))); if (d <= 7) cel.push({ full_name: p.full_name, kind: lab, in: d, day: Number(p[k].slice(8, 10)), month: Number(p[k].slice(5, 7)) }); } }); });
+    cel.sort((a, b) => a.in - b.in);
+    const up = evs.filter((e) => new Date(e.starts_at) > new Date()).slice(0, 4);
+    root.append(h("div", { class: "grid g2" }, h("div", { class: "card pastel-rose" }, h("h3", null, "Birthdays and anniversaries this week"), cel.length ? cel.map((c) => h("div", { class: "list-row" }, h("div", null, h("b", null, c.full_name), h("small", null, c.kind + " · " + (c.in === 0 ? "Today" : c.in === 1 ? "Tomorrow" : "In " + c.in + " days"))))) : h("p", null, "None this week.")),
+      h("div", { class: "card pastel-sky" }, h("h3", null, "Upcoming events"), up.length ? up.map((e) => h("div", { class: "list-row" }, h("div", null, h("b", null, e.title), h("small", null, fmtDateTime(e.starts_at))))) : h("p", null, "No events scheduled."), h("div", { class: "cta-row" }, h("a", { class: "btn soft sm", href: "#admin/events" }, "Manage events")))));
+    return root;
+  });
+}
+
+/* ---------- module registry ---------- */
+const eventActions = [{ label: "Registrations", fn: async (e) => {
+  const rows = await safeList("event_registrations", { filter: { event_id: e.id }, order: ["created_at", true] });
+  modal({ title: "Registered for " + e.title + " (" + rows.length + ")", wide: true, body: h("div", null, rows.length ? h("div", { class: "list-card" }, rows.map((r) => h("div", { class: "list-row" }, h("div", null, h("b", null, r.name), h("small", null, r.phone || "")), h("small", null, fmtDate(r.created_at))))) : h("p", { class: "muted" }, "Nobody has registered yet."),
+    rows.length ? h("div", { class: "row end" }, h("button", { class: "btn soft sm", type: "button", onclick: () => saveFile("registrations-" + e.id + ".csv", toCSV(rows, [{ k: "name", l: "Name" }, { k: "phone", l: "Phone" }, { k: "created_at", l: "Registered" }]), "text/csv") }, "Export CSV")) : null) });
+} }];
+function ministryContactControl(slug) {
+  const output = h('span', {class:'small', 'aria-live':'polite'});
+  const button = h('button', {class:'btn soft sm', type:'button', onclick:async () => {
+    if (output.textContent) { output.textContent = ''; button.textContent = 'View leader contact'; return; }
+    button.disabled = true;
+    try {
+      const phone = await DB.getMinistryLeaderPhone(slug);
+      output.textContent = phone || 'No contact number recorded.';
+    } catch (e) { output.textContent = 'Contact unavailable or access denied.'; }
+    finally { button.disabled = false; button.textContent = 'Hide contact'; }
+  }}, 'View leader contact');
+  return h('div', {class:'row'}, button, output);
+}
+
+function leaderMinistryMembersView() {
+  const root = h('div', {class:'stack'}, h('p', null, 'Loading assigned ministries…'));
+  async function load() {
+    try {
+      const assignments = await DB.list('ministry_members', {filter:{profile_id:DB.user.id, role:'leader'}});
+      const ministries = await DB.list('ministries', {filter:{active:true}});
+      const allowed = ministries.filter(m => assignments.some(a => a.ministry_slug === m.slug));
+      root.replaceChildren();
+      if (!allowed.length) { root.append(h('p', null, 'No active ministry leader assignments.')); return; }
+      for (const m of allowed) {
+        const panel = h('div', {class:'card stack'});
+        root.append(panel);
+        async function refresh() {
+          panel.replaceChildren(h('h3', null, m.name), h('p', null, 'Loading roster…'));
+          try {
+            const [names, memberships] = await Promise.all([DB.getMinistryMemberNames(m.slug), DB.list('ministry_members', {filter:{ministry_slug:m.slug}})]);
+            const number = h('input', {type:'text', placeholder:'Membership number', 'aria-label':'Membership number'});
+            const result = h('div');
+            const search = h('button', {class:'btn primary', type:'button', onclick:async () => {
+              result.replaceChildren();
+              if (!number.value.trim()) return;
+              search.disabled = true;
+              try {
+                const matches = await DB.lookupMinistryMember(m.slug, number.value);
+                const person = matches[0];
+                if (!person) { result.textContent = 'No eligible member found.'; return; }
+                if (memberships.some(a => a.profile_id === person.profile_id)) { result.textContent = 'Already assigned to this ministry.'; return; }
+                const add = h('button', {class:'btn soft', type:'button', onclick:async () => {
+                  add.disabled = true;
+                  try { await DB.insert('ministry_members', {ministry_slug:m.slug, profile_id:person.profile_id, role:'member'}); await refresh(); }
+                  catch(e) { toast(e.message, 'bad'); add.disabled = false; }
+                }}, 'Add member');
+                result.append(h('p', null, person.full_name + ' · ' + person.member_no), add);
+              } catch(e) { result.textContent = e.message; } finally { search.disabled = false; }
+            }}, 'Find member');
+            panel.replaceChildren(h('h3', null, m.name), ministryContactControl(m.slug), h('div', {class:'row'}, number, search), result);
+            for (const person of names) {
+              const record = memberships.find(a => a.profile_id === person.profile_id && a.role === 'member');
+              const remove = record && person.ministry_role === 'member' ? h('button', {class:'btn ghost sm', type:'button', onclick:async () => {
+                if (!(await confirmBox('Remove this member from ' + m.name + '?', 'Remove'))) return;
+                remove.disabled = true;
+                try {
+                  await DB.remove('ministry_members', record.id);
+                  const remaining = await DB.list('ministry_members', {filter:{id:record.id}});
+                  if (remaining.length) throw new Error('Removal was not confirmed.');
+                  await refresh();
+                } catch(e) { toast(e.message, 'bad'); remove.disabled = false; }
+              }}, 'Remove') : null;
+              panel.append(h('div', {class:'list-row'}, h('div', null, h('b', null, person.full_name), h('small', null, person.member_no + ' · ' + person.ministry_role)), remove));
+            }
+          } catch(e) { panel.replaceChildren(h('h3', null, m.name), h('p', null, e.message)); }
+        }
+        await refresh();
+      }
+    } catch(e) { root.replaceChildren(h('p', null, e.message)); }
+  }
+  load();
+  return root;
+}
+
+/* ---------- secure administrator account creation ---------- */
+function canCreateMemberAccount() {
+  return DB.mode === "supabase" && DB.role() === "admin" &&
+    DB.profile?.status === "active" && DB.accountAccess?.access_allowed === true &&
+    typeof DB.accounts?.create === "function";
+}
+function createMemberAccountModal(onSaved) {
+  if (!canCreateMemberAccount()) { toast("Administrator access required.", "bad"); return; }
+  const actor = DB.user.id;
+  const input = (type, maxLength) => h("input", { type, maxLength, autocomplete: "off" });
+  const name = input("text", 120), email = input("email", 254), phone = input("tel", 40);
+  const select = (values) => h("select", null, values.map(v => h("option", { value: v }, cap(v))));
+  const church = select(D.churchList), role = select(["member", "leader", "pastor"]), gender = select(["unspecified", "male", "female"]);
+  const mode = select(["automatic", "manual"]), password = input("password", 72);
+  password.autocomplete = "new-password";
+  const retryId = input("text", 36), requestId = input("text", 36);
+  const retry = h("input", { type: "checkbox" });
+  const passwordField = plainField("Temporary password", password);
+  const recovery = h("div", { class: "stack" }, plainField("Existing profile ID", retryId), plainField("Creation request ID", requestId), h("p", { class: "help" }, "Use only IDs from an interrupted creation. Select the original role and gender. A recovered account may require password reissue."));
+  const identity = h("div", { class: "form-grid" }, plainField("Full name", name), plainField("Email", email), plainField("Phone", phone), plainField("Church location", church));
+  const credentials = h("div", { class: "stack" }, plainField("Password mode", mode), passwordField, h("p", { class: "help" }, "Manual passwords: at least 12 characters, uppercase, lowercase, number and special character; maximum 72 UTF-8 bytes."));
+  const status = h("p", { role: "status", class: "note" });
+  const result = h("div", { class: "stack" });
+  const submit = h("button", { type: "submit", class: "btn primary" }, "Create member account");
+  let busy = false, closed = false, finished = false;
+  function sync() {
+    identity.hidden = retry.checked; recovery.hidden = !retry.checked;
+    credentials.hidden = retry.checked; passwordField.hidden = mode.value !== "manual";
+    if (mode.value !== "manual" || retry.checked) password.value = "";
+    submit.textContent = retry.checked ? "Resume creation" : "Create member account";
+  }
+  retry.addEventListener("change", sync); mode.addEventListener("change", sync); sync();
+  const form = h("form", { novalidate: true, onsubmit: async e => {
+    e.preventDefault();
+    if (busy || finished || closed) return;
+    if (!canCreateMemberAccount() || DB.user.id !== actor) { status.textContent = "Administrator session changed. Close and sign in again."; return; }
+    const payload = { role: role.value, gender: gender.value };
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (retry.checked) {
+      if (!uuid.test(retryId.value.trim()) || !uuid.test(requestId.value.trim())) { status.textContent = "Enter both valid recovery IDs."; return; }
+      Object.assign(payload, { retry_profile_id: retryId.value.trim(), request_id: requestId.value.trim() });
+    } else {
+      if (!name.value.trim() || !email.value.trim() || !email.checkValidity()) { status.textContent = "Enter a name and valid email address."; return; }
+      Object.assign(payload, { full_name: name.value.trim(), email: email.value.trim(), phone: phone.value.trim(), church_location: church.value, password_mode: mode.value });
+      if (mode.value === "manual") {
+        const p = password.value;
+        if (Array.from(p).length < 12 || new TextEncoder().encode(p).length > 72 || !/[A-Z]/.test(p) || !/[a-z]/.test(p) || !/[0-9]/.test(p) || !/[^A-Za-z0-9\s]/.test(p)) { status.textContent = "Password does not meet the stated requirements."; return; }
+        payload.temporary_password = p;
+      }
+    }
+    busy = true; submit.disabled = true; status.textContent = "Processing account…"; password.value = "";
+    try {
+      const r = await DB.accounts.create(payload);
+      finished = true;
+      if (closed || DB.user?.id !== actor || !canCreateMemberAccount()) return;
+      status.textContent = "Account creation completed.";
+      clear(result);
+      result.append(h("p", null, "Membership ID: " + (r.member_no || "Check member list")), h("p", null, "Email verification: " + (r.email_verification_status || "Check account status")));
+      if (r.temporary_password) {
+        const secret = h("input", { type: "password", readOnly: true, value: r.temporary_password, autocomplete: "off", "aria-label": "Issued temporary password" });
+        const reveal = h("button", { type: "button", class: "btn soft", onclick: () => { secret.type = secret.type === "password" ? "text" : "password"; } }, "Show / hide password");
+        result.append(plainField("Temporary password", secret), reveal, h("p", { class: "help" }, "Deliver privately to the member. Valid for 24 hours. Closing this window discards the displayed password."));
+      } else if (r.password_reissue_required) result.append(h("p", null, "Password reissue required. Do not reuse an earlier credential."));
+      if (onSaved) onSaved();
+    } catch (ex) {
+      if (closed) return;
+      status.textContent = "Creation did not return success. Check the member list before retrying.";
+      if (uuid.test(ex.profile_id || "") && uuid.test(ex.request_id || "")) {
+        retry.checked = true; retryId.value = ex.profile_id; requestId.value = ex.request_id; sync();
+        status.textContent += " Recovery IDs are available below; verify the original role and gender before resuming.";
+      } else { finished = true; status.textContent += " Close this window and verify account status before starting another request."; }
+    } finally { delete payload.temporary_password; busy = false; submit.disabled = finished; }
+  } }, identity, plainField("Role", role), plainField("Gender", gender), credentials, plainField("Resume interrupted creation", retry), recovery, status, submit, result);
+  modal({ title: "Add new member", wide: true, body: form, onClose: () => { closed = true; password.value = ""; result.querySelectorAll("input").forEach(el => el.value = ""); clear(result); } });
+}
+
+/* ---------- secure public registration review ---------- */
+function canReviewRegistrations() {
+  return DB.mode === "supabase" && !!DB.user && DB.role() === "admin" &&
+    DB.profile?.status === "active" && DB.accountAccess?.access_allowed === true &&
+    typeof DB.accounts?.getPending === "function" && typeof DB.accounts?.review === "function";
+}
+function registrationReviewView() {
+  const root = h("div", { class: "stack" });
+  if (!canReviewRegistrations()) {
+    root.append(h("p", { role: "alert" }, "Administrator access required."));
+    return root;
+  }
+  const actor = DB.user.id;
+  const allowed = () => canReviewRegistrations() && DB.user?.id === actor;
+  const status = h("p", { class: "note", role: "status", "aria-live": "polite" });
+  const list = h("div", { class: "stack" });
+  let busy = false;
+  const refresh = h("button", { type: "button", class: "btn soft", onclick: () => load() }, "Refresh registrations");
+  root.append(h("div", { class: "card" },
+    h("h3", null, "Review public registrations"),
+    h("p", null, "New applicants remain inactive until approved. Approval requires a verified email. Rejection keeps the account inactive and removes it from the pending queue."), refresh, status), list);
+  function setBusy(value) {
+    busy = value; refresh.disabled = value;
+    list.querySelectorAll("button").forEach(b => { b.disabled = value || b.dataset.blocked === "true"; });
+  }
+  function deny() { clear(list); status.textContent = "Administrator session changed. Sign in again."; }
+  async function fetchRows() {
+    if (!allowed()) { deny(); return; }
+    const rows = await DB.accounts.getPending();
+    if (!allowed()) { deny(); return; }
+    if (!Array.isArray(rows)) throw new Error("Unexpected registration response");
+    clear(list);
+    status.textContent = rows.length + " pending registration(s).";
+    if (!rows.length) list.append(h("div", { class: "card" }, h("p", null, "No pending registrations.")));
+    for (const r of rows) {
+      const verified = r.email_verified === true;
+      const validId = typeof r.profile_id === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(r.profile_id) && r.profile_id !== actor;
+      const approve = h("button", { type: "button", class: "btn primary", onclick: () => review(r, "approve") }, "Approve");
+      const reject = h("button", { type: "button", class: "btn ghost", onclick: () => review(r, "reject") }, "Reject");
+      approve.dataset.blocked = String(!verified || !validId);
+      reject.dataset.blocked = String(!validId);
+      approve.disabled = busy || !verified || !validId; reject.disabled = busy || !validId;
+      const requested = new Date(r.requested_at || "");
+      list.append(h("div", { class: "card stack" },
+        h("h3", null, r.full_name || "Applicant"),
+        h("p", null, "Membership ID: " + (r.member_no || "—")),
+        h("p", null, "Email: " + (r.email || "—")),
+        h("p", null, "Phone: " + (r.phone || "—")),
+        h("p", null, "Church: " + (r.church_location || "—")),
+        h("p", null, "Requested: " + (Number.isNaN(requested.getTime()) ? "—" : requested.toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) + " IST")),
+        h("p", { class: "note" }, verified ? "Email verified" : "Email not verified — approval unavailable"),
+        h("div", { class: "row end" }, reject, approve)));
+    }
+  }
+  async function load() {
+    if (busy) return;
+    setBusy(true); clear(list); status.textContent = "Loading registrations…";
+    try { await fetchRows(); }
+    catch (_) { clear(list); status.textContent = "Unable to load registrations. Check access or refresh."; }
+    finally { setBusy(false); }
+  }
+  async function review(r, decision) {
+    if (busy || !allowed() || !r.profile_id || r.profile_id === actor || (decision === "approve" && r.email_verified !== true)) return;
+    setBusy(true);
+    try {
+      const label = decision === "approve" ? "Approve" : "Reject";
+      if (!(await confirmBox(label + " registration for " + (r.member_no || "this applicant") + "?", label))) return;
+      if (!allowed()) { deny(); return; }
+      status.textContent = "Submitting decision…";
+      const result = await DB.accounts.review(r.profile_id, decision);
+      if (!allowed()) { deny(); return; }
+      if (result === false || result?.success === false) throw new Error("Decision unsuccessful");
+      await fetchRows();
+      if (allowed()) toast("Review submitted. Pending queue refreshed.", "ok");
+    } catch (_) {
+      clear(list); status.textContent = "Review could not be confirmed. Refresh the queue before retrying.";
+    } finally { setBusy(false); }
+  }
+  load();
+  return root;
+}
+
+/* ---------- administrator temporary password reissue ---------- */
+function canReissueMemberPassword(r) {
+  return DB.mode === "supabase" && !!DB.user && DB.role() === "admin" &&
+    DB.profile?.status === "active" && DB.accountAccess?.access_allowed === true &&
+    typeof DB.accounts?.reissue === "function" && !!r && r.id !== DB.user.id &&
+    ["member", "leader", "pastor"].includes(r.role) && r.status === "active" &&
+    r.archived_at === null && r.auth_user_id === r.id && r.must_change_password === true;
+}
+function reissueMemberPasswordModal(r, reload) {
+  if (!canReissueMemberPassword(r)) { toast("Account is not eligible for reissue.", "bad"); return; }
+  const actor = DB.user.id, target = r.id;
+  const reason = h("select", null, [["forgotten", "Forgotten temporary password"], ["expired", "Expired temporary password"], ["creation_incomplete", "Interrupted account creation"], ["password_setup_incomplete", "Interrupted password setup"]].map(([value, label]) => h("option", { value }, label)));
+  if (r.temporary_password_expires_at && Date.parse(r.temporary_password_expires_at) <= Date.now()) reason.value = "expired";
+  const mode = h("select", null, ["automatic", "manual"].map(value => h("option", { value }, cap(value))));
+  const password = h("input", { type: "password", autocomplete: "new-password", maxLength: 72 });
+  const passwordField = plainField("New temporary password", password);
+  const resume = h("input", { type: "checkbox" });
+  const confirm = h("input", { type: "checkbox" });
+  const status = h("p", { role: "status", class: "note" });
+  const result = h("div", { class: "stack" });
+  const submit = h("button", { type: "submit", class: "btn primary" }, "Reissue password");
+  let busy = false, closed = false, finished = false, recoveryOffered = false;
+  const recoveryField = plainField("Resume existing unfinished reissue (same administrator only)", resume);
+  recoveryField.hidden = true;
+  function sync() { passwordField.hidden = mode.value !== "manual"; if (mode.value !== "manual") password.value = ""; }
+  mode.addEventListener("change", sync); sync();
+  function wipe() { password.value = ""; result.querySelectorAll("input").forEach(el => el.value = ""); clear(result); }
+  const form = h("form", { novalidate: true, onsubmit: async e => {
+    e.preventDefault();
+    if (busy || closed || finished) return;
+    if (!canReissueMemberPassword(r) || DB.user.id !== actor) { status.textContent = "Administrator session changed. Sign in again."; return; }
+    if (!confirm.checked || (recoveryOffered && !resume.checked)) { status.textContent = "Confirm the replacement and, if requested, recovery."; return; }
+    const payload = { profile_id: target, reason: reason.value, password_mode: mode.value, resume: recoveryOffered && resume.checked };
+    if (mode.value === "manual") {
+      const p = password.value;
+      if (Array.from(p).length < 12 || new TextEncoder().encode(p).length > 72 || !/[A-Z]/.test(p) || !/[a-z]/.test(p) || !/[0-9]/.test(p) || !/[^A-Za-z0-9\s]/.test(p)) { status.textContent = "Password does not meet the stated requirements."; return; }
+      payload.temporary_password = p;
+    }
+    busy = true; submit.disabled = true; confirm.checked = false; password.value = ""; status.textContent = "Processing reissue… Do not close this window.";
+    try {
+      const response = await DB.accounts.reissue(payload);
+      finished = true;
+      if (closed || DB.user?.id !== actor || !canReissueMemberPassword(r)) return;
+      if (response.profile_id !== target || response.status !== "completed" || typeof response.temporary_password !== "string" || !response.temporary_password) {
+        status.textContent = "Unexpected response. Verify account status before any further action."; return;
+      }
+      status.textContent = "Temporary password reissued.";
+      const secret = h("input", { type: "password", readOnly: true, value: response.temporary_password, autocomplete: "off", "aria-label": "New temporary password" });
+      result.append(plainField("New temporary password", secret), h("button", { type: "button", class: "btn soft", onclick: () => { if (DB.user?.id !== actor || !canReissueMemberPassword(r)) { wipe(); return; } secret.type = secret.type === "password" ? "text" : "password"; } }, "Show / hide password"), h("p", null, "Expires: " + (response.temporary_password_expires_at ? new Date(response.temporary_password_expires_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) + " IST" : "Check account status")), h("p", { class: "help" }, "Deliver privately to the member. A fresh login is required. Closing this window discards the displayed password."));
+      if (response.session_revocation_completed !== true) result.append(h("p", { class: "note" }, "Existing session revocation is not confirmed. Portal restrictions remain enforced by the server."));
+      if (response.operation_lock_released !== true) result.append(h("p", { class: "note" }, "Operation lock release not confirmed. Contact the database operator before another reissue."));
+      if (reload) { try { await reload(); } catch (_) { result.append(h("p", null, "Member list refresh failed. Refresh after recording the credential securely.")); } }
+    } catch (ex) {
+      if (closed) return;
+      if (ex.reason === "recovery_confirmation_required" && !ex.manual_recovery_required) {
+        recoveryOffered = true; recoveryField.hidden = false; resume.checked = false;
+        status.textContent = "An unfinished reissue exists. Confirm recovery only if you initiated that operation. No automatic retry.";
+      } else {
+        finished = true;
+        status.textContent = ex.manual_recovery_required ? "Operation requires controlled database recovery. Do not retry or remove locks yourself." : "Reissue did not return success. Verify account and operation status before retrying.";
+      }
+    } finally { delete payload.temporary_password; busy = false; submit.disabled = finished; }
+  } }, h("p", null, (r.full_name || "Member") + " — " + (r.member_no || "")), h("p", { class: "help" }, "Replaces the previous temporary password. The server checks eligibility and issues a new 24-hour credential."), plainField("Reason", reason), plainField("Password mode", mode), passwordField, h("p", { class: "help" }, "Manual: minimum 12 characters, uppercase, lowercase, number and special character; maximum 72 UTF-8 bytes."), recoveryField, plainField("I confirm replacement of this member's temporary password", confirm), status, submit, result);
+  modal({ title: "Reissue temporary password", wide: true, body: form, onClose: () => { closed = true; wipe(); } });
+}
+
+const ADMIN_VIEWS = {
+  registrations: registrationReviewView,
+  dashboard: dashboardView,
+  visitors: () => h("div", { class: "stack" }, tabbed2([{ id: "pipe", label: "Pipeline", render: pipeline }, { id: "all", label: "All visitors", render: () => crud("visitors", { actions: [{ label: "Notes", fn: async (r, reload) => followupModal(r, reload) }] }) }])),
+  attendance: attendancePanel,
+  members: () => { const list = crud("profiles", { cols: ["member_no", "full_name", "phone", "church_location", "role", "status"], canAdd: false, canDelete: false, actions: [{ label: "Reissue password", show: canReissueMemberPassword, fn: reissueMemberPasswordModal }, { label: "Notify", fn: async (r) => { const note = await askText("Send a notification to " + r.full_name, "Message"); if (note) { await DB.insert("notifications", { profile_id: r.id, title: "A message from the church", body: note, is_read: false }); toast("Sent", "ok"); } } }] });
+    return h("div", { class: "stack" }, canCreateMemberAccount() ? h("div", { class: "row end" }, h("button", { type: "button", class: "btn primary", onclick: () => createMemberAccountModal(() => list.reload()) }, "Add new member")) : null, list);
+  },
+  roles: rolesView,
+  volunteers: () => lazy(async () => {
+    const [rows, profs] = await Promise.all([safeList("volunteer_records", {}), safeList("profiles", {})]);
+    const names = Object.fromEntries(profs.map((p) => [p.id, p.full_name])), tot = {};
+    rows.forEach((r) => { tot[r.profile_id] = (tot[r.profile_id] || 0) + Number(r.hours || 0); });
+    return h("div", { class: "stack" }, h("div", { class: "card" }, h("h3", null, "Service hours by volunteer"), barChart(Object.entries(tot).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([id, v]) => [names[id] || "Member", v]), (v) => v + " h")), crud("volunteer_records"));
+  }),
+  requests: () => crud("requests", { actions: [{ label: "In progress", show: (r) => r.status === "new", fn: setStatus("requests", "in-progress") }, { label: "Done", show: (r) => r.status !== "done", fn: setStatus("requests", "done") }, { label: "WhatsApp", show: (r) => !!r.phone, fn: async (r) => window.open("https://wa.me/" + waNumber(r.phone), "_blank", "noopener") }], canAdd: false }),
+  prayers: () => crud("prayer_requests", { actions: [{ label: "Approve", show: (r) => r.status === "pending", fn: setStatus("prayer_requests", "approved") }, { label: "Reject", show: (r) => r.status === "pending", fn: setStatus("prayer_requests", "rejected") },
+    { label: "Answered", show: (r) => r.status !== "answered", fn: async (r, reload) => { const note = await askText("How did God answer?", "Share the answer to prayer", "Save"); if (note !== null) { await DB.update("prayer_requests", r.id, { status: "answered", answered_note: note }); toast("Marked as answered", "ok"); reload(); } } }] }),
+  testimonies: () => crud("testimonies", { actions: [{ label: "Approve", show: (r) => r.status !== "approved", fn: setStatus("testimonies", "approved") }, { label: "Reject", show: (r) => r.status === "pending", fn: setStatus("testimonies", "rejected") }], canEdit: DB.isAdmin(), canDelete: DB.isAdmin(), canAdd: DB.isAdmin() }),
+  events: () => crud("events", { actions: eventActions }),
+  announcements: () => h("div", { class: "stack" }, h("div", { class: "card pastel-butter" }, h("h3", null, "Automatic announcements"), h("p", { class: "small" }, "Set when an announcement starts and stops showing, or repeat it every week on a chosen day (for example a Sunday reminder). Announcements appear automatically on the homepage ticker and in the member portal. “Pin to the top” keeps one first. Use Send notifications for birthday greetings.")), crud("announcements")),
+  notify: notifyView,
+  sermons: () => crud("sermons"),
+  media: () => crud("media_items"),
+   ministries: () => crud("ministries", {
+    actions: [{ label: "View leader contact", fn: async (r) => {
+      try {
+        const phone = await DB.getMinistryLeaderPhone(r.slug);
+        await confirmBox(phone ? "Leader contact: " + phone : "No contact number recorded.", "Close");
+      } catch (e) { toast("Contact unavailable or access denied.", "bad"); }
+    }}],
+    canDelete: DB.profile.role === "admin",
+    hideFields: ["leader_phone"],
+    cols: [
+      "name",
+      "leader_name",
+      "meeting_info",
+      "active"
+    ]
+  }),
+  cells: () => crud("cell_groups"),
+
+  ministry_members: () => DB.role() === "leader" ? leaderMinistryMembersView() : crud("ministry_members", {
+    canAdd: ["admin", "pastor"].includes(DB.role()),
+    canEdit: DB.role() === "admin",
+    canDelete: (row) =>
+      DB.role() === "admin" ||
+      (DB.role() === "pastor" && row.role === "member"),
+    hideFields: DB.role() === "pastor" ? ["role"] : [],
+    defaults: DB.role() === "pastor" ? { role: "member" } : {}
+  }),
+  outreach: () => crud("outreach_reports"),
+  reports: () => h("div", { class: "stack" }, h("p", { class: "muted" }, "Each ministry leader submits a short report every month."), crud("monthly_reports", { defaults: { month: todayIST().slice(0, 7), submitted_by: DB.profile.full_name } })),
+  donations: donationsView,
+  transparency: () => crud("transparency_reports")
+};
+function tabbed2(tabs) {
+  let cur = tabs[0].id;
+  const panel = h("div"), bar = h("div");
+  const draw = () => { bar.replaceChildren(tabsBar(tabs, cur, (id) => { cur = id; draw(); }, "View")); clear(panel); panel.append(tabs.find((x) => x.id === cur).render()); };
+  draw();
+  return h("div", null, bar, panel);
 }
