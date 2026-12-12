@@ -9,7 +9,7 @@ const CONFIG = {
   timezoneOffsetMinutes: 330,                // India Standard Time
 
   /* Member portal + admin dashboard database (Supabase). Leave empty until you have created the project. */
-  supabase: { url: "url: "https://hzrjqdiqghmvhrewwlf.supabase.co"", anonKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh6cmpxZGlxZ2htdmhyZXd3dmxmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcwMjMzNTQsImV4cCI6MjExMjU5OTM1NH0.HQPfmCWnqSU6oykOY50_J7NqPOSoExufIHnc4SUoWJI" },
+  supabase: { url: url: "https://hzrjqdiqghmvhrewwlf.supabase.co", anonKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh6cmpxZGlxZ2htdmhyZXd3dmxmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcwMjMzNTQsImV4cCI6MjExMjU5OTM1NH0.HQPfmCWnqSU6oykOY50_J7NqPOSoExufIHnc4SUoWJI" },
   /* Sample-data demo: lets you try the portal and dashboard with fake data stored in your own browser.
      It ONLY switches on when the site is opened from a file or localhost, never on your real web address. */
   demo: true,
