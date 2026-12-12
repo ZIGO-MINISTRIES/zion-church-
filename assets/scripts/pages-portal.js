@@ -168,7 +168,18 @@ function portalPage(sub) {
     h("h4", null, "Account"), h("button", { class: "btn ghost sm", type: "button", onclick: async () => { await DB.auth.signOut(); location.hash = "#home"; toast("You have been logged out", "ok"); } }, t("nav.logout")));
   const main = h("div", { class: "app-main" }, h("h1", null, cur[1]));
   main.append(SECTIONS[cur[0]](me));
-  return h("div", { class: "container app-shell" }, side, main);
+  side.id = "portal-section-navigation";
+  const toggle = h("button", { class: "btn ghost portal-nav-toggle", type: "button", "aria-controls": side.id, "aria-expanded": "false" }, "Member portal menu");
+  const shell = h("div", { class: "container app-shell portal-responsive-shell" }, toggle, side, main);
+  function setMenu(open) {
+    shell.classList.toggle("portal-nav-open", open);
+    toggle.setAttribute("aria-expanded", String(open));
+    toggle.textContent = open ? "Close member portal menu" : "Member portal menu";
+  }
+  toggle.addEventListener("click", () => setMenu(!shell.classList.contains("portal-nav-open")));
+  side.addEventListener("click", (event) => { if (event.target.closest("a")) setMenu(false); });
+  shell.addEventListener("keydown", (event) => { if (event.key === "Escape" && shell.classList.contains("portal-nav-open")) { setMenu(false); toggle.focus(); } });
+  return shell;
 }
 
 /* ---------- sections ---------- */
