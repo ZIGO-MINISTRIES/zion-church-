@@ -123,8 +123,8 @@ function attendancePanel() {
     const [service, location] = parts();
     const ex = await safeList("attendance", { filter: { service_date: date.value, service } });
     if (row.profile_id && ex.some((x) => x.profile_id === row.profile_id)) { msg.textContent = label + " is already marked present."; msg.className = "note"; return; }
-    await DB.insert("attendance", Object.assign({ service_date: date.value, service, location, marked_by: DB.profile.full_name, guest_name: "", profile_id: null }, row));
-    msg.textContent = label + " marked present."; msg.className = "note"; toast("Marked present", "ok"); refresh();
+    await DB.insert("attendance", Object.assign({ service_date: date.value, service, location, marked_by: DB.profile.full_name, guest_name: null, profile_id: null }, row));
+    msg.textContent = label + " marked present."; msg.className = "note"; toast("Marked present", "ok"); refresh(); attendanceTable.reload();
   }
   async function markMember() {
     const code = num.value.trim().toUpperCase().replace(/^ZMHC\|/, "");
@@ -145,11 +145,12 @@ function attendancePanel() {
   }
   num.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); markMember(); } });
   date.addEventListener("change", refresh);
+  const attendanceTable = crud("attendance", { cols: ["service_date", "service", "location", "profile_id", "guest_name"], afterSave: refresh });
   root.append(h("div", { class: "card pastel-mint" }, h("h3", null, "Mark attendance"), h("div", { class: "form-grid" }, plainField("Date", date), plainField("Service", svc)),
     h("div", { class: "row" }, h("div", { class: "grow" }, num), h("button", { class: "btn primary", type: "button", onclick: markMember }, icon("check", 16), "Mark present")),
     h("p", { class: "help" }, "Type the member number, or use a barcode scanner on the member's digital ID QR code, then press Enter."),
     h("div", { class: "row", style: { marginTop: "10px" } }, h("div", { class: "grow" }, guest), h("button", { class: "btn soft", type: "button", onclick: async () => { if (!guest.value.trim()) return; try { await mark({ guest_name: guest.value.trim() }, guest.value.trim()); guest.value = ""; } catch (e) { msg.textContent = e.message; } } }, "Add guest")), msg),
-    h("div", { class: "grid g2" }, h("div", { class: "card" }, recent), h("div", { class: "card" }, summary)), h("h3", null, "All attendance records"), crud("attendance", { cols: ["service_date", "service", "location", "profile_id", "guest_name"] }));
+    h("div", { class: "grid g2" }, h("div", { class: "card" }, recent), h("div", { class: "card" }, summary)), h("h3", null, "All attendance records"), attendanceTable);
   refresh();
   return root;
 }
@@ -370,11 +371,89 @@ function leaderMinistryMembersView() {
   return root;
 }
 
+/* ---------- secure administrator account creation ---------- */
+function canCreateMemberAccount() {
+  return DB.mode === "supabase" && DB.role() === "admin" &&
+    DB.profile?.status === "active" && DB.accountAccess?.access_allowed === true &&
+    typeof DB.accounts?.create === "function";
+}
+function createMemberAccountModal(onSaved) {
+  if (!canCreateMemberAccount()) { toast("Administrator access required.", "bad"); return; }
+  const actor = DB.user.id;
+  const input = (type, maxLength) => h("input", { type, maxLength, autocomplete: "off" });
+  const name = input("text", 120), email = input("email", 254), phone = input("tel", 40);
+  const select = (values) => h("select", null, values.map(v => h("option", { value: v }, cap(v))));
+  const church = select(D.churchList), role = select(["member", "leader", "pastor"]), gender = select(["unspecified", "male", "female"]);
+  const mode = select(["automatic", "manual"]), password = input("password", 72);
+  password.autocomplete = "new-password";
+  const retryId = input("text", 36), requestId = input("text", 36);
+  const retry = h("input", { type: "checkbox" });
+  const passwordField = plainField("Temporary password", password);
+  const recovery = h("div", { class: "stack" }, plainField("Existing profile ID", retryId), plainField("Creation request ID", requestId), h("p", { class: "help" }, "Use only IDs from an interrupted creation. Select the original role and gender. A recovered account may require password reissue."));
+  const identity = h("div", { class: "form-grid" }, plainField("Full name", name), plainField("Email", email), plainField("Phone", phone), plainField("Church location", church));
+  const credentials = h("div", { class: "stack" }, plainField("Password mode", mode), passwordField, h("p", { class: "help" }, "Manual passwords: at least 12 characters, uppercase, lowercase, number and special character; maximum 72 UTF-8 bytes."));
+  const status = h("p", { role: "status", class: "note" });
+  const result = h("div", { class: "stack" });
+  const submit = h("button", { type: "submit", class: "btn primary" }, "Create member account");
+  let busy = false, closed = false, finished = false;
+  function sync() {
+    identity.hidden = retry.checked; recovery.hidden = !retry.checked;
+    credentials.hidden = retry.checked; passwordField.hidden = mode.value !== "manual";
+    if (mode.value !== "manual" || retry.checked) password.value = "";
+    submit.textContent = retry.checked ? "Resume creation" : "Create member account";
+  }
+  retry.addEventListener("change", sync); mode.addEventListener("change", sync); sync();
+  const form = h("form", { novalidate: true, onsubmit: async e => {
+    e.preventDefault();
+    if (busy || finished || closed) return;
+    if (!canCreateMemberAccount() || DB.user.id !== actor) { status.textContent = "Administrator session changed. Close and sign in again."; return; }
+    const payload = { role: role.value, gender: gender.value };
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (retry.checked) {
+      if (!uuid.test(retryId.value.trim()) || !uuid.test(requestId.value.trim())) { status.textContent = "Enter both valid recovery IDs."; return; }
+      Object.assign(payload, { retry_profile_id: retryId.value.trim(), request_id: requestId.value.trim() });
+    } else {
+      if (!name.value.trim() || !email.value.trim() || !email.checkValidity()) { status.textContent = "Enter a name and valid email address."; return; }
+      Object.assign(payload, { full_name: name.value.trim(), email: email.value.trim(), phone: phone.value.trim(), church_location: church.value, password_mode: mode.value });
+      if (mode.value === "manual") {
+        const p = password.value;
+        if (Array.from(p).length < 12 || new TextEncoder().encode(p).length > 72 || !/[A-Z]/.test(p) || !/[a-z]/.test(p) || !/[0-9]/.test(p) || !/[^A-Za-z0-9\s]/.test(p)) { status.textContent = "Password does not meet the stated requirements."; return; }
+        payload.temporary_password = p;
+      }
+    }
+    busy = true; submit.disabled = true; status.textContent = "Processing account…"; password.value = "";
+    try {
+      const r = await DB.accounts.create(payload);
+      finished = true;
+      if (closed || DB.user?.id !== actor || !canCreateMemberAccount()) return;
+      status.textContent = "Account creation completed.";
+      clear(result);
+      result.append(h("p", null, "Membership ID: " + (r.member_no || "Check member list")), h("p", null, "Email verification: " + (r.email_verification_status || "Check account status")));
+      if (r.temporary_password) {
+        const secret = h("input", { type: "password", readOnly: true, value: r.temporary_password, autocomplete: "off", "aria-label": "Issued temporary password" });
+        const reveal = h("button", { type: "button", class: "btn soft", onclick: () => { secret.type = secret.type === "password" ? "text" : "password"; } }, "Show / hide password");
+        result.append(plainField("Temporary password", secret), reveal, h("p", { class: "help" }, "Deliver privately to the member. Valid for 24 hours. Closing this window discards the displayed password."));
+      } else if (r.password_reissue_required) result.append(h("p", null, "Password reissue required. Do not reuse an earlier credential."));
+      if (onSaved) onSaved();
+    } catch (ex) {
+      if (closed) return;
+      status.textContent = "Creation did not return success. Check the member list before retrying.";
+      if (uuid.test(ex.profile_id || "") && uuid.test(ex.request_id || "")) {
+        retry.checked = true; retryId.value = ex.profile_id; requestId.value = ex.request_id; sync();
+        status.textContent += " Recovery IDs are available below; verify the original role and gender before resuming.";
+      } else { finished = true; status.textContent += " Close this window and verify account status before starting another request."; }
+    } finally { delete payload.temporary_password; busy = false; submit.disabled = finished; }
+  } }, identity, plainField("Role", role), plainField("Gender", gender), credentials, plainField("Resume interrupted creation", retry), recovery, status, submit, result);
+  modal({ title: "Add new member", wide: true, body: form, onClose: () => { closed = true; password.value = ""; result.querySelectorAll("input").forEach(el => el.value = ""); clear(result); } });
+}
+
 const ADMIN_VIEWS = {
   dashboard: dashboardView,
   visitors: () => h("div", { class: "stack" }, tabbed2([{ id: "pipe", label: "Pipeline", render: pipeline }, { id: "all", label: "All visitors", render: () => crud("visitors", { actions: [{ label: "Notes", fn: async (r, reload) => followupModal(r, reload) }] }) }])),
   attendance: attendancePanel,
-  members: () => crud("profiles", { cols: ["member_no", "full_name", "phone", "church_location", "role", "status"], canAdd: false, canDelete: false, actions: [{ label: "Notify", fn: async (r) => { const note = await askText("Send a notification to " + r.full_name, "Message"); if (note) { await DB.insert("notifications", { profile_id: r.id, title: "A message from the church", body: note, is_read: false }); toast("Sent", "ok"); } } }] }),
+  members: () => { const list = crud("profiles", { cols: ["member_no", "full_name", "phone", "church_location", "role", "status"], canAdd: false, canDelete: false, actions: [{ label: "Notify", fn: async (r) => { const note = await askText("Send a notification to " + r.full_name, "Message"); if (note) { await DB.insert("notifications", { profile_id: r.id, title: "A message from the church", body: note, is_read: false }); toast("Sent", "ok"); } } }] });
+    return h("div", { class: "stack" }, canCreateMemberAccount() ? h("div", { class: "row end" }, h("button", { type: "button", class: "btn primary", onclick: () => createMemberAccountModal(() => list.reload()) }, "Add new member")) : null, list);
+  },
   roles: rolesView,
   volunteers: () => lazy(async () => {
     const [rows, profs] = await Promise.all([safeList("volunteer_records", {}), safeList("profiles", {})]);
