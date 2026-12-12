@@ -161,20 +161,50 @@ const DB = (() => {
       loadStore();
       if (store.session) { state.user = store.users.find((u) => u.id === store.session) || null; await refreshProfile(); }
     } else if (mode === "supabase") {
+    
       try {
         await loadScript("assets/vendor/supabase.js");
-        sb = window.supabase.createClient(CONFIG.supabase.url, CONFIG.supabase.anonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+
+        sb = window.supabase.createClient(
+          CONFIG.supabase.url,
+          CONFIG.supabase.anonKey,
+          {
+            auth: {
+              persistSession: true,
+              autoRefreshToken: true,
+              detectSessionInUrl: true
+            }
+          }
+        );
+
+        sb.auth.onAuthStateChange((_e, session) => {
+          if (_e === "PASSWORD_RECOVERY" && session) {
+            setTimeout(() => {
+              location.hash = "#reset-password";
+            }, 0);
+          }
+
+          setTimeout(async () => {
+            const newId = session ? session.user.id : null;
+            if ((state.user && state.user.id) === newId) return;
+
+            state.user = session ? session.user : null;
+            state.profile = null;
+
+            if (state.user) await refreshProfile();
+            emit();
+          }, 0);
+        });
+
         const { data } = await sb.auth.getSession();
         state.user = data && data.session ? data.session.user : null;
+
         if (state.user) await refreshProfile();
-        sb.auth.onAuthStateChange(async (_e, session) => {
-          const newId = session ? session.user.id : null;
-          if ((state.user && state.user.id) === newId) return;
-          state.user = session ? session.user : null; state.profile = null;
-          if (state.user) await refreshProfile();
-          emit();
-        });
-      } catch (e) { console.error("Supabase could not start", e); mode = "none"; }
+
+      } catch (e) {
+        console.error("Supabase could not start", e);
+        mode = "none";
+      }
     }
     return state;
   }
