@@ -14,8 +14,80 @@ function plainField(label, input, help) {
 const initials = (name) => String(name || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join("");
 const tone = (i) => ["lav", "mint", "peach", "sky", "butter", "rose"][i % 6];
 
+/* ---------- secure account access and mandatory password setup ---------- */
+let passwordSetupBusy = false;
+let passwordSetupNotice = "";
+let passwordSetupNoticeUser = null;
+function accountAccessPage() {
+  const access = DB.accountAccess || {};
+  const reason = access.reason;
+  const userId = DB.user?.id;
+  if (passwordSetupNoticeUser !== userId) { passwordSetupNotice = ""; passwordSetupNoticeUser = userId; }
+  const msg = h("p", { class: "note", role: "alert" });
+  const logout = h("button", { class: "btn ghost", type: "button", onclick: async () => {
+    logout.disabled = true;
+    try { await DB.auth.signOut(); returnTo = ""; location.hash = "#login"; }
+    catch (_) { msg.textContent = "Could not log out. Please close this browser session and try again."; logout.disabled = false; }
+  } }, "Log out");
+  const retry = h("button", { class: "btn soft", type: "button", onclick: async () => {
+    retry.disabled = true;
+    try { await DB.accounts.refreshAccess(); }
+    catch (_) { msg.textContent = "Could not check account status. Please try again."; retry.disabled = false; }
+  } }, "Check account status");
+  const wrap = (title, description, content) => h("div", { class: "container section" }, h("div", { class: "card auth-card" }, h("span", { class: "eyebrow" }, "Secure member access"), h("h1", null, title), h("p", null, description), content, msg));
+  const contact = h("a", { class: "btn soft", href: "#contact" }, "Contact the church");
+  if (passwordSetupBusy) return wrap("Updating your password", "Please wait. Do not submit another password change.");
+  if (reason === "password_change_required" && access.must_change_password === true && access.temporary_password_expired !== true) {
+    const current = h("input", { type: "password", autocomplete: "current-password", required: true });
+    const next = h("input", { type: "password", autocomplete: "new-password", required: true });
+    const confirm = h("input", { type: "password", autocomplete: "new-password", required: true });
+    const submit = h("button", { class: "btn primary block", type: "submit" }, "Set my personal password");
+    const status = h("p", { class: "note bad-text", role: "alert" }, passwordSetupNotice);
+    const expires = new Date(access.temporary_password_expires_at || NaN);
+    const form = h("form", { onsubmit: async (e) => {
+      e.preventDefault();
+      if (passwordSetupBusy || DB.user?.id !== userId) return;
+      const old = current.value, value = next.value, repeated = confirm.value;
+      if (!old || Array.from(value).length < 12 || new TextEncoder().encode(value).length > 72 || !/[A-Z]/.test(value) || !/[a-z]/.test(value) || !/[0-9]/.test(value) || !/[^A-Za-z0-9\s]/.test(value)) { status.textContent = "Use at least 12 characters, uppercase and lowercase letters, a number and a special character (maximum 72 UTF-8 bytes)."; return; }
+      if (value !== repeated || value === old) { status.textContent = "Choose a different password and make sure both new passwords match."; return; }
+      passwordSetupBusy = true; passwordSetupNotice = ""; submit.disabled = true; logout.disabled = true;
+      current.value = next.value = confirm.value = "";
+      status.textContent = "Updating your password…";
+      try {
+        const result = await DB.accounts.completePassword(old, value, repeated);
+        passwordSetupBusy = false; returnTo = "";
+        location.hash = "#login";
+        toast(result.local_logout_failed ? "Password saved. If login does not appear, close this session and sign in again." : "Password saved. Sign in with your new personal password.", "ok");
+        render(true);
+      } catch (err) {
+        passwordSetupBusy = false;
+        passwordSetupNotice = err.manual_recovery_required ? "Password setup was interrupted. Contact the administrator before retrying." : "Password setup could not be confirmed. Check account status before retrying. If the problem continues, contact the administrator.";
+        await DB.accounts.refreshAccess().catch(() => {});
+        render(true);
+      }
+    } }, plainField("Current temporary password", current), plainField("New personal password", next, "At least 12 characters with uppercase, lowercase, a number and a special character."), plainField("Confirm personal password", confirm), submit, status);
+    return wrap("Create your personal password", "Your administrator issued a temporary password. Set a personal password before accessing the member portal.", [Number.isFinite(expires.getTime()) ? h("p", { class: "note" }, "Temporary password expires: " + expires.toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) + " IST") : null, form, h("div", { class: "cta-row" }, logout, contact)]);
+  }
+  const messages = {
+    pending: ["Awaiting administrator approval", "Your registration is awaiting review. Portal access will become available after approval."],
+    rejected: ["Registration not approved", "Your registration has not been approved. Contact the church for assistance."],
+    processing: ["Account setup in progress", "The administrator is still preparing your account."],
+    inactive: ["Account inactive", "Your account is currently inactive. Contact the church."],
+    email_verification_required: ["Verify your email", "Open the verification link sent to your email before continuing."],
+    expired: ["Temporary password expired", "Contact the administrator for a new temporary password."],
+    temporary_password_expired: ["Temporary password expired", "Contact the administrator for a new temporary password."],
+    session_access_denied: ["Sign in again", "Your current session cannot access the portal. Log out and sign in again."],
+    profile_unavailable: ["Profile unavailable", "Your profile could not be loaded. Check account status or sign in again."],
+    access_check_failed: ["Account status unavailable", "We could not verify your access. Please check again."]
+  };
+  const pair = access.temporary_password_expired === true ? messages.expired : (messages[reason] || messages[access.registration_status] || ["Account access restricted", "Your access has not been confirmed. Check account status or contact the church."]);
+  return wrap(pair[0], pair[1], h("div", { class: "cta-row" }, retry, logout, contact));
+}
+
 /* ---------- password recovery ---------- */
 function resetPasswordPage() {
+  if (!DB.user) return h("div", { class: "container section" }, h("div", { class: "card auth-card" }, h("h1", null, "Password reset"), h("p", null, "Open a valid password reset link or request a new one."), h("a", { class: "btn primary", href: "#login" }, "Go to login")));
+  if (DB.mode === "supabase" && DB.accountAccess?.must_change_password !== false) return accountAccessPage();
   const pass = h("input", {
     type: "password",
     autocomplete: "new-password",
@@ -138,7 +210,7 @@ function registerPage() {
     go.disabled = true;
     try {
       const r = await DB.auth.signUp({ email: email.value.trim(), password: pass.value, full_name: name.value.trim(), phone: phone.value.trim(), church_location: church.value });
-      if (r.needsConfirm) card.replaceChildren(formSuccess("Check your email", "We sent a confirmation link to " + email.value.trim() + ". Open it, then log in.", h("div", { class: "cta-row center" }, h("a", { class: "btn primary", href: "#login" }, "Go to log in"))));
+      if (r.needsConfirm) card.replaceChildren(formSuccess("Check your email", "We sent a confirmation link to " + email.value.trim() + ". Open it, then log in. Your registration must also be approved by the church administrator before portal access is granted.", h("div", { class: "cta-row center" }, h("a", { class: "btn primary", href: "#login" }, "Go to log in"))));
       else location.hash = "#portal";
     } catch (err) { msg.textContent = err.message || "Could not create the account."; go.disabled = false; }
   } }, plainField("Full name *", name), plainField("Phone", phone), plainField("Email *", email), plainField("Password *", pass, "At least 8 characters."), plainField("Your church", church),
@@ -158,7 +230,7 @@ function portalPage(sub) {
   if (!CONFIG.features.portal || DB.mode === "none") return backendNeeded("Member portal");
   if (!DB.user) { returnTo = "#portal" + (sub ? "/" + sub : ""); setTimeout(() => { if (/^#(portal|admin)/.test(location.hash)) location.hash = "#login"; }, 0); return h("div", { class: "container section" }, h("p", null, "Please log in…")); }
   const me = DB.profile;
-  if (!me) return h("div", { class: "container section" }, h("div", { class: "card center-card" }, h("h2", null, "Setting up your profile"), h("p", null, "Your account is ready but your member profile could not be loaded. Please log out and log in again."), h("button", { class: "btn primary", type: "button", onclick: () => DB.auth.signOut().then(() => { location.hash = "#home"; }) }, "Log out")));
+  if (!me || (DB.mode === "supabase" && DB.accountAccess?.access_allowed !== true)) return accountAccessPage();
   const cur = PORTAL.find((x) => x[0] === sub) || PORTAL[0];
   const unread = h("span", { class: "count", hidden: true });
   safeList("notifications", { filter: { profile_id: me.id, is_read: false } }).then((r) => { if (r.length) { unread.textContent = r.length; unread.hidden = false; } });
