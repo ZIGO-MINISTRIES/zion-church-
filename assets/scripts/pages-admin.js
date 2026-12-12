@@ -27,15 +27,16 @@ const ADMIN = [
 function adminPage(sub) {
   if (!CONFIG.features.admin || DB.mode === "none") return backendNeeded("Church administration");
   if (!DB.user) { returnTo = "#admin" + (sub ? "/" + sub : ""); setTimeout(() => { if (/^#(portal|admin)/.test(location.hash)) location.hash = "#login"; }, 0); return h("div", { class: "container section" }, h("p", null, "Please log in…")); }
-  if (!DB.isStaff()) return h("div", { class: "container section" }, h("div", { class: "card center-card" }, h("span", { class: "eyebrow" }, "Restricted"), h("h1", null, "Church team only"), h("p", null, "The administration dashboard is for pastors, administrators and ministry leaders. If you should have access, please ask a pastor to update your role."), h("div", { class: "cta-row" }, h("a", { class: "btn primary", href: "#portal" }, "Go to my portal"))));
+  if (!DB.profile || DB.profile.status !== "active" || !DB.isStaff()) return h("div", { class: "container section" }, h("div", { class: "card center-card" }, h("span", { class: "eyebrow" }, "Restricted"), h("h1", null, "Church team only"), h("p", null, "The administration dashboard is for pastors, administrators and ministry leaders. If you should have access, please ask an administrator to update your role.."), h("div", { class: "cta-row" }, h("a", { class: "btn primary", href: "#portal" }, "Go to my portal"))));
   const cur = ADMIN.find((x) => x[0] === sub) || ADMIN[0];
   const me = DB.profile;
   const groups = [...new Set(ADMIN.map((x) => x[3]))];
   const side = h("nav", { class: "app-side", "aria-label": "Administration" }, h("div", { class: "who" }, h("b", null, me.full_name), h("small", null, cap(me.role) + " · " + me.member_no)),
-    groups.map((g) => [h("h4", null, g), ADMIN.filter((x) => x[3] === g && (!x[4] || DB.isAdmin())).map(([id, label, ico]) => h("a", { href: "#admin/" + id, "aria-current": id === cur[0] ? "page" : null }, icon(ico, 18), label))]),
+    groups.map((g) => [h("h4", null, g), ADMIN.filter((x) => x[3] === g && (!x[4] || DB.isAdmin()) &&
+(x[0] !== "roles" || me.role === "admin")).map(([id, label, ico]) => h("a", { href: "#admin/" + id, "aria-current": id === cur[0] ? "page" : null }, icon(ico, 18), label))]),
     h("h4", null, "Account"), h("a", { href: "#portal" }, icon("user", 18), "My member portal"));
   const main = h("div", { class: "app-main" }, h("h1", null, cur[1]));
-  if (cur[4] && !DB.isAdmin()) main.append(h("div", { class: "card pastel-butter" }, h("h3", null, "Pastors and administrators only"), h("p", null, "Your role (" + cap(me.role) + ") cannot open this section.")));
+ if ((cur[4] && !DB.isAdmin()) || (cur[0] === "roles" && me.role !== "admin")) main.append(h("div", { class: "card pastel-butter" }, h("h3", null, "Restricted access"), h("p", null, "Your role (" + cap(me.role) + ") cannot open this section.")));
   else main.append(ADMIN_VIEWS[cur[0]]());
   return h("div", { class: "container app-shell" }, side, main);
 }
@@ -210,10 +211,26 @@ function rolesView() {
   return lazy(async () => {
     const rows = await safeList("profiles", { order: ["full_name", true] });
     const root = h("div", { class: "stack" });
-    root.append(h("div", { class: "card pastel-lav" }, h("h3", null, "What each role can do"), h("ul", { class: "blk-list" },
-      h("li", null, h("b", null, "Member: "), "their own portal only."), h("li", null, h("b", null, "Leader (ministry leader): "), "visitors, attendance, prayer requests, requests inbox, events, cell groups, ministry members, volunteers, outreach and monthly reports."),
-      h("li", null, h("b", null, "Administrator: "), "everything a leader can do, plus members, roles, testimonies, sermons, media, ministries, announcements, notifications and finance."), h("li", null, h("b", null, "Pastor: "), "the same access as an administrator."))));
-    const tbl = h("div", { class: "tbl-wrap" });
+       root.append(
+      h("div", { class: "card pastel-lav" },
+        h("h3", null, "What each role can do"),
+        h("ul", { class: "blk-list" },
+          h("li", null,
+            h("b", null, "Member: "),
+            "View their own ministry assignments and use their member portal."),
+          h("li", null,
+            h("b", null, "Ministry leader: "),
+            "Manage ordinary members within their assigned ministries."),
+          h("li", null,
+            h("b", null, "Administrator: "),
+            "Full ministry management, role management and leader assignments."),
+          h("li", null,
+            h("b", null, "Pastor: "),
+            "Create and edit ministries and manage ordinary ministry members. Cannot change user roles, assign ministry leaders or delete ministries.")
+        )
+      )
+    );   
+     const tbl = h("div", { class: "tbl-wrap" });
     const draw = (q) => {
       clear(tbl);
       const r = rows.filter((p) => !q || (p.full_name + " " + p.member_no + " " + p.email).toLowerCase().includes(q));
@@ -292,9 +309,22 @@ const ADMIN_VIEWS = {
   notify: notifyView,
   sermons: () => crud("sermons"),
   media: () => crud("media_items"),
-  ministries: () => crud("ministries"),
+   ministries: () => crud("ministries", {
+    canDelete: DB.profile.role === "admin",
+    hideFields: ["leader_phone"],
+    cols: [
+      "name",
+      "leader_name",
+      "meeting_info",
+      "active"
+    ]
+  }),
   cells: () => crud("cell_groups"),
-  ministry_members: () => crud("ministry_members"),
+    ministry_members: () => crud("ministry_members", {
+    canAdd: DB.profile.role === "admin",
+    canEdit: DB.profile.role === "admin",
+    canDelete: DB.profile.role === "admin"
+  }),
   outreach: () => crud("outreach_reports"),
   reports: () => h("div", { class: "stack" }, h("p", { class: "muted" }, "Each ministry leader submits a short report every month."), crud("monthly_reports", { defaults: { month: todayIST().slice(0, 7), submitted_by: DB.profile.full_name } })),
   donations: donationsView,
