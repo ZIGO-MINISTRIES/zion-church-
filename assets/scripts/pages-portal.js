@@ -597,12 +597,66 @@ function reissueMemberPasswordModal(r, reload) {
   modal({ title: "Reissue temporary password", wide: true, body: form, onClose: () => { closed = true; wipe(); } });
 }
 
+/* ---------- administrator permanent account deletion ---------- */
+const accountDeletionInFlight = new Set();
+function canDeleteMemberAccount(r) {
+  return DB.mode === "supabase" && !!DB.user && DB.role() === "admin" &&
+    DB.profile?.status === "active" && DB.accountAccess?.access_allowed === true &&
+    typeof DB.accounts?.checkArchival === "function" && typeof DB.accounts?.delete === "function" &&
+    !!r && r.id !== DB.user.id && ["member", "leader", "pastor"].includes(r.role) &&
+    r.archived_at === null && r.auth_user_id === r.id && ["active", "inactive"].includes(r.status);
+}
+function deleteMemberAccountModal(r, reload) {
+  if (!canDeleteMemberAccount(r)) { toast("Account is not eligible for deletion.", "bad"); return; }
+  const actor = DB.user.id, target = r.id;
+  const allowed = () => DB.user?.id === actor && canDeleteMemberAccount(r);
+  const status = h("p", { role: "status", class: "note" }, "Checking deletion eligibility…");
+  const details = h("div", { class: "stack" });
+  const typed = h("input", { type: "text", autocomplete: "off", spellcheck: false, "aria-label": "Type PERMANENT_DELETE" });
+  const acknowledge = h("input", { type: "checkbox" });
+  const submit = h("button", { type: "submit", class: "btn danger", disabled: true }, "Permanently delete account");
+  let closed = false, eligible = false, finished = false;
+  const valid = x => x?.eligible === true && x.profile_id === target && x.member_no === r.member_no && x.role === r.role && x.status === r.status && ["member", "leader", "pastor"].includes(x.role);
+  const sync = () => { submit.disabled = closed || finished || !eligible || !allowed() || accountDeletionInFlight.has(target) || typed.value !== "PERMANENT_DELETE" || !acknowledge.checked; };
+  typed.addEventListener("input", sync); acknowledge.addEventListener("change", sync);
+  const form = h("form", { onsubmit: async e => {
+    e.preventDefault(); sync(); if (submit.disabled) return;
+    accountDeletionInFlight.add(target); finished = true; sync();
+    typed.value = ""; acknowledge.checked = false;
+    status.textContent = "Rechecking eligibility before deletion…";
+    let attempted = false;
+    try {
+      const latest = await DB.accounts.checkArchival(target);
+      if (closed || !allowed() || !valid(latest)) { if (!closed) status.textContent = "Account or session changed. No deletion requested. Refresh the member list."; return; }
+      attempted = true; status.textContent = "Deletion in progress. Do not repeat this operation.";
+      const response = await DB.accounts.delete(target, "PERMANENT_DELETE");
+      if (response?.success !== true || (response.profile_id != null && response.profile_id !== target)) throw new Error("Unexpected deletion response");
+      if (!closed && allowed()) status.textContent = "Server reported successful deletion. Historical attendance is retained by the archival process.";
+      if (allowed()) { toast("Account deletion reported successful", "ok"); if (reload) { try { await reload(); } catch (_) { if (!closed) status.textContent += " Member list refresh failed; refresh manually."; } } }
+    } catch (_) {
+      if (!closed) status.textContent = attempted ? "Deletion could not be confirmed. It may be partially completed. Ask the database operator to verify archival, authentication removal and audit status before retrying." : "Eligibility check failed. No deletion requested. Refresh and verify the account.";
+      else if (allowed()) toast("Deletion status unconfirmed. Verify before retrying.", "bad");
+    } finally { accountDeletionInFlight.delete(target); sync(); }
+  } }, h("p", null, (r.full_name || "Member") + " — " + (r.member_no || "")), h("p", { class: "note" }, "This permanently removes login access and archives the profile. Historical attendance remains; ministry assignments are removed. Some historical records and backups may remain. This is not reversible through the website."), details, status, plainField("Type PERMANENT_DELETE to confirm", typed), plainField("I understand this permanently removes the selected account's login access", acknowledge), submit);
+  modal({ title: "Permanent member account deletion", wide: true, body: form, onClose: () => { closed = true; typed.value = ""; acknowledge.checked = false; sync(); } });
+  (async () => {
+    try {
+      const x = await DB.accounts.checkArchival(target);
+      if (closed || !allowed()) return;
+      if (!valid(x)) { status.textContent = "Account is not eligible or has changed. Refresh the member list."; return; }
+      const count = n => Number.isSafeInteger(n) && n >= 0 ? String(n) : "Unavailable";
+      details.append(h("p", null, "Attendance records retained: " + count(x.attendance_records)), h("p", null, "Attendance recorded by this account: " + count(x.attendance_recorded)), h("p", null, "Ministry assignments to remove: " + count(x.ministry_assignments)));
+      eligible = true; status.textContent = "Preliminary eligibility confirmed. Final authorization and storage checks occur on the server."; sync();
+    } catch (_) { if (!closed) status.textContent = "Eligibility could not be verified. Deletion is disabled."; }
+  })();
+}
+
 const ADMIN_VIEWS = {
   registrations: registrationReviewView,
   dashboard: dashboardView,
   visitors: () => h("div", { class: "stack" }, tabbed2([{ id: "pipe", label: "Pipeline", render: pipeline }, { id: "all", label: "All visitors", render: () => crud("visitors", { actions: [{ label: "Notes", fn: async (r, reload) => followupModal(r, reload) }] }) }])),
   attendance: attendancePanel,
-  members: () => { const list = crud("profiles", { cols: ["member_no", "full_name", "phone", "church_location", "role", "status"], canAdd: false, canDelete: false, actions: [{ label: "Reissue password", show: canReissueMemberPassword, fn: reissueMemberPasswordModal }, { label: "Notify", fn: async (r) => { const note = await askText("Send a notification to " + r.full_name, "Message"); if (note) { await DB.insert("notifications", { profile_id: r.id, title: "A message from the church", body: note, is_read: false }); toast("Sent", "ok"); } } }] });
+  members: () => { const list = crud("profiles", { cols: ["member_no", "full_name", "phone", "church_location", "role", "status"], canAdd: false, canDelete: false, actions: [{ label: "Reissue password", show: canReissueMemberPassword, fn: reissueMemberPasswordModal }, { label: "Delete account", show: canDeleteMemberAccount, fn: deleteMemberAccountModal }, { label: "Notify", fn: async (r) => { const note = await askText("Send a notification to " + r.full_name, "Message"); if (note) { await DB.insert("notifications", { profile_id: r.id, title: "A message from the church", body: note, is_read: false }); toast("Sent", "ok"); } } }] });
     return h("div", { class: "stack" }, canCreateMemberAccount() ? h("div", { class: "row end" }, h("button", { type: "button", class: "btn primary", onclick: () => createMemberAccountModal(() => list.reload()) }, "Add new member")) : null, list);
   },
   roles: rolesView,
