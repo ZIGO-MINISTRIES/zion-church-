@@ -365,9 +365,34 @@ async updatePassword(password) {
   if (error) throw error;
 }
   };
+  // Secure ministry functions: authorization is enforced by Supabase.
+  async function ministryRpc(name, args) {
+    if (mode !== "supabase" || !state.user) {
+      throw new Error("Sign in to the live website to access ministry records.");
+    }
+    const { data, error } = await sb.rpc(name, args);
+    if (error) throw error;
+    return data;
+  }
+  async function lookupMinistryMember(slug, memberNo) {
+    return (await ministryRpc("lookup_ministry_member", {
+      p_ministry_slug: slug, p_member_no: String(memberNo || "").trim()
+    })) || [];
+  }
+  async function getMinistryMemberNames(slug) {
+    return (await ministryRpc("get_ministry_member_names", {
+      p_ministry_slug: slug
+    })) || [];
+  }
+  async function getMinistryLeaderPhone(slug) {
+    return await ministryRpc("get_ministry_leader_phone", {
+      p_ministry_slug: slug
+    });
+  }
   const role = () => (state.profile && state.profile.role) || null;
   return {
     get mode() { return mode; }, state, init, list, view, insert, insertReturning, update, remove, upload, auth,
+    lookupMinistryMember, getMinistryMemberNames, getMinistryLeaderPhone,
     onChange: (fn) => listeners.add(fn), refreshProfile,
     get user() { return state.user; }, get profile() { return state.profile; },
     role, isStaff: () => ["leader", "admin", "pastor"].includes(role()), isAdmin: () => ["admin", "pastor"].includes(role()),
