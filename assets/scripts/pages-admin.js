@@ -320,10 +320,15 @@ const ADMIN_VIEWS = {
     ]
   }),
   cells: () => crud("cell_groups"),
-    ministry_members: () => crud("ministry_members", {
-    canAdd: DB.profile.role === "admin",
-    canEdit: DB.profile.role === "admin",
-    canDelete: DB.profile.role === "admin"
+
+  ministry_members: () => crud("ministry_members", {
+    canAdd: ["admin", "pastor"].includes(DB.role()),
+    canEdit: DB.role() === "admin",
+    canDelete: (row) =>
+      DB.role() === "admin" ||
+      (DB.role() === "pastor" && row.role === "member"),
+    hideFields: DB.role() === "pastor" ? ["role"] : [],
+    defaults: DB.role() === "pastor" ? { role: "member" } : {}
   }),
   outreach: () => crud("outreach_reports"),
   reports: () => h("div", { class: "stack" }, h("p", { class: "muted" }, "Each ministry leader submits a short report every month."), crud("monthly_reports", { defaults: { month: todayIST().slice(0, 7), submitted_by: DB.profile.full_name } })),
