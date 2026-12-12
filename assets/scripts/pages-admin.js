@@ -112,9 +112,43 @@ function pipeline() {
 }
 
 /* ---------- attendance marking ---------- */
+function leaderAttendancePanel() {
+  const root = h("div", {class:"stack"}, h("p", null, "Loading assigned ministries…"));
+  const actor = DB.user.id;
+  (async () => {
+    try {
+      const assignments = await DB.list("ministry_members", {filter:{profile_id:actor,role:"leader"}});
+      const ministries = (await DB.list("ministries", {filter:{active:true}})).filter(m=>assignments.some(a=>a.ministry_slug===m.slug));
+      clear(root);
+      if (!ministries.length) { root.append(h("p",null,"No active ministry assignments.")); return; }
+      const ministry = h("select",null,ministries.map(m=>h("option",{value:m.slug},m.name)));
+      const number = h("input",{type:"text",placeholder:"Member number"});
+      const guest = h("input",{type:"text",placeholder:"Guest name"});
+      const service = h("input",{type:"text",value:"Ministry meeting",required:true});
+      const locationInput = h("select",null,D.churchList.map(x=>h("option",{value:x},x)));
+      const status = h("p",{role:"status"});
+      const save = h("button",{type:"submit",class:"btn primary"},"Record attendance");
+      root.append(h("form",{class:"card stack",onsubmit:async e=>{
+        e.preventDefault(); if(save.disabled || DB.user?.id!==actor || DB.role()!=="leader") return;
+        const n=number.value.trim(), g=guest.value.trim(), slug=ministry.value, svc=service.value.trim(), loc=locationInput.value;
+        if ((!n&&!g)||(n&&g)||!svc) {status.textContent="Enter either a member number or guest name, and a service.";return;}
+        save.disabled=true;
+        try {
+          const roster=n?await DB.getMinistryMemberNames(slug):[];
+          const person=n?roster.find(x=>String(x.member_no).toUpperCase()===n.toUpperCase()):null;
+          if(n&&!person) throw new Error("Member not found in assigned ministry roster.");
+          if(DB.user?.id!==actor || DB.role()!=="leader") throw new Error("Session changed.");
+          await DB.insert("attendance",{profile_id:person?.profile_id||null,guest_name:g||null,ministry_slug:slug,service_date:todayIST(),service:svc,location:loc,marked_by:DB.profile.full_name});
+          status.textContent="Attendance recorded."; number.value=guest.value="";
+        } catch(err){status.textContent=err.message||"Could not record attendance.";} finally{save.disabled=false;}
+      }},h("p",null,"Record attendance for your assigned ministry today. Attendance history and export are restricted."),plainField("Ministry",ministry),plainField("Member number",number),plainField("Guest name",guest),plainField("Service",service),plainField("Location",locationInput),save,status));
+    } catch (_) {root.replaceChildren(h("p",null,"Could not load assigned ministries."));}
+  })(); return root;
+}
 function attendancePanel() {
+  if (DB.role() === "leader") return leaderAttendancePanel();
   const root = h("div", { class: "stack" });
-  const date = h("input", { type: "date", value: todayIST() });
+  const date = h("input", { type: "date", value: todayIST(), max: todayIST() });
   const svc = h("select", null, D.schedule.map((s) => h("option", { value: t(s.nameKey) + "|" + (s.online ? "Online" : D.locations[s.loc].name) }, t(s.nameKey) + " · " + t("day." + s.day))), h("option", { value: "Special service|" }, "Special service"));
   const num = h("input", { type: "text", placeholder: "Member number or scanned code (e.g. ZMHC-000101)", autocomplete: "off", "aria-label": "Member number" });
   const guest = h("input", { type: "text", placeholder: "Guest name", maxLength: 120, "aria-label": "Guest name" });
@@ -122,9 +156,10 @@ function attendancePanel() {
   const recent = h("div"), summary = h("div"), table = h("div");
   const parts = () => svc.value.split("|");
   async function mark(row, label) {
+    if (date.value !== todayIST()) { msg.textContent = "Only today’s attendance can be recorded."; return; }
     const [service, location] = parts();
     const ex = await safeList("attendance", { filter: { service_date: date.value, service } });
-    if (row.profile_id && ex.some((x) => x.profile_id === row.profile_id)) { msg.textContent = label + " is already marked present."; msg.className = "note"; return; }
+    if (row.profile_id && ex.some((x) => x.profile_id === row.profile_id && x.location === location && !x.ministry_slug)) { msg.textContent = label + " is already marked present."; msg.className = "note"; return; }
     await DB.insert("attendance", Object.assign({ service_date: date.value, service, location, marked_by: DB.profile.full_name, guest_name: null, profile_id: null }, row));
     msg.textContent = label + " marked present."; msg.className = "note"; toast("Marked present", "ok"); refresh(); attendanceTable.reload();
   }
@@ -136,7 +171,8 @@ function attendancePanel() {
     try { await mark({ profile_id: p.id }, p.full_name); num.value = ""; num.focus(); } catch (e) { msg.textContent = e.message; msg.className = "note bad-text"; }
   }
   async function refresh() {
-    const rows = await safeList("attendance", { order: ["service_date", false], limit: 400 });
+    let rows;
+    try { rows = await DB.list("attendance", { order: ["service_date", false], limit: 400 }); } catch (_) { recent.replaceChildren(h("p", null, "Attendance summary unavailable.")); summary.replaceChildren(); return; }
     const names = Object.fromEntries((await safeList("profiles", {})).map((p) => [p.id, p.full_name]));
     clear(recent);
     const todays = rows.filter((r) => r.service_date === date.value);
@@ -147,7 +183,7 @@ function attendancePanel() {
   }
   num.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); markMember(); } });
   date.addEventListener("change", refresh);
-  const attendanceTable = crud("attendance", { cols: ["service_date", "service", "location", "profile_id", "guest_name"], afterSave: refresh });
+  const attendanceTable = crud("attendance", { cols: ["service_date", "service", "location", "profile_id", "guest_name"], afterSave: refresh, canEdit: r => r.service_date === todayIST(), canDelete: r => r.service_date === todayIST() });
   root.append(h("div", { class: "card pastel-mint" }, h("h3", null, "Mark attendance"), h("div", { class: "form-grid" }, plainField("Date", date), plainField("Service", svc)),
     h("div", { class: "row" }, h("div", { class: "grow" }, num), h("button", { class: "btn primary", type: "button", onclick: markMember }, icon("check", 16), "Mark present")),
     h("p", { class: "help" }, "Type the member number, or use a barcode scanner on the member's digital ID QR code, then press Enter."),
@@ -264,19 +300,19 @@ function dashboardView() {
   return lazy(async () => {
     const admin = DB.isAdmin();
     const [profs, vis, att, pr, tes, req, don, evs] = await Promise.all([
-      safeList("profiles", {}), safeList("visitors", { order: ["created_at", false] }), safeList("attendance", {}), safeList("prayer_requests", { order: ["created_at", false] }),
+      safeList("profiles", {}), safeList("visitors", { order: ["created_at", false] }), DB.role() === "leader" ? Promise.resolve([]) : safeList("attendance", {}), safeList("prayer_requests", { order: ["created_at", false] }),
       safeList("testimonies", { order: ["created_at", false] }), safeList("requests", { order: ["created_at", false] }), admin ? safeList("donations", {}) : Promise.resolve([]), safeList("events", { order: ["starts_at", true] })]);
     const ym = todayIST().slice(0, 7), cutoff = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
     const pendPr = pr.filter((x) => x.status === "pending"), pendTe = tes.filter((x) => x.status === "pending"), newReq = req.filter((x) => x.status === "new");
     const needFollow = vis.filter((v) => v.status === "new");
     const giving = don.filter((d) => d.status === "paid" && String(d.donated_on).slice(0, 7) === ym).reduce((n, d) => n + Number(d.amount), 0);
     const root = h("div", { class: "stack" });
-    root.append(statGrid([[profs.filter((p) => p.status === "active").length, "Active members"], [vis.filter((v) => (v.first_visit || "") >= cutoff).length, "New visitors (30 days)"], [needFollow.length, "Need follow-up"], [att.filter((a) => String(a.service_date).slice(0, 7) === ym).length, "Attendance this month"],
+    root.append(statGrid([[profs.filter((p) => p.status === "active").length, "Active members"], [vis.filter((v) => (v.first_visit || "") >= cutoff).length, "New visitors (30 days)"], [needFollow.length, "Need follow-up"], [DB.role() === "leader" ? "Restricted" : att.filter((a) => String(a.service_date).slice(0, 7) === ym).length, "Attendance this month"],
       [pendPr.length, "Prayer requests to review"], [pendTe.length, "Testimonies to approve"], [newReq.length, "New requests"]].concat(admin ? [[money(giving), "Given this month"]] : [])));
     const wk = {};
     att.forEach((r) => { const k = weekStart(r.service_date); wk[k] = (wk[k] || 0) + 1; });
     const stat = {}; vis.forEach((v) => { stat[v.status] = (stat[v.status] || 0) + 1; });
-    root.append(h("div", { class: "grid g2" }, h("div", { class: "card" }, h("h3", null, "Attendance, last weeks"), barChart(Object.entries(wk).sort().slice(-6).map(([k, v]) => [fmtDate(k).replace(/, \d{4}/, ""), v]))), h("div", { class: "card" }, h("h3", null, "Visitor follow-up"), barChart(YN.map((s) => [cap(s), stat[s] || 0])))));
+    root.append(h("div", { class: "grid g2" }, h("div", { class: "card" }, h("h3", null, "Attendance, last weeks"), DB.role() === "leader" ? h("p",null,"Attendance reports restricted.") : barChart(Object.entries(wk).sort().slice(-6).map(([k, v]) => [fmtDate(k).replace(/, \d{4}/, ""), v]))), h("div", { class: "card" }, h("h3", null, "Visitor follow-up"), barChart(YN.map((s) => [cap(s), stat[s] || 0])))));
     const approveRow = (key, r, label, field) => h("div", { class: "list-row" }, h("div", null, h("b", null, label), h("small", null, String(r[field]).slice(0, 110))), h("div", { class: "row" },
       h("button", { class: "btn primary sm", type: "button", onclick: async (e) => { await DB.update(key, r.id, { status: "approved" }); e.target.closest(".list-row").remove(); toast("Approved", "ok"); } }, "Approve"),
       h("button", { class: "btn ghost sm", type: "button", onclick: async (e) => { await DB.update(key, r.id, { status: "rejected" }); e.target.closest(".list-row").remove(); } }, "Reject")));
@@ -531,12 +567,132 @@ function registrationReviewView() {
   return root;
 }
 
+/* ---------- administrator temporary password reissue ---------- */
+function canReissueMemberPassword(r) {
+  return DB.mode === "supabase" && !!DB.user && DB.role() === "admin" &&
+    DB.profile?.status === "active" && DB.accountAccess?.access_allowed === true &&
+    typeof DB.accounts?.reissue === "function" && !!r && r.id !== DB.user.id &&
+    ["member", "leader", "pastor"].includes(r.role) && r.status === "active" &&
+    r.archived_at === null && r.auth_user_id === r.id && r.must_change_password === true;
+}
+function reissueMemberPasswordModal(r, reload) {
+  if (!canReissueMemberPassword(r)) { toast("Account is not eligible for reissue.", "bad"); return; }
+  const actor = DB.user.id, target = r.id;
+  const reason = h("select", null, [["forgotten", "Forgotten temporary password"], ["expired", "Expired temporary password"], ["creation_incomplete", "Interrupted account creation"], ["password_setup_incomplete", "Interrupted password setup"]].map(([value, label]) => h("option", { value }, label)));
+  if (r.temporary_password_expires_at && Date.parse(r.temporary_password_expires_at) <= Date.now()) reason.value = "expired";
+  const mode = h("select", null, ["automatic", "manual"].map(value => h("option", { value }, cap(value))));
+  const password = h("input", { type: "password", autocomplete: "new-password", maxLength: 72 });
+  const passwordField = plainField("New temporary password", password);
+  const resume = h("input", { type: "checkbox" });
+  const confirm = h("input", { type: "checkbox" });
+  const status = h("p", { role: "status", class: "note" });
+  const result = h("div", { class: "stack" });
+  const submit = h("button", { type: "submit", class: "btn primary" }, "Reissue password");
+  let busy = false, closed = false, finished = false, recoveryOffered = false;
+  const recoveryField = plainField("Resume existing unfinished reissue (same administrator only)", resume);
+  recoveryField.hidden = true;
+  function sync() { passwordField.hidden = mode.value !== "manual"; if (mode.value !== "manual") password.value = ""; }
+  mode.addEventListener("change", sync); sync();
+  function wipe() { password.value = ""; result.querySelectorAll("input").forEach(el => el.value = ""); clear(result); }
+  const form = h("form", { novalidate: true, onsubmit: async e => {
+    e.preventDefault();
+    if (busy || closed || finished) return;
+    if (!canReissueMemberPassword(r) || DB.user.id !== actor) { status.textContent = "Administrator session changed. Sign in again."; return; }
+    if (!confirm.checked || (recoveryOffered && !resume.checked)) { status.textContent = "Confirm the replacement and, if requested, recovery."; return; }
+    const payload = { profile_id: target, reason: reason.value, password_mode: mode.value, resume: recoveryOffered && resume.checked };
+    if (mode.value === "manual") {
+      const p = password.value;
+      if (Array.from(p).length < 12 || new TextEncoder().encode(p).length > 72 || !/[A-Z]/.test(p) || !/[a-z]/.test(p) || !/[0-9]/.test(p) || !/[^A-Za-z0-9\s]/.test(p)) { status.textContent = "Password does not meet the stated requirements."; return; }
+      payload.temporary_password = p;
+    }
+    busy = true; submit.disabled = true; confirm.checked = false; password.value = ""; status.textContent = "Processing reissue… Do not close this window.";
+    try {
+      const response = await DB.accounts.reissue(payload);
+      finished = true;
+      if (closed || DB.user?.id !== actor || !canReissueMemberPassword(r)) return;
+      if (response.profile_id !== target || response.status !== "completed" || typeof response.temporary_password !== "string" || !response.temporary_password) {
+        status.textContent = "Unexpected response. Verify account status before any further action."; return;
+      }
+      status.textContent = "Temporary password reissued.";
+      const secret = h("input", { type: "password", readOnly: true, value: response.temporary_password, autocomplete: "off", "aria-label": "New temporary password" });
+      result.append(plainField("New temporary password", secret), h("button", { type: "button", class: "btn soft", onclick: () => { if (DB.user?.id !== actor || !canReissueMemberPassword(r)) { wipe(); return; } secret.type = secret.type === "password" ? "text" : "password"; } }, "Show / hide password"), h("p", null, "Expires: " + (response.temporary_password_expires_at ? new Date(response.temporary_password_expires_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) + " IST" : "Check account status")), h("p", { class: "help" }, "Deliver privately to the member. A fresh login is required. Closing this window discards the displayed password."));
+      if (response.session_revocation_completed !== true) result.append(h("p", { class: "note" }, "Existing session revocation is not confirmed. Portal restrictions remain enforced by the server."));
+      if (response.operation_lock_released !== true) result.append(h("p", { class: "note" }, "Operation lock release not confirmed. Contact the database operator before another reissue."));
+      if (reload) { try { await reload(); } catch (_) { result.append(h("p", null, "Member list refresh failed. Refresh after recording the credential securely.")); } }
+    } catch (ex) {
+      if (closed) return;
+      if (ex.reason === "recovery_confirmation_required" && !ex.manual_recovery_required) {
+        recoveryOffered = true; recoveryField.hidden = false; resume.checked = false;
+        status.textContent = "An unfinished reissue exists. Confirm recovery only if you initiated that operation. No automatic retry.";
+      } else {
+        finished = true;
+        status.textContent = ex.manual_recovery_required ? "Operation requires controlled database recovery. Do not retry or remove locks yourself." : "Reissue did not return success. Verify account and operation status before retrying.";
+      }
+    } finally { delete payload.temporary_password; busy = false; submit.disabled = finished; }
+  } }, h("p", null, (r.full_name || "Member") + " — " + (r.member_no || "")), h("p", { class: "help" }, "Replaces the previous temporary password. The server checks eligibility and issues a new 24-hour credential."), plainField("Reason", reason), plainField("Password mode", mode), passwordField, h("p", { class: "help" }, "Manual: minimum 12 characters, uppercase, lowercase, number and special character; maximum 72 UTF-8 bytes."), recoveryField, plainField("I confirm replacement of this member's temporary password", confirm), status, submit, result);
+  modal({ title: "Reissue temporary password", wide: true, body: form, onClose: () => { closed = true; wipe(); } });
+}
+
+/* ---------- administrator permanent account deletion ---------- */
+const accountDeletionInFlight = new Set();
+function canDeleteMemberAccount(r) {
+  return DB.mode === "supabase" && !!DB.user && DB.role() === "admin" &&
+    DB.profile?.status === "active" && DB.accountAccess?.access_allowed === true &&
+    typeof DB.accounts?.checkArchival === "function" && typeof DB.accounts?.delete === "function" &&
+    !!r && r.id !== DB.user.id && ["member", "leader", "pastor"].includes(r.role) &&
+    r.archived_at === null && r.auth_user_id === r.id && ["active", "inactive"].includes(r.status);
+}
+function deleteMemberAccountModal(r, reload) {
+  if (!canDeleteMemberAccount(r)) { toast("Account is not eligible for deletion.", "bad"); return; }
+  const actor = DB.user.id, target = r.id;
+  const allowed = () => DB.user?.id === actor && canDeleteMemberAccount(r);
+  const status = h("p", { role: "status", class: "note" }, "Checking deletion eligibility…");
+  const details = h("div", { class: "stack" });
+  const typed = h("input", { type: "text", autocomplete: "off", spellcheck: false, "aria-label": "Type PERMANENT_DELETE" });
+  const acknowledge = h("input", { type: "checkbox" });
+  const submit = h("button", { type: "submit", class: "btn danger", disabled: true }, "Permanently delete account");
+  let closed = false, eligible = false, finished = false;
+  const valid = x => x?.eligible === true && x.profile_id === target && x.member_no === r.member_no && x.role === r.role && x.status === r.status && ["member", "leader", "pastor"].includes(x.role);
+  const sync = () => { submit.disabled = closed || finished || !eligible || !allowed() || accountDeletionInFlight.has(target) || typed.value !== "PERMANENT_DELETE" || !acknowledge.checked; };
+  typed.addEventListener("input", sync); acknowledge.addEventListener("change", sync);
+  const form = h("form", { onsubmit: async e => {
+    e.preventDefault(); sync(); if (submit.disabled) return;
+    accountDeletionInFlight.add(target); finished = true; sync();
+    typed.value = ""; acknowledge.checked = false;
+    status.textContent = "Rechecking eligibility before deletion…";
+    let attempted = false;
+    try {
+      const latest = await DB.accounts.checkArchival(target);
+      if (closed || !allowed() || !valid(latest)) { if (!closed) status.textContent = "Account or session changed. No deletion requested. Refresh the member list."; return; }
+      attempted = true; status.textContent = "Deletion in progress. Do not repeat this operation.";
+      const response = await DB.accounts.delete(target, "PERMANENT_DELETE");
+      if (response?.success !== true || (response.profile_id != null && response.profile_id !== target)) throw new Error("Unexpected deletion response");
+      if (!closed && allowed()) status.textContent = "Server reported successful deletion. Historical attendance is retained by the archival process.";
+      if (allowed()) { toast("Account deletion reported successful", "ok"); if (reload) { try { await reload(); } catch (_) { if (!closed) status.textContent += " Member list refresh failed; refresh manually."; } } }
+    } catch (_) {
+      if (!closed) status.textContent = attempted ? "Deletion could not be confirmed. It may be partially completed. Ask the database operator to verify archival, authentication removal and audit status before retrying." : "Eligibility check failed. No deletion requested. Refresh and verify the account.";
+      else if (allowed()) toast("Deletion status unconfirmed. Verify before retrying.", "bad");
+    } finally { accountDeletionInFlight.delete(target); sync(); }
+  } }, h("p", null, (r.full_name || "Member") + " — " + (r.member_no || "")), h("p", { class: "note" }, "This permanently removes login access and archives the profile. Historical attendance remains; ministry assignments are removed. Some historical records and backups may remain. This is not reversible through the website."), details, status, plainField("Type PERMANENT_DELETE to confirm", typed), plainField("I understand this permanently removes the selected account's login access", acknowledge), submit);
+  modal({ title: "Permanent member account deletion", wide: true, body: form, onClose: () => { closed = true; typed.value = ""; acknowledge.checked = false; sync(); } });
+  (async () => {
+    try {
+      const x = await DB.accounts.checkArchival(target);
+      if (closed || !allowed()) return;
+      if (!valid(x)) { status.textContent = "Account is not eligible or has changed. Refresh the member list."; return; }
+      const count = n => Number.isSafeInteger(n) && n >= 0 ? String(n) : "Unavailable";
+      details.append(h("p", null, "Attendance records retained: " + count(x.attendance_records)), h("p", null, "Attendance recorded by this account: " + count(x.attendance_recorded)), h("p", null, "Ministry assignments to remove: " + count(x.ministry_assignments)));
+      eligible = true; status.textContent = "Preliminary eligibility confirmed. Final authorization and storage checks occur on the server."; sync();
+    } catch (_) { if (!closed) status.textContent = "Eligibility could not be verified. Deletion is disabled."; }
+  })();
+}
+
 const ADMIN_VIEWS = {
   registrations: registrationReviewView,
   dashboard: dashboardView,
   visitors: () => h("div", { class: "stack" }, tabbed2([{ id: "pipe", label: "Pipeline", render: pipeline }, { id: "all", label: "All visitors", render: () => crud("visitors", { actions: [{ label: "Notes", fn: async (r, reload) => followupModal(r, reload) }] }) }])),
   attendance: attendancePanel,
-  members: () => { const list = crud("profiles", { cols: ["member_no", "full_name", "phone", "church_location", "role", "status"], canAdd: false, canDelete: false, actions: [{ label: "Notify", fn: async (r) => { const note = await askText("Send a notification to " + r.full_name, "Message"); if (note) { await DB.insert("notifications", { profile_id: r.id, title: "A message from the church", body: note, is_read: false }); toast("Sent", "ok"); } } }] });
+  members: () => { const list = crud("profiles", { cols: ["member_no", "full_name", "phone", "church_location", "role", "status"], canAdd: false, canDelete: false, actions: [{ label: "Reissue password", show: canReissueMemberPassword, fn: reissueMemberPasswordModal }, { label: "Delete account", show: canDeleteMemberAccount, fn: deleteMemberAccountModal }, { label: "Notify", fn: async (r) => { const note = await askText("Send a notification to " + r.full_name, "Message"); if (note) { await DB.insert("notifications", { profile_id: r.id, title: "A message from the church", body: note, is_read: false }); toast("Sent", "ok"); } } }] });
     return h("div", { class: "stack" }, canCreateMemberAccount() ? h("div", { class: "row end" }, h("button", { type: "button", class: "btn primary", onclick: () => createMemberAccountModal(() => list.reload()) }, "Add new member")) : null, list);
   },
   roles: rolesView,

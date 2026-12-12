@@ -338,8 +338,9 @@ const { data, error } = await sb.from(table)
   async function remove(table, id) {
     if (mode === "none") throw new Error("no-backend");
     if (mode === "demo") { store.tables[table] = (store.tables[table] || []).filter((x) => x.id !== id); saveStore(); return; }
-    const { error } = await sb.from(table).delete().eq("id", id);
+    const { error, count } = await sb.from(table).delete({ count: "exact" }).eq("id", id);
     if (error) throw error;
+    if (count !== 1) throw new Error("Deletion not confirmed. Record may be missing or access denied.");
   }
   async function upload(file, folder) {
     if (mode === "supabase") {

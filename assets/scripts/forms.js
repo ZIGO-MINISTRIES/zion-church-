@@ -73,7 +73,7 @@ function buildField(d, value, opts) {
 function buildForm(fields, values, o) {
   o = o || {};
   const built = fields.map((d) => { const v = (values || {})[d.k]; return { d, f: buildField(d, v === undefined ? d.def : v, o) }; });
-  const el = h("form", { class: "form-grid", novalidate: true });
+  const el = h("div", { class: "form-grid" });
   built.forEach(({ d, f }) => { const w = f.wrap; if (d.t === "textarea" || d.wide) w.classList.add("full"); el.append(w); });
   const values_ = () => { const out = {}; built.forEach(({ d, f }) => { out[d.k] = f.get(); }); return out; };
   const validate = () => {
@@ -177,7 +177,8 @@ function crud(key, o) {
     h("button", { class: "btn soft sm", type: "button", onclick: () => saveFile(key + ".csv", toCSV(filtered(), cols.map((c) => ({ k: c.k, l: c.l }))), "text/csv") }, icon("download", 14), "Export CSV"),
     canAdd ? h("button", { class: "btn primary sm", type: "button", onclick: () => openForm(null) }, icon("plus", 14), "Add " + res.singular.toLowerCase()) : null);
   const wrap = h("div", { class: "tbl-wrap" });
-  root.append(o.title ? h("h3", { class: "crud-title" }, o.title) : null, tools, wrap);
+  if (o.title) root.append(h("h3", { class: "crud-title" }, o.title));
+  root.append(tools, wrap);
 
   const filtered = () => rows.filter((r) => (statusPick === "all" || r.status === statusPick) && (!query || (res.search || cols.map((c) => c.k)).some((k) => String(r[k] == null ? "" : r[k]).toLowerCase().includes(query)) || cols.some((c) => c.t === "ref" && String((refMap[c.ref] || {})[r[c.k]] || "").toLowerCase().includes(query))));
   function draw() {
@@ -197,7 +198,7 @@ function crud(key, o) {
   }
     async function del(r) {     if (!canDelete(r)) {       toast("You do not have permission to delete this record.", "bad");       return;     }
     if (!(await confirmBox("Delete this " + res.singular.toLowerCase() + "? This cannot be undone."))) return;
-    try { await DB.remove(key, r.id); toast("Deleted", "ok"); load(); } catch (e) { toast(e.message || "Could not delete", "bad"); }
+    try { await DB.remove(key, r.id); toast("Deleted", "ok"); load(); if (o.afterSave) o.afterSave(); } catch (e) { toast(e.message || "Could not delete", "bad"); }
   }
   function openForm(row) {
     if (row ? !canEdit(row) : !canAdd) {
