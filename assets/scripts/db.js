@@ -260,7 +260,7 @@ const DB = (() => {
     if (mode === "none") return table === "sermons" ? clone(D.sermons) : [];
    const columns = table === "ministries"
   ? "id,slug,name,description,leader_name,meeting_info,active,created_at,gender_eligibility"
-  : "*";
+  : table === "cell_groups" ? "id,name,area,landmark,meeting_day,meeting_time,is_public,active,created_at" : "*";
 let q = sb.from(table).select(columns);
     Object.entries(o.filter || {}).forEach(([k, v]) => { q = Array.isArray(v) ? q.in(k, v) : v === null ? q.is(k, null) : q.eq(k, v); });
     if (o.search && o.search.q) {
@@ -304,7 +304,7 @@ let q = sb.from(table).select(columns);
     if (mode !== "supabase") return insert(table, row);
     const columns = table === "ministries"
   ? "id,slug,name,description,leader_name,meeting_info,active,created_at,gender_eligibility"
-  : "*";
+  : table === "cell_groups" ? "id,name,area,landmark,meeting_day,meeting_time,is_public,active,created_at" : "*";
 
 const { data, error } = await sb.from(table)
   .insert(row)
@@ -324,7 +324,7 @@ const { data, error } = await sb.from(table)
     }
     const columns = table === "ministries"
   ? "id,slug,name,description,leader_name,meeting_info,active,created_at,gender_eligibility"
-  : "*";
+  : table === "cell_groups" ? "id,name,area,landmark,meeting_day,meeting_time,is_public,active,created_at" : "*";
 
 const { data, error } = await sb.from(table)
   .update(patch)
@@ -486,11 +486,27 @@ async updatePassword(password) {
       p_ministry_slug: slug
     });
   }
+  async function cellRpc(name, args) {
+    if (mode !== "supabase" || !sb) throw new Error("Cell groups require the live database.");
+    if (name !== "get_public_cell_group_leaders" && (!state.user || !state.accountAccess?.access_allowed)) throw new Error("Portal access required.");
+    const {data,error} = await sb.rpc(name,args);
+    if(error) throw error;
+    return data;
+  }
+  const cells = {
+    roster: id => cellRpc("get_cell_group_roster", {p_cell_group_id:id}),
+    lookup: (id,no) => cellRpc("lookup_cell_group_member", {p_cell_group_id:id,p_member_no:no}),
+    contacts: id => cellRpc("get_cell_group_leader_contacts", {p_cell_group_id:id}),
+    publicLeaders: id => cellRpc("get_public_cell_group_leaders", {p_cell_group_id:id}),
+    enroll: (id,person,role) => cellRpc("enroll_cell_group_member", {p_cell_group_id:id,p_profile_id:person,p_role:role}),
+    remove: (id,person) => cellRpc("remove_cell_group_member", {p_cell_group_id:id,p_profile_id:person}),
+    transfer: (person,id) => cellRpc("transfer_cell_group_member", {p_profile_id:person,p_destination_group_id:id})
+  };
   const role = () => (state.profile && state.profile.role) || null;
   return {
     get mode() { return mode; }, state, init, list, view, insert, insertReturning, update, remove, upload, auth, accounts,
     get accountAccess() { return state.accountAccess; },
-    lookupMinistryMember, getMinistryMemberNames, getMinistryLeaderPhone,
+    lookupMinistryMember, getMinistryMemberNames, getMinistryLeaderPhone, cells,
     onChange: (fn) => listeners.add(fn), refreshProfile,
     get user() { return state.user; }, get profile() { return state.profile; },
     role, isStaff: () => ["leader", "admin", "pastor"].includes(role()), isAdmin: () => ["admin", "pastor"].includes(role()),

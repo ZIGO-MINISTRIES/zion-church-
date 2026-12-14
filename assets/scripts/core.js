@@ -111,7 +111,7 @@ function toast(msg, kind) {
 }
 function modal(opts) {
   const prev = document.activeElement;
-  const close = () => { back.remove(); document.removeEventListener("keydown", onKey); document.body.classList.remove("lock"); if (prev && prev.focus) prev.focus(); if (opts.onClose) opts.onClose(); };
+  const close = () => { if (opts.canClose && !opts.canClose()) return; back.remove(); document.removeEventListener("keydown", onKey); document.body.classList.remove("lock"); if (prev && prev.focus) prev.focus(); if (opts.onClose) opts.onClose(); };
   const onKey = (e) => { if (e.key === "Escape") close(); };
   const head = h("div", { class: "modal-head" }, h("h3", null, opts.title || ""), h("button", { class: "icon-btn", type: "button", "aria-label": "Close", onclick: close }, icon("close")));
   const box = h("div", { class: "modal" + (opts.wide ? " wide" : ""), role: "dialog", "aria-modal": "true", "aria-label": opts.title || "Dialog" }, head, h("div", { class: "modal-body" }, opts.body));
@@ -126,7 +126,7 @@ function modal(opts) {
 const confirmBox = (message, okLabel) => new Promise((resolve) => {
   let done = false;
   const finish = (v) => { if (!done) { done = true; m.close(); resolve(v); } };
-  const m = modal({ title: "Please confirm", body: h("div", null, h("p", null, message), h("div", { class: "row end" }, h("button", { class: "btn ghost", type: "button", onclick: () => finish(false) }, "Cancel"), h("button", { class: "btn danger", type: "button", onclick: () => finish(true) }, okLabel || "Delete"))), onClose: () => { if (!done) { done = true; resolve(false); } } });
+  const m = modal({ title: "Please confirm", body: h("div", null, h("p", null, message), h("div", { class: "row end" }, h("button", { class: "btn ghost", type: "button", onclick: () => finish(false) }, "Cancel"), h("button", { class: "btn " + (["Delete", "Remove", "Deactivate", "Reset", "Reject"].includes(okLabel || "Delete") ? "danger" : "primary"), type: "button", onclick: () => finish(true) }, okLabel || "Delete"))), onClose: () => { if (!done) { done = true; resolve(false); } } });
 });
 
 /* ---------- QR codes (library bundled in assets/vendor) ---------- */

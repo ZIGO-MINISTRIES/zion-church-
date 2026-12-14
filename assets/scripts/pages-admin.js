@@ -59,17 +59,23 @@ function barChart(items, fmt) {
 const statGrid = (list) => h("div", { class: "stat-grid" }, list.map(([n, l]) => h("div", { class: "stat" }, h("b", null, n), h("span", null, l))));
 const weekStart = (iso) => { const d = new Date(String(iso).slice(0, 10) + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() - d.getUTCDay()); return d.toISOString().slice(0, 10); };
 const waNumber = (p) => { const d = String(p || "").replace(/\D/g, ""); return d.length === 10 ? "91" + d : d; };
-function recordModal(key, row, defaults, onSaved, title) {
+function recordModal(key, row, defaults, onSaved, title, onClosed) {
+  let saving = false;
+  const actor = DB.user?.id;
+  const save = h("button", { class: "btn primary", type: "submit" }, "Save");
   const res = RES[key];
   const visible = res.fields.filter((d) => !d.hidden);
   const form = buildForm(visible, row || defaults || {});
   const err = h("p", { class: "note bad-text", role: "alert" });
-  const m = modal({ title: title || ((row ? "Edit " : "Add ") + res.singular.toLowerCase()), wide: visible.length > 6, body: h("form", { novalidate: true, onsubmit: async (e) => {
-    e.preventDefault(); err.textContent = "";
+  const m = modal({ canClose: () => !saving, onClose: onClosed, title: title || ((row ? "Edit " : "Add ") + res.singular.toLowerCase()), wide: visible.length > 6, body: h("form", { novalidate: true, onsubmit: async (e) => {
+    e.preventDefault(); if (saving) return; err.textContent = "";
+    if (DB.user?.id !== actor || !DB.accountAccess?.access_allowed) { err.textContent = "Session changed. Reopen the form."; return; }
     if (!form.validate()) { err.textContent = "Please fill in the highlighted fields."; return; }
-    try { const vals = Object.assign({}, defaults || {}, form.values()); if (row) await DB.update(key, row.id, vals); else await DB.insert(key, vals); m.close(); toast("Saved", "ok"); if (onSaved) onSaved(); }
+    saving = true; save.disabled = true;
+    try { const vals = Object.assign({}, defaults || {}, form.values()); if (row) await DB.update(key, row.id, vals); else await DB.insert(key, vals); saving = false; m.close(); toast("Saved", "ok"); if (onSaved) onSaved(); }
     catch (ex) { err.textContent = ex.message || "Could not save"; }
-  } }, form.el, err, h("div", { class: "row end" }, h("button", { class: "btn ghost", type: "button", onclick: () => m.close() }, "Cancel"), h("button", { class: "btn primary", type: "submit" }, "Save"))) });
+    finally { saving = false; save.disabled = false; }
+  } }, form.el, err, h("div", { class: "row end" }, h("button", { class: "btn ghost", type: "button", onclick: () => m.close() }, "Cancel"), save)) });
 }
 function askText(title, label, okLabel) {
   return new Promise((resolve) => {
@@ -158,7 +164,7 @@ function attendancePanel() {
   async function mark(row, label) {
     if (date.value !== todayIST()) { msg.textContent = "Only today’s attendance can be recorded."; return; }
     const [service, location] = parts();
-    const ex = await safeList("attendance", { filter: { service_date: date.value, service } });
+    const ex = await safeList("attendance", { filter: { service_date: date.value, service, cell_group_id:null, ministry_slug:null } });
     if (row.profile_id && ex.some((x) => x.profile_id === row.profile_id && x.location === location && !x.ministry_slug)) { msg.textContent = label + " is already marked present."; msg.className = "note"; return; }
     await DB.insert("attendance", Object.assign({ service_date: date.value, service, location, marked_by: DB.profile.full_name, guest_name: null, profile_id: null }, row));
     msg.textContent = label + " marked present."; msg.className = "note"; toast("Marked present", "ok"); refresh(); attendanceTable.reload();
@@ -172,7 +178,7 @@ function attendancePanel() {
   }
   async function refresh() {
     let rows;
-    try { rows = await DB.list("attendance", { order: ["service_date", false], limit: 400 }); } catch (_) { recent.replaceChildren(h("p", null, "Attendance summary unavailable.")); summary.replaceChildren(); return; }
+    try { rows = await DB.list("attendance", { filter:{cell_group_id:null}, order: ["service_date", false], limit: 400 }); } catch (_) { recent.replaceChildren(h("p", null, "Attendance summary unavailable.")); summary.replaceChildren(); return; }
     const names = Object.fromEntries((await safeList("profiles", {})).map((p) => [p.id, p.full_name]));
     clear(recent);
     const todays = rows.filter((r) => r.service_date === date.value);
@@ -183,7 +189,7 @@ function attendancePanel() {
   }
   num.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); markMember(); } });
   date.addEventListener("change", refresh);
-  const attendanceTable = crud("attendance", { cols: ["service_date", "service", "location", "profile_id", "guest_name"], afterSave: refresh, canEdit: r => r.service_date === todayIST(), canDelete: r => r.service_date === todayIST() });
+  const attendanceTable = crud("attendance", { filter:{cell_group_id:null}, cols: ["service_date", "service", "location", "profile_id", "guest_name"], afterSave: refresh, canEdit: r => r.service_date === todayIST(), canDelete: r => r.service_date === todayIST() });
   root.append(h("div", { class: "card pastel-mint" }, h("h3", null, "Mark attendance"), h("div", { class: "form-grid" }, plainField("Date", date), plainField("Service", svc)),
     h("div", { class: "row" }, h("div", { class: "grow" }, num), h("button", { class: "btn primary", type: "button", onclick: markMember }, icon("check", 16), "Mark present")),
     h("p", { class: "help" }, "Type the member number, or use a barcode scanner on the member's digital ID QR code, then press Enter."),
@@ -300,7 +306,7 @@ function dashboardView() {
   return lazy(async () => {
     const admin = DB.isAdmin();
     const [profs, vis, att, pr, tes, req, don, evs] = await Promise.all([
-      safeList("profiles", {}), safeList("visitors", { order: ["created_at", false] }), DB.role() === "leader" ? Promise.resolve([]) : safeList("attendance", {}), safeList("prayer_requests", { order: ["created_at", false] }),
+      safeList("profiles", {}), safeList("visitors", { order: ["created_at", false] }), DB.role() === "leader" ? Promise.resolve([]) : safeList("attendance", {filter:{cell_group_id:null}}), safeList("prayer_requests", { order: ["created_at", false] }),
       safeList("testimonies", { order: ["created_at", false] }), safeList("requests", { order: ["created_at", false] }), admin ? safeList("donations", {}) : Promise.resolve([]), safeList("events", { order: ["starts_at", true] })]);
     const ym = todayIST().slice(0, 7), cutoff = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
     const pendPr = pr.filter((x) => x.status === "pending"), pendTe = tes.filter((x) => x.status === "pending"), newReq = req.filter((x) => x.status === "new");
@@ -727,7 +733,7 @@ const ADMIN_VIEWS = {
       "active"
     ]
   }),
-  cells: () => crud("cell_groups"),
+  cells: cellGroupPanel,
 
   ministry_members: () => DB.role() === "leader" ? leaderMinistryMembersView() : crud("ministry_members", {
     canAdd: ["admin", "pastor"].includes(DB.role()),
@@ -749,4 +755,76 @@ function tabbed2(tabs) {
   const draw = () => { bar.replaceChildren(tabsBar(tabs, cur, (id) => { cur = id; draw(); }, "View")); clear(panel); panel.append(tabs.find((x) => x.id === cur).render()); };
   draw();
   return h("div", null, bar, panel);
+}
+
+/* Phase 13: dedicated cell group management. Server RLS/RPC is authoritative. */
+function cellGroupPanel() {
+  const root=h("div",{class:"stack"});
+  const staff=DB.isAdmin(), actor=DB.user?.id;
+  const status=h("p",{role:"status",class:"note"});
+  const body=h("div",{class:"stack"});
+  let selected=null, busy=false, generation=0, loading=false;
+  const valid=()=>DB.user?.id===actor && DB.accountAccess?.access_allowed;
+  function sync(){const pick=body.querySelector("[data-cell-picker]");if(pick)pick.disabled=busy||loading;}
+  function groupModal(row){return new Promise(resolve=>recordModal("cell_groups",row,row?{}:{is_public:false},refresh,undefined,resolve));}
+  function action(label,fn) {
+    return h("button",{type:"button",class:"btn soft sm",onclick:async()=>{
+      if(busy || loading || !valid()) return;
+      busy=true; sync(); status.textContent="Working…";
+      try {await fn(); status.textContent="Completed.";} catch(e){status.textContent=e.message||"Operation failed.";} finally{busy=false;sync();}
+    }},label);
+  }
+  async function load(){
+    const ticket=++generation; loading=true; sync();
+    const current=()=>ticket===generation&&valid();
+    try {
+    body.replaceChildren(h("p",null,"Loading groups…"));
+    let groups=await DB.list("cell_groups",{order:["name",true]});
+    if(!staff){const own=await DB.list("cell_group_members",{filter:{profile_id:actor,role:"leader"}}); groups=groups.filter(g=>g.active&&own.some(m=>m.cell_group_id===g.id));}
+    if(!current()) return;
+    body.replaceChildren();
+    if(staff) body.append(action("Create group",()=>groupModal(null)));
+    const pick=h("select",{"aria-label":"Cell group",id:"cell-group-picker",name:"cell_group_picker","data-cell-picker":"true"},h("option",{value:""},"Choose a group"),groups.map(g=>h("option",{value:g.id},g.name+(g.active?"":" (inactive)"))));
+    pick.value=groups.some(g=>g.id===selected)?selected:"";
+    pick.addEventListener("change",()=>{if(busy||loading){pick.value=selected||"";return;}selected=pick.value;refresh();}); body.append(pick);sync();
+    const g=groups.find(x=>x.id===pick.value); if(!g)return;
+    const roster=await DB.cells.roster(g.id);
+    if(!current())return;
+    const card=h("div",{class:"card stack"},h("h3",null,g.name),h("p",null,[g.area,g.meeting_day,g.meeting_time,g.is_public?"Public":"Private"].filter(Boolean).join(" · ")));
+    if(staff) card.append(action("Edit group",()=>groupModal(g)));
+    if(DB.role()==="admin") card.append(action(g.active?"Deactivate":"Reactivate",async()=>{if(await confirmBox("Change group status? Attendance history is retained.", g.active ? "Deactivate" : "Reactivate")){await DB.update("cell_groups",g.id,{active:!g.active});await load();}}));
+    if(g.active){const contacts=await DB.cells.contacts(g.id);if(!current())return;card.append((contacts||[]).map(c=>h("p",null,c.leader_name," · ",c.leader_phone||"No phone")));}
+    body.append(card);
+    const members=h("div",{class:"card stack"},h("h3",null,"Group roster"));
+    for(const r of roster||[]){const row=h("div",{class:"list-row"},h("div",null,h("b",null,r.full_name),h("small",null,[r.member_no,r.membership_role,r.account_status].join(" · "))));
+      if(r.profile_id!==actor&&(staff||r.membership_role==="member"))row.append(action("Remove",async()=>{if(await confirmBox("Remove "+r.full_name+" from this group?", "Remove")){if(!await DB.cells.remove(g.id,r.profile_id))throw new Error("Removal not confirmed.");await load();}}));
+      if(staff&&r.membership_role==="member"&&r.account_status==="active"){
+        const dest=h("select",{"aria-label":"Transfer destination",id:"cell-transfer-"+r.profile_id,name:"cell_transfer_destination"},h("option",{value:""},"Transfer to…"),groups.filter(x=>x.active&&x.id!==g.id).map(x=>h("option",{value:x.id},x.name)));
+        row.append(dest,action("Transfer",async()=>{const destination=dest.value;if(!destination)throw new Error("Choose destination.");if(await confirmBox("Transfer "+r.full_name+"?", "Transfer")){if(!await DB.cells.transfer(r.profile_id,destination))throw new Error("Transfer not confirmed.");await load();}}));
+      }members.append(row);
+    }body.append(members);
+    if(g.active){
+      const no=h("input",{placeholder:"ZMHC-000000",autocomplete:"off"}), result=h("div");
+      body.append(h("div",{class:"card stack"},h("h3",null,"Enroll member or leader"),plainField("Exact member number",no),action("Find",async()=>{result.replaceChildren();const rows=await DB.cells.lookup(g.id,no.value.trim());for(const r of rows||[]){result.append(h("p",null,r.full_name," · ",r.member_no," · ",r.account_role),action("Confirm enrollment",async()=>{if(await confirmBox("Enroll "+r.full_name+"?", "Confirm")){await DB.cells.enroll(g.id,r.profile_id,r.account_role);await load();}}));}if(!rows?.length)result.append(h("p",null,"No eligible unassigned account found."));}),result));
+      const person=h("select",{"aria-label":"Attendee"},h("option",{value:""},"Choose member or enter guest"),(roster||[]).filter(r=>r.account_status==="active").map(r=>h("option",{value:r.profile_id},r.full_name+" · "+r.member_no)));
+      const guest=h("input",{maxLength:120}), service=h("input",{value:"Cell group meeting",maxLength:120});
+      body.append(h("div",{class:"card stack"},h("h3",null,"Record attendance — "+todayIST()),plainField("Member",person),plainField("Guest name (instead of member)",guest),plainField("Meeting",service),action("Record attendance",async()=>{if(Boolean(person.value)===Boolean(guest.value.trim())||!service.value.trim())throw new Error("Choose exactly one attendee and enter a meeting name.");await DB.insert("attendance",{cell_group_id:g.id,ministry_slug:null,profile_id:person.value||null,guest_name:guest.value.trim()||null,service_date:todayIST(),service:service.value.trim(),location:g.area,marked_by:DB.profile.full_name});person.value=guest.value="";toast("Attendance recorded","ok");if(staff)await load();})));
+    }
+    if(staff)body.append(h("div",{class:"card"},h("h3",null,"Group attendance history"),crud("attendance",{filter:{cell_group_id:g.id},canAdd:false,canEdit:false,actions:[{label:"Edit",show:r=>g.active&&r.service_date===todayIST(),fn:(r,reload)=>editCellAttendance(r,g,roster,reload)}],canDelete:r=>r.service_date===todayIST()})));
+    } catch(e){if(current())body.replaceChildren(h("p",{class:"bad-text"},e.message||"Could not load groups."));throw e;} finally{if(ticket===generation){loading=false;sync();}}
+  }
+  function refresh(){return load().catch(e=>{status.textContent=e.message||"Could not load groups.";});}
+  root.append(status,body);refresh();return root;
+}
+
+function editCellAttendance(r,g,roster,reload) {
+  const actor=DB.user?.id;
+  const allowed=()=>DB.user?.id===actor&&DB.isAdmin()&&DB.accountAccess?.access_allowed&&g.active&&r.cell_group_id===g.id&&r.service_date===todayIST();
+  if(!allowed())throw new Error("Attendance editing is not permitted.");
+  const person=h("select",{"aria-label":"Member"},h("option",{value:""},"Guest"),roster.filter(x=>x.account_status==="active").map(x=>h("option",{value:x.profile_id},x.full_name+" · "+x.member_no)));
+  if(r.profile_id&&!roster.some(x=>x.profile_id===r.profile_id&&x.account_status==="active"))person.append(h("option",{value:r.profile_id,disabled:true},"Former or inactive participant — select eligible attendee"));
+  person.value=r.profile_id||"";
+  const guest=h("input",{value:r.guest_name||"",maxLength:120}), service=h("input",{value:r.service||"",maxLength:120}), location=h("input",{value:r.location||"",maxLength:120});
+  const status=h("p",{role:"alert"}),save=h("button",{type:"submit",class:"btn primary"},"Save changes");
+  const m=modal({canClose:()=>!save.disabled,title:"Edit cell group attendance",body:h("form",{onsubmit:async e=>{e.preventDefault();if(save.disabled)return;try{if(!allowed())throw new Error("Authorization or date changed.");if(Boolean(person.value)===Boolean(guest.value.trim())||!service.value.trim()||!location.value.trim())throw new Error("Choose exactly one attendee and enter meeting and location.");if(person.value&&!roster.some(x=>x.profile_id===person.value&&x.account_status==="active"))throw new Error("Select an eligible attendee.");save.disabled=true;await DB.update("attendance",r.id,{profile_id:person.value||null,guest_name:guest.value.trim()||null,service:service.value.trim(),location:location.value.trim()});save.disabled=false;m.close();toast("Attendance updated","ok");await reload();}catch(e){status.textContent=e.message||"Update failed.";}finally{save.disabled=false;}}},h("p",null,g.name+" · "+r.service_date),plainField("Member",person),plainField("Guest name",guest),plainField("Meeting",service),plainField("Location",location),status,save)});
 }

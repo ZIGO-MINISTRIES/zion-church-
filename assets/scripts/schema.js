@@ -127,21 +127,19 @@ const RES = {
   },
   ministry_members: {
     label: "Ministry members", singular: "Ministry member", order: ["created_at", false],
-    list: ["ministry_slug", "profile_id", "cell_group_id", "role", "joined_on"],
+    list: ["ministry_slug", "profile_id", "role", "joined_on"],
     fields: [
       f("ministry_slug", "Ministry", "select", { options: MINS, req: 1 }), f("profile_id", "Member", "ref", { ref: "profiles", req: 1 }),
-      f("cell_group_id", "Andrews cell group (if any)", "ref", { ref: "cell_groups" }),
       f("role", "Role", "select", { options: ["member", "leader"] }), f("joined_on", "Joined", "date")
     ]
   },
   cell_groups: {
     label: "Andrews cell groups", singular: "Cell group", order: ["name", true],
-    search: ["name", "area", "leader_name"], list: ["name", "area", "leader_name", "meeting_day", "meeting_time", "is_public"],
+    search: ["name", "area"], list: ["name", "area", "meeting_day", "meeting_time", "is_public"],
     fields: [
       f("name", "Group name", "text", { req: 1 }), f("area", "Area", "text", { req: 1 }), f("landmark", "Landmark or address", "text"),
-      f("leader_name", "Leader", "text", { req: 1 }), f("leader_phone", "Leader phone", "tel"),
       f("meeting_day", "Meeting day", "select", { options: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] }),
-      f("meeting_time", "Meeting time", "text"), f("is_public", "Show on the public website", "bool", { def: true }), f("active", "Active", "bool", { def: true })
+      f("meeting_time", "Meeting time", "text"), f("is_public", "Show on the public website", "bool", { def: false })
     ]
   },
   outreach_reports: {

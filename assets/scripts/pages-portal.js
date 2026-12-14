@@ -326,7 +326,7 @@ const SECTIONS = {
     }
     const checkin = h("button", { class: "btn primary", type: "button", onclick: async () => {
       msg.textContent = ""; const s = D.schedule.find((x) => x.id === sel.value), name = t(s.nameKey);
-      const rows = await safeList("attendance", { filter: { profile_id: me.id, service_date: todayIST() } });
+      const rows = await safeList("attendance", { filter: { profile_id: me.id, service_date: todayIST(), cell_group_id:null, ministry_slug:null } });
       if (rows.some((r) => r.service === name)) { msg.textContent = "You are already checked in for this service today."; return; }
       try { await DB.insert("attendance", { profile_id: me.id, guest_name: null, service_date: todayIST(), service: name, location: s.online ? "Online" : D.locations[s.loc].name, marked_by: "self" }); toast("Checked in. God bless you!", "ok"); load(); }
       catch (e) { msg.textContent = e.message || "Could not check in."; msg.className = "note bad-text"; }
@@ -337,53 +337,18 @@ const SECTIONS = {
   },
 
     groups: (me) => lazy(async () => {
-    const [mm, cells] = await Promise.all([
-      safeList("ministry_members", {
-        filter: { profile_id: me.id }
-      }),
-      safeList("cell_groups", {
-        filter: { active: true },
-        order: ["name", true]
-      })
-    ]);
-
-    const wrap = h("div", { class: "stack" });
-
-    const mineAndrews = mm.find(
-      (x) => x.ministry_slug === "andrews"
-    );
-
-    const myCell = mineAndrews && cells.find(
-      (c) => c.id === mineAndrews.cell_group_id
-    );
-
-    wrap.append(
-      h("div", { class: "card pastel-mint" },
-        h("span", { class: "eyebrow" },
-          "Andrew's Ministry"),
-
-        h("h3", null,
-          myCell
-            ? "Your cell group: " + myCell.name
-            : "Cell group assignment"),
-
-        myCell
-          ? h("p", null,
-              h("b", null, "Leader: "),
-              myCell.leader_name || "Not assigned",
-              " · ",
-              [
-                myCell.meeting_day,
-                myCell.meeting_time
-              ].filter(Boolean).join(" "))
-          : h("p", { class: "muted" },
-              "No active cell group is currently displayed."),
-
-        h("p", { class: "muted small" },
-          "Please contact the church administration to join or change your cell group.")
-      )
-    );
-
+    const mm = await DB.list("ministry_members", {filter:{profile_id:me.id}});
+    const memberships = await DB.list("cell_group_members", {filter:{profile_id:me.id}});
+    const wrap = h("div", {class:"stack"});
+    const membership = memberships[0];
+    const myCell = membership ? (await DB.list("cell_groups", {filter:{id:membership.cell_group_id,active:true}}))[0] : null;
+    const card = h("div", {class:"card pastel-mint"}, h("h3",null,myCell ? myCell.name : "Cell group assignment"));
+    if(myCell) {
+      const contacts = await DB.cells.contacts(myCell.id);
+      card.append(h("p",null,[myCell.area,myCell.meeting_day,myCell.meeting_time].filter(Boolean).join(" · ")), (contacts||[]).map(c=>h("p",null,c.leader_name, c.leader_phone ? " · "+c.leader_phone : "")));
+      if(me.role === "leader" && membership.role === "leader") card.append(h("a",{class:"btn primary",href:"#admin/cells"},"Manage assigned group"));
+    } else card.append(h("p",null,"No active cell group assigned. Contact the church team."));
+    wrap.append(card);
     wrap.append(
       h("div", { class: "card" },
         h("h3", null, "My ministries"),

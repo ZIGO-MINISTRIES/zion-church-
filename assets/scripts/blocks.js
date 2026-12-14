@@ -46,11 +46,13 @@ function cellsList() {
     const rows = await safeList("cell_groups", { filter: { is_public: true, active: true }, order: ["name", true] });
     if (!rows.length) return pendingNote("Cell group locations and leaders will be listed here soon. To find a group near you, please contact us.");
     const grid = h("div", { class: "grid g2" });
-    rows.forEach((c) => grid.append(h("div", { class: "card pastel-mint" },
+    for (const c of rows) {
+      const leaders = DB.mode === "supabase" ? await DB.cells.publicLeaders(c.id) : [];
+      grid.append(h("div", { class: "card pastel-mint" },
       h("span", { class: "eyebrow" }, c.area), h("h3", null, c.name),
       c.landmark ? h("p", { class: "muted" }, c.landmark) : null,
-      h("p", null, h("b", null, "Leader: "), c.leader_name, c.leader_phone ? [" · ", h("a", { class: "link", href: "tel:" + c.leader_phone.replace(/\s/g, "") }, c.leader_phone)] : null),
-      h("p", { class: "muted" }, [c.meeting_day, c.meeting_time].filter(Boolean).join(" · ") || "Meeting time on request"))));
+      h("p", null, h("b", null, "Leader: "), (leaders || []).map(x => x.leader_name).join(", ") || "Not assigned"),
+      h("p", { class: "muted" }, [c.meeting_day, c.meeting_time].filter(Boolean).join(" · ") || "Meeting time on request"))); }
     return grid;
   });
 }

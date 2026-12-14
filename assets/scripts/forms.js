@@ -205,6 +205,8 @@ function crud(key, o) {
       toast("You do not have permission to perform this action.", "bad");
       return;
     }
+    let saving = false;
+    const actor = DB.user?.id;
     const hiddenDefaults = Object.assign({}, o.defaults || {});
     const fields = res.fields.filter((d) => !(o.hideFields || []).includes(d.k) && !(d.hidden && (hiddenDefaults[d.k] !== undefined || row)))
       .filter((d) => !(d.hidden && !row && hiddenDefaults[d.k] === undefined && false))
@@ -213,16 +215,17 @@ function crud(key, o) {
     const form = buildForm(visible, row || hiddenDefaults);
     const err = h("p", { class: "note bad-text", role: "alert" });
     const save = h("button", { class: "btn primary", type: "submit" }, row ? "Save changes" : "Add " + res.singular.toLowerCase());
-    const m = modal({ title: (row ? "Edit " : "Add ") + res.singular.toLowerCase(), wide: visible.length > 6, body: h("form", { novalidate: true, onsubmit: async (e) => {
-      e.preventDefault(); err.textContent = "";
+    const m = modal({ canClose: () => !saving, title: (row ? "Edit " : "Add ") + res.singular.toLowerCase(), wide: visible.length > 6, body: h("form", { novalidate: true, onsubmit: async (e) => {
+      e.preventDefault(); if (saving) return; err.textContent = "";
+      if (DB.user?.id !== actor || !DB.accountAccess?.access_allowed) { err.textContent = "Session changed. Reopen the form."; return; }
       if (!form.validate()) { err.textContent = "Please fill in the highlighted fields."; return; }
       const vals = Object.assign({}, hiddenDefaults, form.values());
       visible.forEach((d) => { if (d.readonly) delete vals[d.k]; });
-      save.disabled = true;
+      saving = true; save.disabled = true;
       try {
         if (row) await DB.update(key, row.id, vals); else await DB.insert(key, Object.assign({}, vals));
-        m.close(); toast("Saved", "ok"); load(); if (o.afterSave) o.afterSave();
-      } catch (ex) { console.error(ex); err.textContent = ex.message || "Could not save"; save.disabled = false; }
+        saving = false; m.close(); toast("Saved", "ok"); load(); if (o.afterSave) o.afterSave();
+      } catch (ex) { console.error(ex); err.textContent = ex.message || "Could not save"; } finally { saving = false; save.disabled = false; }
     } }, form.el, err, h("div", { class: "row end" }, h("button", { class: "btn ghost", type: "button", onclick: () => m.close() }, "Cancel"), save)) });
   }
   async function load() {
