@@ -9,27 +9,19 @@ const CONFIG = {
   timezoneOffsetMinutes: 330,                // India Standard Time
 
   /* Member portal + admin dashboard database (Supabase). Leave empty until you have created the project. */
-  supabase: { url: "https://hzrjqdiqghmvhrewwvlf.supabase.co", anonKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh6cmpxZGlxZ2htdmhyZXd3dmxmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcwMjMzNTQsImV4cCI6MjExMjU5OTM1NH0.HQPfmCWnqSU6oykOY50_J7NqPOSoExufIHnc4SUoWJI" },
-  /* Sample-data demo: lets you try the portal and dashboard with fake data stored in your own browser.
-     It ONLY switches on when the site is opened from a file or localhost, never on your real web address. */
-  demo: true,
-  features: { portal: true, admin: true },
+  supabase: { url: "", anonKey: "" },
+  environment: "disabled", // The same-origin server supplies the validated runtime configuration.
+  features: { portal: false, admin: true },
 
   /* The big "The Year of …" banner on the homepage. Change these each year. */
-  yearTheme: {
-    year: 2027,
-    lead: "The Year of",
-    title: "Harvest",
-    verse: "And let us not be weary in well doing: for in due season we shall reap, if we faint not.",
-    ref: "Galatians 6:9 · KJV"
-  },
+  yearTheme: { year: "", lead: "", title: "" },
 
   /* Social links. Leave a link empty to hide it. */
   social: {
     youtube: "https://www.youtube.com/@ZionChurchBanglore1999",
     whatsapp: "https://wa.me/919880465225",
-    facebook: "",
-    instagram: "",
+    facebook: "https://www.facebook.com/ZionFullGospelChurch/",
+    instagram: "", // Awaiting official profile confirmation
     telegram: "",
     x: ""
   },
@@ -37,7 +29,7 @@ const CONFIG = {
   /* Live streaming */
   live: {
     youtubeVideoId: "EQY-RG33x80",           // the YouTube video of the current or latest live service
-    youtubeChannelId: "",                     // optional: channel ID (starts with UC) so the player always shows the live stream
+    youtubeChannelId: "UCNv9BRJap2ZK0UCWByTefmQ",                     // optional: channel ID (starts with UC) so the player always shows the live stream
     facebookUrl: ""                           // link to your Facebook live video or Facebook page video
   },
 
@@ -51,13 +43,11 @@ const CONFIG = {
 
   /* Giving */
   give: {
-    upiId: "",                                // e.g. zionchurch@okhdfcbank — shows the UPI QR code when filled in
-    upiName: "Zion Miracle Harvest Church",
-    razorpayKeyId: "",                        // public key id (starts with rzp_live_ or rzp_test_)
-    razorpayLinks: {},                        // optional fallback: { tithe: "https://rzp.io/l/…", offering: "…", mission: "…", building: "…" }
+    mode: "off",
     receiptNote: ""                           // e.g. a registration number to print on receipts
   },
 
   /* Chatbot. Works on its own. To connect a real AI, put the URL of your own function here (see README). */
   chatbot: { endpoint: "" }
 };
+CONFIG.staticPublic=true;CONFIG.features.admin=false;CONFIG.environment="production";CONFIG.supabase={"url": "https://hzrjqdiqghmvhrewwvlf.supabase.co", "anonKey": "sb_publishable_ecuoJyviVc2QBIuiFHg7Yg_I1oirX0N"};

@@ -4,81 +4,56 @@
    2. PROFILE: details only the church can supply (pastor, team, church story).
       While a field is empty the page shows a friendly "coming soon" note.
    3. CONTENT: the About, Connect, Ministries and Gatherings pages.
-   Titles and short descriptions are translated into Kannada, Tamil and Malayalam.
+   Titles and short descriptions are translated into Kannada and Hindi.
    Longer body text is English for now and automatically falls back to English.
    Pages marked DRAFT are general wording written for the church to review. */
 
 
-/* ---------- 1. Extra interface strings: [English, Kannada, Tamil, Malayalam] ---------- */
+/* ---------- 1. Extra interface strings: [English, Kannada, Hindi] ---------- */
 Object.assign(I18N.T, {
-  "online": ["Online", "ಆನ್‌ಲೈನ್", "ஆன்லைன்", "ഓൺലൈൻ"],
-  "nav.gatherings": ["Gatherings", "ಕೂಟಗಳು", "கூடுகைகள்", "കൂടിവരവുകൾ"],
-  "nav.connect": ["Connect", "ಸೇರಿಕೊಳ್ಳಿ", "இணையுங்கள்", "ചേരുക"],
+  "online": ["Online", "ಆನ್‌ಲೈನ್", "ऑनलाइन"],
+  "nav.gatherings": ["Gatherings", "ಕೂಟಗಳು", "सभाएँ"],
+  "nav.connect": ["Connect", "ಸೇರಿಕೊಳ್ಳಿ", "जुड़ें"],
 
-  "welcome.tag": ["Welcome", "ಸ್ವಾಗತ", "வரவேற்பு", "സ്വാഗതം"],
-  "welcome.h1": [
-    "Welcome to<br><em>Zion Miracle Harvest Church</em>",
-    "ಸ್ವಾಗತ<br><em>Zion Miracle Harvest Church</em>",
-    "வரவேற்கிறோம்<br><em>Zion Miracle Harvest Church</em>",
-    "സ്വാഗതം<br><em>Zion Miracle Harvest Church</em>"
-  ],
-  "welcome.p": [
-    "We are a family of believers in Bengaluru, part of ZIGO Ministries. We gather to worship, study God's Word, pray for one another and take the good news to others. Wherever you are in your faith journey, there is a place for you here.",
-    "ನಾವು ಬೆಂಗಳೂರಿನಲ್ಲಿರುವ ವಿಶ್ವಾಸಿಗಳ ಕುಟುಂಬ, ZIGO Ministries ನ ಭಾಗ. ಆರಾಧಿಸಲು, ದೇವರ ವಾಕ್ಯ ಅಧ್ಯಯನ ಮಾಡಲು, ಒಬ್ಬರಿಗಾಗಿ ಒಬ್ಬರು ಪ್ರಾರ್ಥಿಸಲು ಮತ್ತು ಸುವಾರ್ತೆಯನ್ನು ಇತರರಿಗೆ ತಲುಪಿಸಲು ನಾವು ಸೇರುತ್ತೇವೆ. ನಿಮ್ಮ ನಂಬಿಕೆಯ ಪ್ರಯಾಣದಲ್ಲಿ ನೀವು ಎಲ್ಲಿದ್ದರೂ, ಇಲ್ಲಿ ನಿಮಗಾಗಿ ಒಂದು ಸ್ಥಳವಿದೆ.",
-    "நாங்கள் பெங்களூருவில் உள்ள விசுவாசிகளின் குடும்பம், ZIGO Ministries-ன் ஒரு பகுதி. ஆராதிக்கவும், தேவனுடைய வார்த்தையைப் படிக்கவும், ஒருவருக்காக ஒருவர் ஜெபிக்கவும், நற்செய்தியைப் பிறருக்குக் கொண்டு செல்லவும் கூடுகிறோம். உங்கள் விசுவாசப் பயணத்தில் நீங்கள் எங்கிருந்தாலும், இங்கே உங்களுக்கு ஓர் இடம் உண்டு.",
-    "ഞങ്ങൾ ബെംഗളൂരുവിലെ വിശ്വാസികളുടെ ഒരു കുടുംബമാണ്, ZIGO Ministries-ന്റെ ഭാഗം. ആരാധിക്കാനും ദൈവവചനം പഠിക്കാനും പരസ്പരം പ്രാർത്ഥിക്കാനും സുവിശേഷം മറ്റുള്ളവരിലേക്ക് എത്തിക്കാനും ഞങ്ങൾ ഒത്തുചേരുന്നു. നിങ്ങളുടെ വിശ്വാസയാത്രയിൽ എവിടെയായിരുന്നാലും ഇവിടെ നിങ്ങൾക്ക് ഒരിടമുണ്ട്."
-  ],
-  "welcome.times": ["Service timings", "ಸೇವಾ ಸಮಯ", "ஆராதனை நேரங்கள்", "ആരാധനാ സമയങ്ങൾ"],
-  "welcome.more": ["More details", "ಹೆಚ್ಚಿನ ವಿವರಗಳು", "மேலும் விவரங்கள்", "കൂടുതൽ വിവരങ്ങൾ"],
+  "welcome.tag": ["Welcome", "ಸ್ವಾಗತ", "स्वागत है"],
+  "welcome.h1": ["Welcome to<br><em>Zion Miracle Harvest Church</em>", "ಸ್ವಾಗತ<br><em>Zion Miracle Harvest Church</em>", "आपका स्वागत है<br><em>Zion Miracle Harvest Church</em>"],
+  "welcome.p": ["We are a family of believers in Bengaluru, part of ZIGO Ministries. We gather to worship, study God's Word, pray for one another and take the good news to others. Wherever you are in your faith journey, there is a place for you here.", "ನಾವು ಬೆಂಗಳೂರಿನಲ್ಲಿರುವ ವಿಶ್ವಾಸಿಗಳ ಕುಟುಂಬ, ZIGO Ministries ನ ಭಾಗ. ಆರಾಧಿಸಲು, ದೇವರ ವಾಕ್ಯ ಅಧ್ಯಯನ ಮಾಡಲು, ಒಬ್ಬರಿಗಾಗಿ ಒಬ್ಬರು ಪ್ರಾರ್ಥಿಸಲು ಮತ್ತು ಸುವಾರ್ತೆಯನ್ನು ಇತರರಿಗೆ ತಲುಪಿಸಲು ನಾವು ಸೇರುತ್ತೇವೆ. ನಿಮ್ಮ ನಂಬಿಕೆಯ ಪ್ರಯಾಣದಲ್ಲಿ ನೀವು ಎಲ್ಲಿದ್ದರೂ, ಇಲ್ಲಿ ನಿಮಗಾಗಿ ಒಂದು ಸ್ಥಳವಿದೆ.", "हम बेंगलुरु में ZIGO Ministries के विश्वासियों का परिवार हैं। हम आराधना, परमेश्वर के वचन का अध्ययन, एक दूसरे के लिए प्रार्थना और सुसमाचार बाँटने के लिए एकत्र होते हैं। आपका स्वागत है।"],
+  "welcome.times": ["Service timings", "ಸೇವಾ ಸಮಯ", "आराधना का समय"],
+  "welcome.more": ["More details", "ಹೆಚ್ಚಿನ ವಿವರಗಳು", "अधिक जानकारी"],
 
-  "ticker.label": ["COMING UP", "ಮುಂಬರುವ", "வரவிருக்கும்", "വരുന്നു"],
-  "ticker.aria": ["Upcoming events", "ಮುಂಬರುವ ಕಾರ್ಯಕ್ರಮಗಳು", "வரவிருக்கும் நிகழ்வுகள்", "വരാനിരിക്കുന്ന പരിപാടികൾ"],
+  "ticker.label": ["COMING UP", "ಮುಂಬರುವ", "आगामी"],
+  "ticker.aria": ["Upcoming events", "ಮುಂಬರುವ ಕಾರ್ಯಕ್ರಮಗಳು", "आगामी कार्यक्रम"],
 
-  "watch.h2": ["Watch our service live.", "ನಮ್ಮ ಸೇವೆಯನ್ನು ನೇರವಾಗಿ ವೀಕ್ಷಿಸಿ.", "எங்கள் ஆராதனையை நேரலையில் பாருங்கள்.", "ഞങ്ങളുടെ ആരാധന തത്സമയം കാണുക."],
-  "watch.p": [
-    "Join our livestream on YouTube from anywhere. Press play to watch right here, or open YouTube for the full experience.",
-    "ನೀವು ಎಲ್ಲಿದ್ದರೂ YouTube ನಲ್ಲಿ ನಮ್ಮ ನೇರಪ್ರಸಾರದಲ್ಲಿ ಸೇರಿ. ಇಲ್ಲಿಯೇ ವೀಕ್ಷಿಸಲು ಪ್ಲೇ ಒತ್ತಿ, ಅಥವಾ ಪೂರ್ಣ ಅನುಭವಕ್ಕಾಗಿ YouTube ತೆರೆಯಿರಿ.",
-    "நீங்கள் எங்கிருந்தாலும் YouTube-ல் எங்கள் நேரலையில் இணையுங்கள். இங்கேயே பார்க்க Play அழுத்துங்கள், அல்லது முழு அனுபவத்திற்கு YouTube-ஐத் திறக்கவும்.",
-    "നിങ്ങൾ എവിടെയായാലും YouTube-ൽ ഞങ്ങളുടെ തത്സമയ സംപ്രേഷണത്തിൽ ചേരുക. ഇവിടെത്തന്നെ കാണാൻ പ്ലേ അമർത്തുക, അല്ലെങ്കിൽ പൂർണ്ണ അനുഭവത്തിന് YouTube തുറക്കുക."
-  ],
-  "watch.play": ["Play video", "ವೀಡಿಯೋ ಪ್ಲೇ ಮಾಡಿ", "வீடியோவை இயக்கு", "വീഡിയോ പ്ലേ ചെയ്യുക"],
+  "watch.h2": ["Watch our service live.", "ನಮ್ಮ ಸೇವೆಯನ್ನು ನೇರವಾಗಿ ವೀಕ್ಷಿಸಿ.", "हमारी आराधना का सीधा प्रसारण देखें।"],
+  "watch.p": ["Join our livestream on YouTube from anywhere. Press play to watch right here, or open YouTube for the full experience.", "ನೀವು ಎಲ್ಲಿದ್ದರೂ YouTube ನಲ್ಲಿ ನಮ್ಮ ನೇರಪ್ರಸಾರದಲ್ಲಿ ಸೇರಿ. ಇಲ್ಲಿಯೇ ವೀಕ್ಷಿಸಲು ಪ್ಲೇ ಒತ್ತಿ, ಅಥವಾ ಪೂರ್ಣ ಅನುಭವಕ್ಕಾಗಿ YouTube ತೆರೆಯಿರಿ.", "कहीं से भी YouTube पर हमारे प्रसारण में जुड़ें।"],
+  "watch.play": ["Play video", "ವೀಡಿಯೋ ಪ್ಲೇ ಮಾಡಿ", "वीडियो चलाएँ"],
 
-  "tb.h2": ["Stories of what God is doing.", "ದೇವರು ಮಾಡುತ್ತಿರುವ ಕಾರ್ಯಗಳ ಕಥೆಗಳು.", "தேவன் செய்துவரும் காரியங்களின் கதைகள்.", "ദൈവം ചെയ്യുന്ന കാര്യങ്ങളുടെ കഥകൾ."],
-  "tb.empty": [
-    "Has God done something in your life? Share it with us. Your story can encourage someone else.",
-    "ನಿಮ್ಮ ಜೀವನದಲ್ಲಿ ದೇವರು ಏನಾದರೂ ಮಾಡಿದ್ದಾರೆಯೇ? ನಮ್ಮೊಂದಿಗೆ ಹಂಚಿಕೊಳ್ಳಿ. ನಿಮ್ಮ ಕಥೆ ಇನ್ನೊಬ್ಬರನ್ನು ಪ್ರೋತ್ಸಾಹಿಸಬಹುದು.",
-    "உங்கள் வாழ்வில் தேவன் ஏதாவது செய்திருக்கிறாரா? எங்களுடன் பகிருங்கள். உங்கள் சாட்சி பிறரை உற்சாகப்படுத்தும்.",
-    "നിങ്ങളുടെ ജീവിതത്തിൽ ദൈവം എന്തെങ്കിലും ചെയ്തിട്ടുണ്ടോ? ഞങ്ങളോട് പങ്കുവെക്കുക. നിങ്ങളുടെ കഥ മറ്റൊരാളെ പ്രോത്സാഹിപ്പിച്ചേക്കാം."
-  ],
-  "tb.all": ["Read all testimonies", "ಎಲ್ಲಾ ಸಾಕ್ಷಿಗಳನ್ನು ಓದಿ", "அனைத்து சாட்சிகளையும் வாசிக்கவும்", "എല്ലാ സാക്ഷ്യങ്ങളും വായിക്കുക"],
-  "tb.prev": ["Previous testimony", "ಹಿಂದಿನ ಸಾಕ್ಷಿ", "முந்தைய சாட்சி", "മുമ്പത്തെ സാക്ഷ്യം"],
-  "tb.next": ["Next testimony", "ಮುಂದಿನ ಸಾಕ್ಷಿ", "அடுத்த சாட்சி", "അടുത്ത സാക്ഷ്യം"],
+  "tb.h2": ["Stories of what God is doing.", "ದೇವರು ಮಾಡುತ್ತಿರುವ ಕಾರ್ಯಗಳ ಕಥೆಗಳು.", "परमेश्वर के कार्यों की कहानियाँ।"],
+  "tb.empty": ["Has God done something in your life? Share it with us. Your story can encourage someone else.", "ನಿಮ್ಮ ಜೀವನದಲ್ಲಿ ದೇವರು ಏನಾದರೂ ಮಾಡಿದ್ದಾರೆಯೇ? ನಮ್ಮೊಂದಿಗೆ ಹಂಚಿಕೊಳ್ಳಿ. ನಿಮ್ಮ ಕಥೆ ಇನ್ನೊಬ್ಬರನ್ನು ಪ್ರೋತ್ಸಾಹಿಸಬಹುದು.", "परमेश्वर ने आपके जीवन में क्या किया है? अपनी गवाही साझा करें।"],
+  "tb.all": ["Read all testimonies", "ಎಲ್ಲಾ ಸಾಕ್ಷಿಗಳನ್ನು ಓದಿ", "सभी गवाहियाँ पढ़ें"],
+  "tb.prev": ["Previous testimony", "ಹಿಂದಿನ ಸಾಕ್ಷಿ", "पिछली गवाही"],
+  "tb.next": ["Next testimony", "ಮುಂದಿನ ಸಾಕ್ಷಿ", "अगली गवाही"],
 
-  "pager.prev": ["Previous", "ಹಿಂದಿನದು", "முந்தையது", "മുമ്പത്തേത്"],
-  "pager.next": ["Next", "ಮುಂದಿನದು", "அடுத்தது", "അടുത്തത്"],
-  "m.about": ["About this ministry", "ಈ ಸೇವೆಯ ಬಗ್ಗೆ", "இந்த ஊழியம் பற்றி", "ഈ ശുശ്രൂഷയെക്കുറിച്ച്"],
-  "m.what": ["What we do", "ನಾವು ಮಾಡುವುದು", "நாங்கள் செய்வது", "ഞങ്ങൾ ചെയ്യുന്നത്"],
-  "m.who": ["Who it is for", "ಯಾರಿಗಾಗಿ", "யாருக்காக", "ആർക്കുവേണ്ടി"],
-  "m.when": ["When and where", "ಯಾವಾಗ ಮತ್ತು ಎಲ್ಲಿ", "எப்போது, எங்கே", "എപ്പോൾ, എവിടെ"],
-  "m.involved": ["Get involved", "ಭಾಗವಹಿಸಿ", "ஈடுபடுங்கள்", "പങ്കാളികളാകൂ"],
-  "m.ask": ["Ask about this ministry on WhatsApp", "WhatsApp ನಲ್ಲಿ ಈ ಸೇವೆಯ ಬಗ್ಗೆ ಕೇಳಿ", "WhatsApp-ல் இந்த ஊழியம் பற்றி கேளுங்கள்", "WhatsApp-ൽ ഈ ശുശ്രൂഷയെക്കുറിച്ച് ചോദിക്കുക"],
-  "g.join": ["Join online", "ಆನ್‌ಲೈನ್‌ನಲ್ಲಿ ಸೇರಿ", "ஆன்லைனில் இணையுங்கள்", "ഓൺലൈനിൽ ചേരുക"],
-  "g.link": ["Ask for the join link", "ಸೇರುವ ಲಿಂಕ್ ಕೇಳಿ", "சேரும் இணைப்பைக் கேளுங்கள்", "ചേരാനുള്ള ലിങ്ക് ചോദിക്കുക"],
-  "g.service": ["Service times", "ಸೇವಾ ಸಮಯ", "ஆராதனை நேரங்கள்", "ആരാധനാ സമയങ്ങൾ"],
-  "form.phone": ["Phone (optional)", "ಫೋನ್ (ಐಚ್ಛಿಕ)", "தொலைபேசி (விருப்பம்)", "ഫോൺ (ഓപ്ഷണൽ)"],
-  "form.msg": ["How can we help?", "ನಾವು ಹೇಗೆ ಸಹಾಯ ಮಾಡಬಹುದು?", "நாங்கள் எவ்வாறு உதவலாம்?", "ഞങ്ങൾക്ക് എങ്ങനെ സഹായിക്കാം?"],
-  "form.consent": ["I agree that the church team may contact me about this.", "ಈ ಬಗ್ಗೆ ಚರ್ಚ್ ತಂಡ ನನ್ನನ್ನು ಸಂಪರ್ಕಿಸಬಹುದು ಎಂದು ನಾನು ಒಪ್ಪುತ್ತೇನೆ.", "இதுபற்றி சபை குழு என்னைத் தொடர்பு கொள்ள நான் சம்மதிக்கிறேன்.", "ഇതിനെക്കുറിച്ച് സഭാ ടീമിന് എന്നെ ബന്ധപ്പെടാമെന്ന് ഞാൻ സമ്മതിക്കുന്നു."],
-  "pending.default": [
-    "This page is being prepared and will be updated soon. If you have any questions, please contact us.",
-    "ಈ ಪುಟವನ್ನು ಸಿದ್ಧಪಡಿಸಲಾಗುತ್ತಿದೆ, ಶೀಘ್ರದಲ್ಲೇ ನವೀಕರಿಸಲಾಗುವುದು. ಪ್ರಶ್ನೆಗಳಿದ್ದರೆ ದಯವಿಟ್ಟು ನಮ್ಮನ್ನು ಸಂಪರ್ಕಿಸಿ.",
-    "இந்தப் பக்கம் தயாராகி வருகிறது, விரைவில் புதுப்பிக்கப்படும். கேள்விகள் இருந்தால் எங்களைத் தொடர்பு கொள்ளுங்கள்.",
-    "ഈ പേജ് തയ്യാറാക്കിക്കൊണ്ടിരിക്കുന്നു, ഉടൻ പുതുക്കും. ചോദ്യങ്ങളുണ്ടെങ്കിൽ ദയവായി ഞങ്ങളെ ബന്ധപ്പെടുക."
-  ],
-  "ask.contact": ["Contact us", "ನಮ್ಮನ್ನು ಸಂಪರ್ಕಿಸಿ", "எங்களைத் தொடர்பு கொள்ளுங்கள்", "ഞങ്ങളെ ബന്ധപ്പെടുക"],
-  "zt.svc": ["Services each week", "ವಾರದ ಸೇವೆಗಳು", "வாராந்திர ஆராதனைகள்", "ആഴ്ചയിലെ ആരാധനകൾ"],
-  "zt.lang": ["Service languages", "ಸೇವಾ ಭಾಷೆಗಳು", "ஆராதனை மொழிகள்", "ആരാധനാ ഭാഷകൾ"],
-  "zt.onl": ["Online gatherings", "ಆನ್‌ಲೈನ್ ಕೂಟಗಳು", "ஆன்லைன் கூடுகைகள்", "ഓൺലൈൻ കൂടിവരവുകൾ"],
-  "to.yt": ["Open our YouTube channel", "ನಮ್ಮ YouTube ಚಾನೆಲ್ ತೆರೆಯಿರಿ", "எங்கள் YouTube சேனலைத் திறக்கவும்", "ഞങ്ങളുടെ YouTube ചാനൽ തുറക്കുക"]
+  "pager.prev": ["Previous", "ಹಿಂದಿನದು", "पिछला"],
+  "pager.next": ["Next", "ಮುಂದಿನದು", "अगला"],
+  "m.about": ["About this ministry", "ಈ ಸೇವೆಯ ಬಗ್ಗೆ", "इस सेवकाई के बारे में"],
+  "m.what": ["What we do", "ನಾವು ಮಾಡುವುದು", "हम क्या करते हैं"],
+  "m.who": ["Who it is for", "ಯಾರಿಗಾಗಿ", "किसके लिए है"],
+  "m.when": ["When and where", "ಯಾವಾಗ ಮತ್ತು ಎಲ್ಲಿ", "कब और कहाँ"],
+  "m.involved": ["Get involved", "ಭಾಗವಹಿಸಿ", "भाग लें"],
+  "m.ask": ["Ask about this ministry on WhatsApp", "WhatsApp ನಲ್ಲಿ ಈ ಸೇವೆಯ ಬಗ್ಗೆ ಕೇಳಿ", "WhatsApp पर इस सेवकाई के बारे में पूछें"],
+  "g.join": ["Join online", "ಆನ್‌ಲೈನ್‌ನಲ್ಲಿ ಸೇರಿ", "ऑनलाइन जुड़ें"],
+  "g.link": ["Ask for the join link", "ಸೇರುವ ಲಿಂಕ್ ಕೇಳಿ", "जुड़ने का लिंक माँगें"],
+  "g.service": ["Service times", "ಸೇವಾ ಸಮಯ", "आराधना का समय"],
+  "form.phone": ["Phone (optional)", "ಫೋನ್ (ಐಚ್ಛಿಕ)", "फोन (वैकल्पिक)"],
+  "form.msg": ["How can we help?", "ನಾವು ಹೇಗೆ ಸಹಾಯ ಮಾಡಬಹುದು?", "हम कैसे मदद कर सकते हैं?"],
+  "form.consent": ["I agree that the church team may contact me about this.", "ಈ ಬಗ್ಗೆ ಚರ್ಚ್ ತಂಡ ನನ್ನನ್ನು ಸಂಪರ್ಕಿಸಬಹುದು ಎಂದು ನಾನು ಒಪ್ಪುತ್ತೇನೆ.", "मैं सहमत हूँ कि कलीसिया की टीम इस विषय में मुझसे संपर्क कर सकती है।"],
+  "pending.default": ["This page is being prepared and will be updated soon. If you have any questions, please contact us.", "ಈ ಪುಟವನ್ನು ಸಿದ್ಧಪಡಿಸಲಾಗುತ್ತಿದೆ, ಶೀಘ್ರದಲ್ಲೇ ನವೀಕರಿಸಲಾಗುವುದು. ಪ್ರಶ್ನೆಗಳಿದ್ದರೆ ದಯವಿಟ್ಟು ನಮ್ಮನ್ನು ಸಂಪರ್ಕಿಸಿ.", "यह पृष्ठ तैयार किया जा रहा है। प्रश्नों के लिए संपर्क करें।"],
+  "ask.contact": ["Contact us", "ನಮ್ಮನ್ನು ಸಂಪರ್ಕಿಸಿ", "संपर्क करें"],
+  "zt.svc": ["Services each week", "ವಾರದ ಸೇವೆಗಳು", "हर सप्ताह की सभाएँ"],
+  "zt.lang": ["Service languages", "ಸೇವಾ ಭಾಷೆಗಳು", "आराधना की भाषाएँ"],
+  "zt.onl": ["Online gatherings", "ಆನ್‌ಲೈನ್ ಕೂಟಗಳು", "ऑनलाइन सभाएँ"],
+  "to.yt": ["Open our YouTube channel", "ನಮ್ಮ YouTube ಚಾನೆಲ್ ತೆರೆಯಿರಿ", "हमारा YouTube चैनल खोलें"]
 });
 
 /* ---------- 2. Details only the church can supply ----------
@@ -101,20 +76,20 @@ const WA_HELLO = "Hello Zion Miracle Harvest Church, ";
 
 const CONTENT = {
   about: {
-    title: Q("About Zion", "Zion ಬಗ್ಗೆ", "Zion பற்றி", "Zion നെക്കുറിച്ച്"),
-    intro: Q("Who we are, what we believe and how we serve.", "ನಾವು ಯಾರು, ನಾವು ಏನು ನಂಬುತ್ತೇವೆ ಮತ್ತು ಹೇಗೆ ಸೇವೆ ಮಾಡುತ್ತೇವೆ.", "நாங்கள் யார், எதை நம்புகிறோம், எவ்வாறு ஊழியம் செய்கிறோம்.", "ഞങ്ങൾ ആരാണ്, എന്ത് വിശ്വസിക്കുന്നു, എങ്ങനെ ശുശ്രൂഷിക്കുന്നു."),
+    title: Q("About Zion", "Zion ಬಗ್ಗೆ"),
+    intro: Q("Who we are, what we believe and how we serve.", "ನಾವು ಯಾರು, ನಾವು ಏನು ನಂಬುತ್ತೇವೆ ಮತ್ತು ಹೇಗೆ ಸೇವೆ ಮಾಡುತ್ತೇವೆ."),
     items: [
-      { slug: "pastor", title: Q("Pastor's Page", "ಪಾಸ್ಟರ್ ಪುಟ", "போதகர் பக்கம்", "പാസ്റ്ററുടെ പേജ്"),
-        blocks: [{ pastor: true }] },
-      { slug: "church-testimony", title: Q("Church Testimony", "ಚರ್ಚ್ ಸಾಕ್ಷಿ", "சபை சாட்சி", "സഭാ സാക്ഷ്യം"),
+      { slug: "pastor", title: Q("Pastor's Page", "ಪಾಸ್ಟರ್ ಪುಟ"),
+        blocks: [{ pastor: true }, { cta: [{ label: "Talk to a pastor", href: "#pray/pastor" }] }] },
+      { slug: "church-testimony", title: Q("Church Testimony", "ಚರ್ಚ್ ಸಾಕ್ಷಿ"),
         blocks: [{ story: true }, { cta: [{ key: "tb.all", href: "#testimonies" }] }] },
-      { slug: "vision", title: Q("Vision", "ದರ್ಶನ", "தரிசனம்", "ദർശനം"),
+      { slug: "vision", title: Q("Vision", "ದರ್ಶನ"),
         blocks: [
           { p: QT("about.vision.p") },
           { h: QT("about.values") },
           { p: QT("about.values.p") }
         ] },
-      { slug: "mission", title: Q("Mission", "ಧ್ಯೇಯ", "நோக்கம்", "ദൗത്യം"),
+      { slug: "mission", title: Q("Mission", "ಧ್ಯೇಯ"),
         blocks: [
           { p: QT("about.mission.p") },
           { list: [
@@ -125,7 +100,7 @@ const CONTENT = {
           ] }
         ] },
       /* DRAFT: general wording for the pastor to review and adjust. */
-      { slug: "statement-of-faith", title: Q("Statement of Faith", "ನಂಬಿಕೆಯ ಹೇಳಿಕೆ", "விசுவாச அறிக்கை", "വിശ്വാസപ്രമാണം"),
+      { slug: "statement-of-faith", title: Q("Statement of Faith", "ನಂಬಿಕೆಯ ಹೇಳಿಕೆ"),
         blocks: [
           { p: "What we believe, in brief:" },
           { list: [
@@ -138,7 +113,7 @@ const CONTENT = {
             "We believe in the return of Jesus Christ, the resurrection of the dead and eternal life."
           ] }
         ] },
-      { slug: "zion-today", title: Q("Zion Today", "ಇಂದಿನ Zion", "இன்றைய Zion", "ഇന്നത്തെ Zion"),
+      { slug: "zion-today", title: Q("Zion Today", "ಇಂದಿನ Zion"),
         blocks: [
           { p: "Zion Miracle Harvest Church is a growing family of churches across Bengaluru, part of ZIGO Ministries. Here is a snapshot of church life today." },
           { zion: true },
@@ -146,12 +121,12 @@ const CONTENT = {
           { locations: true },
           { cta: [{ key: "to.yt", href: "https://www.youtube.com/@ZionChurchBanglore1999" }] }
         ] },
-      { slug: "team", title: Q("Our Team", "ನಮ್ಮ ತಂಡ", "எங்கள் குழு", "ഞങ്ങളുടെ ടീം"),
+      { slug: "team", title: Q("Our Team", "ನಮ್ಮ ತಂಡ"),
         blocks: [{ team: true }] },
-      { slug: "governance", title: Q("Governance", "ಆಡಳಿತ", "நிர்வாகம்", "ഭരണം"),
+      { slug: "governance", title: Q("Governance", "ಆಡಳಿತ"),
         blocks: [{ pending: "Information about how Zion is led and governed will be shared here. If you have a question about church leadership, please contact the church office." }] },
       /* DRAFT: values-based wording for the church to review. */
-      { slug: "accountability", title: Q("Accountability", "ಹೊಣೆಗಾರಿಕೆ", "பொறுப்புக்கூறல்", "ഉത്തരവാദിത്തം"),
+      { slug: "accountability", title: Q("Accountability", "ಹೊಣೆಗಾರಿಕೆ"),
         blocks: [
           { p: "We are accountable first to God and His Word, and also to one another and to the people we serve." },
           { list: [
@@ -163,7 +138,7 @@ const CONTENT = {
           { cta: [{ key: "ask.contact", href: "#contact" }] }
         ] },
       /* DRAFT: general membership wording for the church to review. */
-      { slug: "membership", title: Q("Membership", "ಸದಸ್ಯತ್ವ", "அங்கத்தினர் சேர்க்கை", "അംഗത്വം"),
+      { slug: "membership", title: Q("Membership", "ಸದಸ್ಯತ್ವ"),
         blocks: [
           { p: "Membership is a way of saying, \"This is my church family.\" It means belonging, growing and serving together." },
           { h: "What membership involves" },
@@ -175,27 +150,26 @@ const CONTENT = {
             "Supporting the church through prayer and giving."
           ] },
           { cta: [
-            { label: Q("Request the membership form", "ಸದಸ್ಯತ್ವ ಫಾರ್ಮ್ ಕೇಳಿ", "அங்கத்தினர் படிவத்தைக் கேளுங்கள்", "അംഗത്വ ഫോം ആവശ്യപ്പെടുക"), wa: WA_HELLO + "I would like the membership form, please." },
-            { label: Q("Statement of Faith", "ನಂಬಿಕೆಯ ಹೇಳಿಕೆ", "விசுவாச அறிக்கை", "വിശ്വാസപ്രമാണം"), href: "#about/statement-of-faith", dark: true }
+            { label: Q("Statement of Faith", "ನಂಬಿಕೆಯ ಹೇಳಿಕೆ"), href: "#about/statement-of-faith", dark: true }
           ] }
         ] },
-      { slug: "sunday-services", title: Q("Sunday Services", "ಭಾನುವಾರದ ಸೇವೆಗಳು", "ஞாயிறு ஆராதனைகள்", "ഞായറാഴ്ച ആരാധനകൾ"),
+      { slug: "sunday-services", title: Q("Sunday Services", "ಭಾನುವಾರದ ಸೇವೆಗಳು"),
         blocks: [
           { p: "Come a few minutes early, sit anywhere, and someone will welcome you. Children and youth are part of every service." },
           { hk: "times.h3" },
           { services: true },
           { cta: [{ key: "visit.find", href: "#contact" }] }
         ] },
-      { slug: "community", title: Q("Community", "ಸಮುದಾಯ", "சமூகம்", "കൂട്ടായ്മ"),
+      { slug: "community", title: Q("Community", "ಸಮುದಾಯ"),
         blocks: [
           { p: "Faith is lived out in friendship. At Zion you can find a place to belong through small groups, ministries and prayer." },
           { cta: [
-            { label: Q("Life Groups", "ಜೀವನ ಗುಂಪುಗಳು", "வாழ்க்கை குழுக்கள்", "ലൈഫ് ഗ്രൂപ്പുകൾ"), href: "#connect/life-groups" },
+            { label: Q("Life Groups", "ಜೀವನ ಗುಂಪುಗಳು"), href: "#connect/life-groups" },
             { key: "nav.ministries", href: "#ministries", dark: true },
             { key: "nav.prayer", href: "#pray", dark: true }
           ] }
         ] },
-      { slug: "discipleship", title: Q("Discipleship", "ಶಿಷ್ಯತ್ವ", "சீடத்துவம்", "ശിഷ്യത്വം"),
+      { slug: "discipleship", title: Q("Discipleship", "ಶಿಷ್ಯತ್ವ"),
         blocks: [
           { p: "Discipleship means following Jesus together and growing to be more like Him. We grow through the Word, prayer and serving." },
           { list: [
@@ -205,28 +179,28 @@ const CONTENT = {
             "Life Groups for friendship and encouragement."
           ] },
           { cta: [
-            { label: Q("Bible Study", "ಬೈಬಲ್ ಅಧ್ಯಯನ", "வேதாகமப் படிப்பு", "ബൈബിൾ പഠനം"), href: "#gatherings/bible-study" },
-            { label: Q("Sunday School", "ಭಾನುವಾರ ಶಾಲೆ", "ஞாயிறு பள்ளி", "സൺഡേ സ്കൂൾ"), href: "#ministries/sunday", dark: true }
+            { label: Q("Bible Study", "ಬೈಬಲ್ ಅಧ್ಯಯನ"), href: "#gatherings/bible-study" },
+            { label: Q("Sunday School", "ಭಾನುವಾರ ಶಾಲೆ"), href: "#ministries/sunday", dark: true }
           ] }
         ] },
-      { slug: "evangelism", title: Q("Evangelism", "ಸುವಾರ್ತಾ ಪ್ರಚಾರ", "சுவிசேஷ ஊழியம்", "സുവിശേഷീകരണം"),
+      { slug: "evangelism", title: Q("Evangelism", "ಸುವಾರ್ತಾ ಪ್ರಚಾರ"),
         blocks: [
           { quote: ["Go ye into all the world, and preach the gospel to every creature.", "Mark 16:15 · KJV"] },
           { p: "We share the good news of Jesus Christ through our own Gospel Mission Team, Andrews Ministry, and by planting new churches." },
-          { cta: [{ label: Q("Andrews Ministry", "Andrews Ministry", "Andrews Ministry", "Andrews Ministry"), href: "#ministries/andrews" }] }
+          { cta: [{ label: Q("Andrews Ministry", "Andrews Ministry"), href: "#ministries/andrews" }] }
         ] },
-      { slug: "mandate", title: Q("Mandate", "ಆದೇಶ", "கட்டளை", "ദൗത്യകല്പന"),
+      { slug: "mandate", title: Q("Mandate", "ಆದೇಶ"),
         blocks: [
           { quote: ["Go ye therefore, and teach all nations, baptizing them in the name of the Father, and of the Son, and of the Holy Ghost.", "Matthew 28:19 · KJV"] },
           { p: "Our mandate is the Great Commission: to make disciples, teach them the Word and send them out to serve." }
         ] },
-      { slug: "giving", title: Q("Giving to Church", "ಚರ್ಚ್‌ಗೆ ಕಾಣಿಕೆ", "சபைக்குக் காணிக்கை", "സഭയ്ക്ക് കാഴ്ച"),
+      { slug: "giving", title: Q("Giving to Church", "ಚರ್ಚ್‌ಗೆ ಕಾಣಿಕೆ"),
         blocks: [
           { quote: ["Every man according as he purposeth in his heart, so let him give; not grudgingly, or of necessity: for God loveth a cheerful giver.", "2 Corinthians 9:7 · KJV"] },
-          { p: QT("give.p") },
+          { p: QT("giving.off") }, { p: QT("give.p") },
           { cta: [{ key: "give.ask", href: "#contact" }] }
         ] },
-      { slug: "build-to-impact", title: Q("Build to Impact", "ಪ್ರಭಾವಕ್ಕಾಗಿ ನಿರ್ಮಾಣ", "தாக்கத்திற்காகக் கட்டுதல்", "സ്വാധീനത്തിനായി നിർമ്മിക്കുക"),
+      { slug: "build-to-impact", title: Q("Build to Impact", "ಪ್ರಭಾವಕ್ಕಾಗಿ ನಿರ್ಮಾಣ"),
         blocks: [
           { p: "Build to Impact is about investing in lasting ministry: people, places and new churches that carry the gospel further." },
           { pending: "Details of our building and outreach projects will be shared here. To ask how you can take part, please contact the church office." },
@@ -236,35 +210,35 @@ const CONTENT = {
   },
 
   connect: {
-    title: Q("Get involved", "ಭಾಗವಹಿಸಿ", "ஈடுபடுங்கள்", "പങ്കാളികളാകൂ"),
-    intro: Q("Select an option below to get started.", "ಪ್ರಾರಂಭಿಸಲು ಕೆಳಗಿನ ಆಯ್ಕೆಯನ್ನು ಆರಿಸಿ.", "தொடங்க கீழே ஒரு விருப்பத்தைத் தேர்ந்தெடுக்கவும்.", "ആരംഭിക്കാൻ താഴെയുള്ള ഒരു ഓപ്ഷൻ തിരഞ്ഞെടുക്കുക."),
+    title: Q("Get involved", "ಭಾಗವಹಿಸಿ"),
+    intro: Q("Select an option below to get started.", "ಪ್ರಾರಂಭಿಸಲು ಕೆಳಗಿನ ಆಯ್ಕೆಯನ್ನು ಆರಿಸಿ."),
     items: [
-      { slug: "get-connected", title: Q("Get Connected", "ಸಂಪರ್ಕ ಸಾಧಿಸಿ", "இணைந்திடுங்கள்", "ബന്ധപ്പെടൂ"),
-        desc: Q("Say hello and find your next step.", "ನಮಸ್ಕಾರ ಹೇಳಿ, ನಿಮ್ಮ ಮುಂದಿನ ಹೆಜ್ಜೆ ಕಂಡುಕೊಳ್ಳಿ.", "வணக்கம் சொல்லி உங்கள் அடுத்த படியைக் கண்டறியுங்கள்.", "ഹലോ പറയൂ, അടുത്ത ചുവട് കണ്ടെത്തൂ."),
+      { slug: "get-connected", title: Q("Get Connected", "ಸಂಪರ್ಕ ಸಾಧಿಸಿ"),
+        desc: Q("Say hello and find your next step.", "ನಮಸ್ಕಾರ ಹೇಳಿ, ನಿಮ್ಮ ಮುಂದಿನ ಹೆಜ್ಜೆ ಕಂಡುಕೊಳ್ಳಿ."),
         blocks: [
           { p: "We are glad you are here. Whether you are new to Zion, new to Bengaluru or new to faith, here are some easy next steps." },
           { list: ["Join us for a Sunday service.", "Introduce yourself to someone after the service. We would love to meet you.", "Join Bible Study or Youth Prayer online.", "Connect with a Life Group or serve on a team."] },
-          { cta: [{ label: Q("Sunday Services", "ಭಾನುವಾರದ ಸೇವೆಗಳು", "ஞாயிறு ஆராதனைகள்", "ഞായറാഴ്ച ആരാധനകൾ"), href: "#about/sunday-services" }, { label: Q("New here? Start here", "ಹೊಸಬರೇ? ಇಲ್ಲಿಂದ ಆರಂಭಿಸಿ", "புதியவரா? இங்கே தொடங்குங்கள்", "പുതിയവരാണോ? ഇവിടെ തുടങ്ങൂ"), href: "#visit", dark: true }] },
+          { cta: [{ label: Q("Sunday Services", "ಭಾನುವಾರದ ಸೇವೆಗಳು"), href: "#about/sunday-services" }, { label: Q("New here? Start here", "ಹೊಸಬರೇ? ಇಲ್ಲಿಂದ ಆರಂಭಿಸಿ"), href: "#visit", dark: true }] },
           { req: { kind: "contact", heading: "Get connected", messageLabel: "How can we help?" } }
         ] },
-      { slug: "volunteer", title: Q("Volunteer", "ಸ್ವಯಂಸೇವಕರಾಗಿ", "தன்னார்வலர்", "സന്നദ്ധസേവകർ"),
-        desc: Q("Use your gifts to serve others.", "ನಿಮ್ಮ ವರಗಳಿಂದ ಇತರರಿಗೆ ಸೇವೆ ಮಾಡಿ.", "உங்கள் வரங்களால் பிறருக்குச் சேவை செய்யுங்கள்.", "നിങ്ങളുടെ വരങ്ങൾ കൊണ്ട് മറ്റുള്ളവരെ സേവിക്കുക."),
+      { slug: "volunteer", title: Q("Volunteer", "ಸ್ವಯಂಸೇವಕರಾಗಿ"),
+        desc: Q("Use your gifts to serve others.", "ನಿಮ್ಮ ವರಗಳಿಂದ ಇತರರಿಗೆ ಸೇವೆ ಮಾಡಿ."),
         blocks: [
           { p: "Everyone has something to give. Tell us where you would like to serve and we will connect you with a ministry." },
           { h: "Ways to serve" },
           { list: ["Worship and music", "Sunday School and children", "Welcome and hospitality", "Prayer team", "Media and livestream", "Outreach with Andrews Ministry"] },
           { req: { kind: "volunteer", heading: "Volunteer with us", fields: [{ k: "area", l: "Where would you like to serve?", t: "select", options: ["Worship and music", "Sunday School and children", "Welcome and hospitality", "Prayer team", "Media and livestream", "Outreach with Andrews Ministry", "Not sure yet"] }], messageLabel: "Tell us a little about yourself" } }
         ] },
-      { slug: "life-groups", title: Q("Life Groups", "ಜೀವನ ಗುಂಪುಗಳು", "வாழ்க்கை குழுக்கள்", "ലൈഫ് ഗ്രൂപ്പുകൾ"),
-        desc: Q("Grow in small groups of faith and friendship.", "ನಂಬಿಕೆ ಮತ್ತು ಸ್ನೇಹದ ಸಣ್ಣ ಗುಂಪುಗಳಲ್ಲಿ ಬೆಳೆಯಿರಿ.", "விசுவாசமும் நட்பும் நிறைந்த சிறு குழுக்களில் வளருங்கள்.", "വിശ്വാസത്തിന്റെയും സൗഹൃദത്തിന്റെയും ചെറു ഗ്രൂപ്പുകളിൽ വളരുക."),
+      { slug: "life-groups", title: Q("Life Groups", "ಜೀವನ ಗುಂಪುಗಳು"),
+        desc: Q("Grow in small groups of faith and friendship.", "ನಂಬಿಕೆ ಮತ್ತು ಸ್ನೇಹದ ಸಣ್ಣ ಗುಂಪುಗಳಲ್ಲಿ ಬೆಳೆಯಿರಿ."),
         blocks: [
           { p: "Life Groups are small groups that meet to pray, study the Bible and support one another through everyday life." },
           { h: "Andrews Ministry cell groups near you" }, { cells: true },
           { p: "To join or start a Life Group near you, send us a message and we will help you find the right fit." },
           { req: { kind: "life_group", heading: "Join a Life Group", fields: [{ k: "church", l: "Which church is closest to you?", t: "select", options: D.churchList.concat(["Not sure"]) }], messageLabel: "Anything we should know?" } }
         ] },
-      { slug: "church-forms", title: Q("Church Forms", "ಚರ್ಚ್ ಫಾರ್ಮ್‌ಗಳು", "சபைப் படிவங்கள்", "സഭാ ഫോമുകൾ"),
-        desc: Q("Request membership, baptism and other church forms.", "ಸದಸ್ಯತ್ವ, ಬ್ಯಾಪ್ಟಿಸಮ್ ಮತ್ತು ಇತರ ಚರ್ಚ್ ಫಾರ್ಮ್‌ಗಳನ್ನು ಕೇಳಿ.", "அங்கத்தினர் சேர்க்கை, ஞானஸ்நானம் போன்ற சபைப் படிவங்களைக் கேளுங்கள்.", "അംഗത്വം, സ്നാനം തുടങ്ങിയ സഭാ ഫോമുകൾ ആവശ്യപ്പെടുക."),
+      { slug: "church-forms", title: Q("Church Forms", "ಚರ್ಚ್ ಫಾರ್ಮ್‌ಗಳು"),
+        desc: Q("Request membership, baptism and other church forms.", "ಸದಸ್ಯತ್ವ, ಬ್ಯಾಪ್ಟಿಸಮ್ ಮತ್ತು ಇತರ ಚರ್ಚ್ ಫಾರ್ಮ್‌ಗಳನ್ನು ಕೇಳಿ."),
         blocks: [
           { p: "Need a form? Tell us which one and the church office will send it to you." },
           { req: { kind: "forms", heading: "Request a church form", fields: [{ k: "form", l: "Which form do you need?", t: "select", options: ["Membership form", "Baptism request", "Child dedication", "Marriage or wedding enquiry", "Update my contact details", "Other"] }], messageLabel: "Anything else we should know?" } }
@@ -288,7 +262,7 @@ const CONTENT = {
           { hk: "m.what" }, { list: ["Gospel outreach and evangelism", "Prayer and care for the people the team meets", "Encouraging new believers", "Helping to plant and strengthen churches"] },
           { hk: "m.who" }, { p: "Anyone with a heart to share the gospel is welcome to join the team." },
           { hk: "m.when" }, { p: "Outreach is planned throughout the year. Our cell groups meet weekly in different parts of Bengaluru." },
-          { h: "Cell group locations and leaders" }, { cells: true },
+          { h: "Life Groups" }, { p: "Our small groups meet weekly to pray, study the Bible and support one another." }, { cells: true },
           { h: "Outreach and evangelism reports" }, { reports: true }
         ] },
       { slug: "prayer", tk: "min.prayer", blocks: [
@@ -296,7 +270,7 @@ const CONTENT = {
           { hk: "m.what" }, { list: ["Praying for requests from the church family and visitors", "Praying for services, leaders and mission work", "Praying with and for people in need"] },
           { hk: "m.who" }, { p: "Anyone who loves to pray." },
           { hk: "m.when" }, { p: "Pray with us online at Youth Prayer on Monday nights, or send a request at any time." },
-          { cta: [{ label: Q("Send a prayer request", "ಪ್ರಾರ್ಥನಾ ವಿನಂತಿ ಕಳುಹಿಸಿ", "ஜெப வேண்டுதல் அனுப்புங்கள்", "പ്രാർത്ഥനാ അപേക്ഷ അയയ്ക്കുക"), href: "#pray/request" }] }
+          { cta: [{ label: Q("Send a prayer request", "ಪ್ರಾರ್ಥನಾ ವಿನಂತಿ ಕಳುಹಿಸಿ"), href: "#pray/request" }] }
         ] },
       { slug: "youth", tk: "min.youth", blocks: [
           { hk: "m.about" }, { p: "Youth Ministry helps young people know Christ, grow in the Word and build friendships that last." },
@@ -326,11 +300,11 @@ const CONTENT = {
   },
 
   gatherings: {
-    title: Q("Gatherings", "ಕೂಟಗಳು", "கூடுகைகள்", "കൂടിവരവുകൾ"),
-    intro: Q("Join us online through the week.", "ವಾರವಿಡೀ ಆನ್‌ಲೈನ್‌ನಲ್ಲಿ ನಮ್ಮೊಂದಿಗೆ ಸೇರಿ.", "வாரம் முழுவதும் ஆன்லைனில் எங்களுடன் இணையுங்கள்.", "ആഴ്ചയിലുടനീളം ഓൺലൈനായി ഞങ്ങളോടൊപ്പം ചേരുക."),
+    title: Q("Gatherings", "ಕೂಟಗಳು"),
+    intro: Q("Join us online through the week.", "ವಾರವಿಡೀ ಆನ್‌ಲೈನ್‌ನಲ್ಲಿ ನಮ್ಮೊಂದಿಗೆ ಸೇರಿ."),
     items: [
-      { slug: "online-worship", title: Q("Online Worship", "ಆನ್‌ಲೈನ್ ಆರಾಧನೆ", "ஆன்லைன் ஆராதனை", "ഓൺലൈൻ ആരാധന"),
-        desc: Q("Worship with us live on YouTube.", "YouTube ನಲ್ಲಿ ನೇರವಾಗಿ ನಮ್ಮೊಂದಿಗೆ ಆರಾಧಿಸಿ.", "YouTube-ல் நேரலையில் எங்களுடன் ஆராதியுங்கள்.", "YouTube-ൽ തത്സമയം ഞങ്ങളോടൊപ്പം ആരാധിക്കുക."),
+      { slug: "online-worship", title: Q("Online Worship", "ಆನ್‌ಲೈನ್ ಆರಾಧನೆ"),
+        desc: Q("Worship with us live on YouTube.", "YouTube ನಲ್ಲಿ ನೇರವಾಗಿ ನಮ್ಮೊಂದಿಗೆ ಆರಾಧಿಸಿ."),
         blocks: [
           { p: "Can't make it in person? Worship with us online. Our services and messages are streamed on the Zion Miracle Harvest Church YouTube channel." },
           { player: true },
@@ -338,19 +312,19 @@ const CONTENT = {
           { services: true },
           { cta: [{ key: "to.yt", href: "https://www.youtube.com/@ZionChurchBanglore1999" }] }
         ] },
-      { slug: "youth-prayer", title: Q("Youth Prayer", "ಯುವಜನ ಪ್ರಾರ್ಥನೆ", "இளைஞர் ஜெபம்", "യുവജന പ്രാർത്ഥന"),
-        desc: Q("Pray together every Monday night.", "ಪ್ರತಿ ಸೋಮವಾರ ರಾತ್ರಿ ಒಟ್ಟಾಗಿ ಪ್ರಾರ್ಥಿಸಿ.", "ஒவ்வொரு திங்கள் இரவும் ஒன்றாக ஜெபியுங்கள்.", "എല്ലാ തിങ്കളാഴ്ച രാത്രിയും ഒരുമിച്ച് പ്രാർത്ഥിക്കാം."),
+      { slug: "youth-prayer", title: Q("Youth Prayer", "ಯುವಜನ ಪ್ರಾರ್ಥನೆ"),
+        desc: Q("Pray together every Monday night.", "ಪ್ರತಿ ಸೋಮವಾರ ರಾತ್ರಿ ಒಟ್ಟಾಗಿ ಪ್ರಾರ್ಥಿಸಿ."),
         blocks: [
           { p: "Young people gather online every Monday night to pray, seek God through His Word and encourage one another to live out their faith." },
           { gather: "yp" },
-          { cta: [{ label: Q("Youth Ministry", "ಯುವಜನ ಸೇವೆ", "இளைஞர் ஊழியம்", "യുവജന ശുശ്രൂഷ"), href: "#ministries/youth", dark: true }] }
+          { cta: [{ label: Q("Youth Ministry", "ಯುವಜನ ಸೇವೆ"), href: "#ministries/youth", dark: true }] }
         ] },
-      { slug: "bible-study", title: Q("Bible Study", "ಬೈಬಲ್ ಅಧ್ಯಯನ", "வேதாகமப் படிப்பு", "ബൈബിൾ പഠനം"),
-        desc: Q("Study Scripture together every Wednesday night.", "ಪ್ರತಿ ಬುಧವಾರ ರಾತ್ರಿ ಒಟ್ಟಾಗಿ ವೇದವಾಕ್ಯ ಅಧ್ಯಯನ.", "ஒவ்வொரு புதன் இரவும் ஒன்றாக வேதம் படியுங்கள்.", "എല്ലാ ബുധനാഴ്ച രാത്രിയും ഒരുമിച്ച് തിരുവെഴുത്ത് പഠിക്കാം."),
+      { slug: "bible-study", title: Q("Bible Study", "ಬೈಬಲ್ ಅಧ್ಯಯನ"),
+        desc: Q("Study Scripture together every Wednesday night.", "ಪ್ರತಿ ಬುಧವಾರ ರಾತ್ರಿ ಒಟ್ಟಾಗಿ ವೇದವಾಕ್ಯ ಅಧ್ಯಯನ."),
         blocks: [
           { p: "Open Scripture with us every Wednesday night. Everyone is welcome, from new believers to long-time Christians." },
           { gather: "bs" },
-          { cta: [{ label: Q("Bible Study ministry", "ಬೈಬಲ್ ಅಧ್ಯಯನ ಸೇವೆ", "வேதாகமப் படிப்பு ஊழியம்", "ബൈബിൾ പഠന ശുശ്രൂഷ"), href: "#ministries/bible", dark: true }] }
+          { cta: [{ label: Q("Bible Study ministry", "ಬೈಬಲ್ ಅಧ್ಯಯನ ಸೇವೆ"), href: "#ministries/bible", dark: true }] }
         ] }
     ]
   }
@@ -384,7 +358,6 @@ CONTENT.visit = {
       { p: "Services are held in English, Malayalam, Kannada and Tamil, so you can worship in the language that feels like home. Come as you are." },
       { cta: [{ label: "See service times", href: "#visit/plan-visit" }] }
     ] },
-    { slug: "meet-pastor", title: "Meet the pastor", desc: "A word from our pastor.", blocks: [{ pastor: true }, { cta: [{ label: "Talk to a pastor", href: "#pray/pastor" }] }] },
     { slug: "request-visit", title: "Request a church visit", desc: "Ask a church leader to visit you at home.", blocks: [
       { p: "Would you like someone from the church to visit you, pray with you or bring encouragement? Tell us when and where." },
       { req: { kind: "church_visit", heading: "Request a visit", fields: [{ k: "address", l: "Your area or address", t: "text", req: 1 }, { k: "when", l: "Best time", t: "select", options: ["Weekday morning", "Weekday evening", "Weekend", "Any time"] }], messageLabel: "Anything we should know?" } }
@@ -429,27 +402,43 @@ CONTENT.visit = {
 const HUB = {
   about: [
     { title: "Our story", page: "about", slugs: ["pastor", "church-testimony", "vision", "mission", "zion-today"] },
-    { title: "Faith and leadership", page: "about", slugs: ["statement-of-faith", "team", "governance", "accountability"] },
-    { title: "Church life", page: "about", slugs: ["membership", "sunday-services", "community", "discipleship", "evangelism", "mandate", "giving", "build-to-impact"] }
+    { title: "Faith and leadership", page: "about", slugs: ["statement-of-faith", "team", "accountability"] },
+    { title: "Church life", page: "about", slugs: ["membership", "sunday-services", "community", "discipleship", "evangelism", "mandate", "giving"] }
   ],
   visit: [
-    { title: "Plan your visit", page: "visit", slugs: ["plan-visit", "first-time", "what-to-expect", "meet-pastor", "request-visit"] },
-    { title: "Know Jesus", page: "visit", slugs: ["gospel", "become-christian", "baptism", "membership-enquiry"] },
-    { title: "Our community", page: "visit", slugs: ["outreach", "transformed-lives", "faq"] }
+    { title: "Plan your visit", page: "visit", slugs: ["plan-visit", "first-time", "what-to-expect", "request-visit"] },
+    { title: "Know Jesus", page: "visit", slugs: ["gospel", "become-christian", "baptism"] },
+    { title: "Our community", page: "visit", slugs: ["outreach", "transformed-lives", "faq"] },
+    { title: "Meet the pastor", page: "about", slugs: ["pastor"] }
   ],
   ministries: [
     { title: "Ministries", page: "ministries", slugs: ["ladies", "andrews", "prayer", "youth", "sunday", "churches", "bible"] },
-    { title: "Weekly gatherings", page: "gatherings", slugs: ["online-worship", "youth-prayer", "bible-study"] },
-    { title: "Get involved", page: "connect", slugs: ["get-connected", "volunteer", "life-groups", "church-forms"] }
+    { title: "Get involved", page: "connect", slugs: ["volunteer"] }
   ]
 };
 const hubItem = (page, slug) => CONTENT[page].items.find((i) => i.slug === slug);
 
 /* Extra interface strings for the new menu */
 Object.assign(I18N.T, {
-  "nav.visit": ["New Here", "ಹೊಸಬರಿಗೆ", "புதியவர்களுக்கு", "പുതിയവർക്ക്"],
-  "nav.watch": ["Watch", "ವೀಕ್ಷಿಸಿ", "பாருங்கள்", "കാണുക"],
-  "nav.portal": ["Member Portal", "ಸದಸ್ಯರ ಪೋರ್ಟಲ್", "அங்கத்தினர் தளம்", "അംഗ പോർട്ടൽ"],
-  "nav.login": ["Log in", "ಲಾಗಿನ್", "உள்நுழை", "ലോഗിൻ"],
-  "nav.logout": ["Log out", "ಲಾಗ್ ಔಟ್", "வெளியேறு", "ലോഗ് ഔട്ട്"]
+  "nav.visit": ["New Here", "ಹೊಸಬರಿಗೆ", "नए आगंतुक"],
+  "nav.watch": ["Watch", "ವೀಕ್ಷಿಸಿ", "देखें"],
+  "nav.portal": ["Member Portal", "ಸದಸ್ಯರ ಪೋರ್ಟಲ್", "सदस्य पोर्टल"],
+  "nav.login": ["Log in", "ಲಾಗಿನ್", "लॉग इन"],
+  "nav.logout": ["Log out", "ಲಾಗ್ ಔಟ್", "लॉग आउट"]
 });
+
+/* Phase B visitor entry labels. */
+Object.assign(I18N.T, {
+  "welcome.new": ["New Here", "ಇಲ್ಲಿ ಹೊಸಬರು", "पहली बार आए हैं?"],
+  "welcome.login": ["Login", "ಲಾಗಿನ್", "लॉग इन"]
+});
+const contactSections = CONTENT.connect.items.filter(x=>["get-connected","church-forms"].includes(x.slug));
+for (const [page,removed] of Object.entries({about:["governance","build-to-impact"],visit:["membership-enquiry"],connect:["get-connected","life-groups","church-forms"]})) {
+  CONTENT[page].items = CONTENT[page].items.filter(x=>!removed.includes(x.slug));
+}
+function dailyProgramsPage(){
+  return h("div",{class:"container section"},pageHead(t("nav.prayer"),L(Q("Daily Prayer Programs","ದೈನಂದಿನ ಪ್ರಾರ್ಥನಾ ಕಾರ್ಯಕ್ರಮಗಳು","दैनिक प्रार्थना कार्यक्रम")),""),
+    h("a",{class:"btn soft",href:"#gatherings/weekly"},t("weekly.title"),icon("arrow",16)),
+    h("section",{class:"stack program-list"},h("h2",null,t("daily.next")),programSchedule()),
+    h("section",{id:"weekly",class:"stack program-list",tabindex:"-1"},h("h2",null,t("weekly.title")),h("p",null,t("weekly.ist")),h("div", { class: "grid g3" }, D.schedule.map((s) => h("div", { class: "card pastel-" + (s.online ? "lav" : "sky") }, h("span", { class: "eyebrow" }, t("day." + s.day)), h("h3", null, t(s.nameKey)), h("p", { class: "muted" }, fmtTime(s) + " · " + (s.online ? t("online") : D.locations[s.loc].place)))))));
+}

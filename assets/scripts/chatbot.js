@@ -9,13 +9,13 @@ const BOT = (() => {
     { id: "greet", words: ["hello", "hi", "hey", "namaste", "namaskara", "vanakkam", "god bless", "good morning", "good evening"], weight: 1,
       reply: () => ({ text: "Hello, and God bless you! I'm Zion's website helper. I can tell you about service times, locations, prayer, giving, our ministries and how to visit. What would you like to know?", links: [] }) },
     { id: "times", words: ["time", "timing", "timings", "when", "service", "services", "schedule", "worship", "sunday", "sermon time", "what time", "open"], weight: 2,
-      reply: () => ({ text: "Our weekly gatherings:\n" + svcList(), links: [L_("Plan your visit", "#visit/plan-visit"), L_("Calendar", "#events/calendar")] }) },
+      reply: () => ({ text: "Our weekly gatherings:\n" + svcList(), links: [L_(t("weekly.title"), "#gatherings/weekly"), L_("Calendar", "#events/calendar")] }) },
     { id: "where", words: ["where", "location", "locations", "address", "directions", "direction", "map", "near", "chikka", "gotti", "kariya", "bangalore", "bengaluru", "reach", "find you"], weight: 2,
       reply: () => ({ text: "We meet at:\n" + Object.values(D.locations).map((l) => "• " + l.name + ", " + l.place + " (" + l.city + ")").join("\n") + "\nTap a link below for directions.", links: Object.values(D.locations).map((l) => L_(l.name + " map", l.map)) }) },
     { id: "new", words: ["new", "first", "visit", "visiting", "expect", "dress", "children", "kids", "parking", "welcome", "newcomer", "never been"], weight: 2,
       reply: () => ({ text: "You are very welcome! Come as you are. Our services include worship, prayer and a message from God's Word, and our team will greet you at the door. You can read what to expect and let us know you are coming.", links: [L_("What to expect", "#visit/what-to-expect"), L_("Tell us you're coming", "#visit/first-time"), L_("Request a church visit", "#visit/request-visit")] }) },
     { id: "pastor", words: ["pastor", "leader", "leadership", "who leads", "meet the pastor", "elder"], weight: 2,
-      reply: () => ({ text: "You can meet our pastor and team on the website, and you are welcome to ask to speak with a pastor in person.", links: [L_("Meet the pastor", "#visit/meet-pastor"), L_("Talk to a pastor", "#pray/pastor")] }) },
+      reply: () => ({ text: "You can meet our pastor and team on the website, and you are welcome to ask to speak with a pastor in person.", links: [L_("Meet the pastor", "#about/pastor"), L_("Talk to a pastor", "#pray/pastor")] }) },
     { id: "prayer", words: ["pray", "prayer", "prayers", "intercession", "wall", "answered"], weight: 3,
       reply: () => ({ text: "We would love to pray with you. You can send a prayer request, read the prayer wall, or join our online prayer room.", links: [L_("Send a prayer request", "#pray/request"), L_("Prayer wall", "#pray/wall"), L_("Live prayer room", "#pray/room")] }) },
     { id: "room", words: ["zoom", "prayer room", "online prayer", "prayer meeting", "youth prayer"], weight: 4,
@@ -27,9 +27,9 @@ const BOT = (() => {
     { id: "sermons", words: ["sermon", "sermons", "message", "messages", "preaching", "notes", "song", "songs", "playlist", "worship songs", "inspiration", "short video"], weight: 3,
       reply: () => ({ text: "Search past sermons, download notes, and enjoy songs and short encouragements on the Watch page.", links: [L_("Sermon library", "#watch/sermons"), L_("Sermon notes", "#watch/notes"), L_("Songs and playlists", "#watch/songs")] }) },
     { id: "give", words: ["give", "giving", "donate", "donation", "tithe", "tithes", "offering", "upi", "razorpay", "receipt", "mission", "gift", "support"], weight: 3,
-      reply: () => ({ text: "Thank you for your generosity. You can give online by UPI or card, choose tithe, offering, missions or the building fund, and members can download receipts and see project updates.", links: [L_("Give online", "#give/online"), L_("My receipts", "#give/receipts"), L_("Transparency", "#give/transparency")] }) },
+      reply: () => ({ text: t("giving.off"), links: [L_("My receipts", "#give/receipts"), L_("Transparency", "#give/transparency")] }) },
     { id: "member", words: ["member", "membership", "login", "log in", "register", "sign up", "portal", "account", "id card", "digital id", "directory", "password"], weight: 3,
-      reply: () => ({ text: DB.mode === "none" ? "The member portal is opening soon. In the meantime, you can ask about church membership." : "The member portal has your profile, family details, attendance, groups, giving receipts, notifications and digital ID. It is free for members.", links: DB.mode === "none" ? [L_("Church membership", "#visit/membership-enquiry")] : [L_("Log in", "#login"), L_("Create an account", "#register"), L_("Membership enquiry", "#visit/membership-enquiry")] }) },
+      reply: () => ({text:"Apply for membership without creating an account.",links:[L_("Church membership","#about/membership")]}) },
     { id: "baptism", words: ["baptism", "baptized", "baptised", "baptize", "water baptism"], weight: 4,
       reply: () => ({ text: "Baptism is a joyful public step of faith. You can send a baptism enquiry and a pastor will contact you.", links: [L_("Baptism enquiry", "#visit/baptism")] }) },
     { id: "gospel", words: ["jesus", "gospel", "saved", "salvation", "christian", "become a christian", "born again", "accept", "sin", "forgive"], weight: 3,
@@ -41,7 +41,7 @@ const BOT = (() => {
     { id: "contact", words: ["contact", "phone", "call", "whatsapp", "email", "number", "speak", "talk to someone", "human", "person"], weight: 3,
       reply: () => ({ text: "You can reach us on " + phones() + (CONFIG.email ? " or at " + CONFIG.email : "") + ", or message us on WhatsApp.", links: [L_("WhatsApp us", "https://wa.me/" + CONFIG.whatsapp), L_("Contact page", "#contact")] }) },
     { id: "language", words: ["language", "languages", "english", "kannada", "tamil", "malayalam", "hindi"], weight: 3,
-      reply: () => ({ text: "We worship in English, Malayalam, Tamil and Kannada. This website is also available in these languages from the menu at the top.\n" + D.schedule.filter((s) => !s.online).map((s) => "• " + t(s.nameKey) + ": " + t("day." + s.day) + " " + fmtTime(s)).join("\n"), links: [L_("Service times", "#visit/plan-visit")] }) },
+      reply: () => ({ text: "We worship in English, Malayalam, Tamil and Kannada. The website interface is available in English, Kannada and Hindi from the language selector.\n" + D.schedule.filter((s) => !s.online).map((s) => "• " + t(s.nameKey) + ": " + t("day." + s.day) + " " + fmtTime(s)).join("\n"), links: [L_("Service times", "#visit/plan-visit")] }) },
     { id: "faq", words: ["faq", "question", "questions", "help"], weight: 1,
       reply: () => ({ text: "Here are answers to common questions. You can also ask me about service times, locations, prayer or giving.", links: [L_("FAQ", "#visit/faq")] }) },
     { id: "thanks", words: ["thanks", "thank you", "thankyou", "bye", "goodbye", "amen"], weight: 1,
@@ -84,7 +84,7 @@ function initChatbot() {
   const panel = h("section", { class: "chat-panel", id: "chat-panel", role: "dialog", "aria-label": "Zion church assistant" },
     h("div", { class: "chat-head" }, h("div", null, h("b", null, "Ask Zion"), h("small", null, "Automated helper · not a person")), h("button", { class: "icon-btn", type: "button", "aria-label": "Close chat", onclick: () => toggle(false) }, icon("close", 18))),
     log, chips, h("form", { class: "chat-form", onsubmit: (e) => { e.preventDefault(); send(input.value); } }, input, h("button", { class: "btn primary sm", type: "submit", "aria-label": "Send" }, icon("arrow", 16))));
-  const fab = h("button", { class: "chat-fab", type: "button", "aria-haspopup": "dialog", "aria-expanded": "false", "aria-controls": "chat-panel", onclick: () => toggle(!panel.classList.contains("open")) }, icon("chat", 20), h("span", { class: "lbl" }, "Ask Zion"));
+  const fab = h("button", { class: "chat-fab", "aria-label": "Ask Zion", type: "button", "aria-haspopup": "dialog", "aria-expanded": "false", "aria-controls": "chat-panel", onclick: () => toggle(!panel.classList.contains("open")) }, icon("chat", 20), h("span", { class: "lbl" }, "Ask Zion"));
   root.append(panel, fab);
   function toggle(open) {
     panel.classList.toggle("open", open); fab.setAttribute("aria-expanded", String(open));

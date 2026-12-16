@@ -6,6 +6,15 @@ const YN = ["new", "contacted", "visited-again", "joined", "not-interested"];
 const MINS = D.ministries.map((id) => id);
 
 const RES = {
+  membership_records: {
+    label:"Membership register", singular:"Member", order:["full_name",true],
+    search:["member_no","full_name","email","phone","church_location"],
+    list:["member_no","full_name","phone","email","church_location","status"],
+    fields:[f("full_name","Full name","text",{req:1}),f("member_no","Membership number","text"),
+      f("phone","Phone","tel"),f("email","Email","email"),f("church_location","Church location","text"),
+      f("address","Address","textarea"),f("dob","Date of birth","date"),f("anniversary","Anniversary","date"),
+      f("joined_on","Joined","date"),f("status","Status","select",{req:1,options:["active","inactive","archived"]})]
+  },
   profiles: {
     label: "Members", singular: "Member", order: ["full_name", true],
     search: ["full_name", "email", "phone", "member_no"],
@@ -84,6 +93,7 @@ const RES = {
       f("title", "Title", "text", { req: 1 }), f("description", "Description", "textarea"),
       f("starts_at", "Starts", "datetime", { req: 1 }), f("location", "Location", "text"),
       f("ministry", "Ministry", "select", { options: ["", ...MINS] }), f("capacity", "Capacity (optional)", "number"),
+      f("poster_url", "Event gallery poster", "url", {upload:1}),
       f("is_public", "Show on the public website", "bool", { def: true })
     ]
   },
@@ -102,7 +112,8 @@ const RES = {
       f("title", "Title", "text", { req: 1 }), f("speaker", "Speaker", "text"), f("preached_on", "Date", "date"),
       f("category", "Category", "select", { options: ["Sunday", "Midweek", "Youth", "Special"] }),
       f("video_url", "YouTube link", "url"), f("audio_url", "Audio link", "url", { upload: 1 }),
-      f("notes_url", "Sermon notes (PDF link)", "url", { upload: 1 }),
+      f("notes_text","Sermon notes","textarea"),
+      f("notes_url", "Notes attachment or link", "url", { upload: 1 }),
       f("tags", "Tags (comma separated)", "text"), f("description", "Description", "textarea"),
       f("is_published", "Published", "bool", { def: true })
     ]
@@ -176,7 +187,7 @@ const RES = {
       f("profile_id", "Member (if any)", "ref", { ref: "profiles" }), f("donor_name", "Donor name", "text", { req: 1 }),
       f("email", "Email", "email"), f("phone", "Phone", "tel"), f("amount", "Amount (₹)", "number", { req: 1 }),
       f("fund", "Fund", "select", { options: D.funds.map((x) => x.id) }),
-      f("method", "Method", "select", { options: ["razorpay", "upi", "cash", "bank"] }),
+      f("method", "Method", "select", { options: ["upi", "cash", "bank"] }),
       f("reference", "Payment reference", "text"), f("status", "Status", "select", { options: ["paid", "pending", "failed"] }),
       f("donated_on", "Date", "date", { req: 1 })
     ]
@@ -223,4 +234,12 @@ const KIND_LABEL = {
   contact: "Message", pastor: "Talk to a pastor", counselling: "Spiritual counselling", church_visit: "Church visit request",
   baptism: "Baptism enquiry", membership: "Membership enquiry", new_believer: "New believer", prayer_meeting: "Prayer meeting registration",
   volunteer: "Volunteer", life_group: "Life Group", forms: "Church form", member_care: "Member care", ministry: "Ministry enquiry"
+};
+RES.prayer_programs = {
+  label:"Daily Prayer Programs", singular:"Program", order:["starts_at",true],
+  search:["title","details"], list:["title","starts_at","ends_at","status"],
+  fields:[f("title","Program title","text",{req:1}),f("details","Details","textarea"),
+    f("starts_at","Starts (India time)","datetime",{req:1}),f("ends_at","Ends (India time)","datetime",{req:1}),
+    f("join_url","Online meeting URL (HTTPS)","url"),
+    f("status","Status","select",{options:["draft","published","archived"],def:"draft",req:1})]
 };

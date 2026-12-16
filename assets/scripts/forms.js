@@ -54,8 +54,8 @@ function buildField(d, value, opts) {
     control.value = value || ""; get = () => control.value.trim();
   }
   const kids = [h("label", { for: id }, d.l + (d.req ? " *" : "")), control];
-  if (d.upload && DB.mode !== "none") {
-    const pick = h("input", { type: "file", hidden: true });
+  if (!CONFIG.edgeDesk && d.upload && ((DB.isLocalStack() && DB.role()==="admin" && ["url","poster_url","notes_url"].includes(d.k)))) {
+    const pick = h("input", { type: "file", accept:d.k==="notes_url"?".txt,.pdf,.jpg,.jpeg,.png,.webp":"image/jpeg,image/png,image/webp", hidden: true });
     const btn = h("button", { class: "btn soft sm", type: "button", onclick: () => pick.click() }, icon("download", 14), "Upload a file");
     pick.addEventListener("change", async () => {
       if (!pick.files[0]) return;
@@ -106,6 +106,7 @@ function publicForm(cfg) {
   if (cfg.heading) box.append(h("h3", null, cfg.heading));
   if (cfg.intro) box.append(h("p", { class: "muted" }, cfg.intro));
   box.append(form.el);
+  box.append(h("p",{class:"help"},({en:"Church administrators review submissions. Only material you consent to share may be published after review.",kn:"ಚರ್ಚ್ ನಿರ್ವಾಹಕರು ಅರ್ಜಿಗಳನ್ನು ಪರಿಶೀಲಿಸುತ್ತಾರೆ. ನಿಮ್ಮ ಒಪ್ಪಿಗೆ ಇರುವ ವಿಷಯವನ್ನು ಮಾತ್ರ ಪರಿಶೀಲನೆಯ ನಂತರ ಪ್ರಕಟಿಸಬಹುದು.",hi:"चर्च प्रशासक जानकारी की समीक्षा करते हैं। आपकी सहमति से ही समीक्षा के बाद सामग्री प्रकाशित की जा सकती है।"})[lang]));
   if (consent) box.append(consent.wrap);
   box.append(h("div", { class: "row" }, send), status);
   if (DB.mode === "none") box.append(h("p", { class: "help" }, "Your message will open in WhatsApp so it reaches the church team."));
@@ -120,14 +121,13 @@ function publicForm(cfg) {
       let via = "db";
       try { await DB.insert(cfg.table || "requests", cfg.row(vals)); }
       catch (err) {
-        if (err.message === "no-backend") { via = "wa"; window.open(waLink(cfg.wa(vals)), "_blank", "noopener"); }
+        if (err.message === "no-backend" && !cfg.confidential) { via = "wa"; window.open(waLink(cfg.wa(vals)), "_blank", "noopener"); }
         else throw err;
       }
       root.replaceChildren(formSuccess(cfg.successTitle || "Thank you", via === "wa" ? "WhatsApp has opened with your message. Please press send there so it reaches us." : (cfg.success || "We have received your message and will be in touch soon."), cfg.after || null));
       if (via === "db") toast("Sent", "ok");
     } catch (err) {
-      console.error(err);
-      status.textContent = "Sorry, something went wrong. Please try again or message us on WhatsApp.";
+      status.textContent = err.code==="23505" ? "An application with those details has already been received." : "Could not send your request. Please try again later.";
       send.disabled = false;
     }
   });
@@ -137,9 +137,9 @@ function publicForm(cfg) {
 /* Shortcut for the common "contact the church" request (stored in the requests inbox). */
 function requestForm(kind, o) {
   o = o || {};
-  const fields = [f("name", "Your name", "text", { req: 1 }), f("phone", "Phone", "tel", { req: !o.noPhoneRequired }), f("email", "Email (optional)", "email")].concat(o.fields || [], [f("details", o.messageLabel || "Message", "textarea", { rows: 4 })]);
+  const fields = [f("name", "Your name", "text", { req: 1 }), f("phone", "Phone", "tel", { req: !o.noPhoneRequired }), f("email", o.requireEmail?"Email":"Email (optional)", "email",{req:!!o.requireEmail})].concat(o.fields || [], [f("details", o.messageLabel || "Message", "textarea", { rows: 4 })]);
   return publicForm({
-    heading: o.heading, intro: o.intro, fields, submit: o.submit, consent: o.consent || "I agree that the church team may contact me about this.",
+    confidential:["membership","pastor","counselling","member_care"].includes(kind), heading: o.heading, intro: o.intro, fields, submit: o.submit, consent: o.consent || "I agree that the church team may contact me about this.",
     row: (v) => { const extra = (o.fields || []).map((d) => d.l + ": " + (v[d.k] || "-")).join("\n"); return { kind, name: v.name, phone: v.phone, email: v.email, details: (o.prefix || "") + (extra ? extra + "\n\n" : "") + (v.details || ""), status: "new", profile_id: DB.user ? DB.user.id : null }; },
     wa: (v) => (o.prefix || "") + (KIND_LABEL[kind] || "Request") + " — " + v.name + "\nPhone: " + v.phone + (v.email ? "\nEmail: " + v.email : "") + "\n" + (o.fields || []).map((d) => d.l + ": " + (v[d.k] || "-")).join("\n") + "\n\n" + (v.details || ""),
     success: o.success, successTitle: o.successTitle, after: o.after
@@ -174,13 +174,21 @@ function crud(key, o) {
   const pick = statusField ? h("select", { "aria-label": "Filter by status", onchange: (e) => { statusPick = e.target.value; draw(); } }, h("option", { value: "all" }, "All statuses"), statusField.options.map((x) => h("option", { value: x }, cap(x)))) : null;
   const count = h("span", { class: "muted small" });
   const tools = h("div", { class: "toolbar" }, h("div", { class: "search-box" }, icon("search", 16), search), pick, count, h("span", { class: "grow" }), o.toolbar || null,
-    h("button", { class: "btn soft sm", type: "button", onclick: () => saveFile(key + ".csv", toCSV(filtered(), cols.map((c) => ({ k: c.k, l: c.l }))), "text/csv") }, icon("download", 14), "Export CSV"),
+    o.private ? null : h("button", { class: "btn soft sm", type: "button", onclick: () => saveFile(key + ".csv", toCSV(filtered(), cols.map((c) => ({ k: c.k, l: c.l }))), "text/csv") }, icon("download", 14), "Export CSV"),
     canAdd ? h("button", { class: "btn primary sm", type: "button", onclick: () => openForm(null) }, icon("plus", 14), "Add " + res.singular.toLowerCase()) : null);
   const wrap = h("div", { class: "tbl-wrap" });
   if (o.title) root.append(h("h3", { class: "crud-title" }, o.title));
   root.append(tools, wrap);
 
-  const filtered = () => rows.filter((r) => (statusPick === "all" || r.status === statusPick) && (!query || (res.search || cols.map((c) => c.k)).some((k) => String(r[k] == null ? "" : r[k]).toLowerCase().includes(query)) || cols.some((c) => c.t === "ref" && String((refMap[c.ref] || {})[r[c.k]] || "").toLowerCase().includes(query))));
+  const order = h("select",{"aria-label":"Sort membership records",onchange:()=>draw()},
+    ...["full_name","member_no","status","church_location"].map(k=>h("option",{value:k},cols.find(c=>c.k===k)?.l||k)));
+  if(key==="membership_records")tools.insertBefore(order,count);
+  const filtered = () => {
+    const result=rows.filter(r=>(statusPick==="all"||r.status===statusPick)&&(!query||
+      (res.search||cols.map(c=>c.k)).some(k=>String(r[k]??"").toLowerCase().includes(query))||
+      cols.some(c=>c.t==="ref"&&String((refMap[c.ref]||{})[r[c.k]]||"").toLowerCase().includes(query))));
+    return key==="membership_records"?result.sort((a,b)=>String(a[order.value]||"").localeCompare(String(b[order.value]||""),undefined,{numeric:true})):result;
+  };
   function draw() {
     const list = filtered();
     count.textContent = list.length + " of " + rows.length;
@@ -198,7 +206,7 @@ function crud(key, o) {
   }
     async function del(r) {     if (!canDelete(r)) {       toast("You do not have permission to delete this record.", "bad");       return;     }
     if (!(await confirmBox("Delete this " + res.singular.toLowerCase() + "? This cannot be undone."))) return;
-    try { await DB.remove(key, r.id); toast("Deleted", "ok"); load(); if (o.afterSave) o.afterSave(); } catch (e) { toast(e.message || "Could not delete", "bad"); }
+    try { await DB.remove(key, r.id); await DB.retireAttachment(key,r); toast("Deleted", "ok"); load(); if (o.afterSave) o.afterSave(); } catch (e) { toast(e.message || "Could not delete", "bad"); }
   }
   function openForm(row) {
     if (row ? !canEdit(row) : !canAdd) {
@@ -220,10 +228,11 @@ function crud(key, o) {
       if (DB.user?.id !== actor || !DB.accountAccess?.access_allowed) { err.textContent = "Session changed. Reopen the form."; return; }
       if (!form.validate()) { err.textContent = "Please fill in the highlighted fields."; return; }
       const vals = Object.assign({}, hiddenDefaults, form.values());
+      if(key==="membership_records")for(const k of ["member_no","dob","anniversary","joined_on"])if(!vals[k])vals[k]=null;
       visible.forEach((d) => { if (d.readonly) delete vals[d.k]; });
       saving = true; save.disabled = true;
       try {
-        if (row) await DB.update(key, row.id, vals); else await DB.insert(key, Object.assign({}, vals));
+        if (row) { await DB.update(key,row.id,vals); await DB.retireAttachment(key,row,vals); } else await DB.insert(key, Object.assign({}, vals));
         saving = false; m.close(); toast("Saved", "ok"); load(); if (o.afterSave) o.afterSave();
       } catch (ex) { console.error(ex); err.textContent = ex.message || "Could not save"; } finally { saving = false; save.disabled = false; }
     } }, form.el, err, h("div", { class: "row end" }, h("button", { class: "btn ghost", type: "button", onclick: () => m.close() }, "Cancel"), save)) });
@@ -232,6 +241,7 @@ function crud(key, o) {
     clear(wrap); wrap.append(h("div", { class: "empty" }, h("p", null, "Loading…")));
     try {
       rows = await DB.list(key, { filter: o.filter, order: o.order || res.order });
+      if(o.include)rows=rows.filter(o.include);
       const refs = [...new Set(cols.filter((c) => c.t === "ref").map((c) => c.ref))];
       for (const r of refs) { refMap[r] = Object.fromEntries(await refOptions(r)); }
       draw();

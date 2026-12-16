@@ -1,0 +1,186 @@
+/* B.5 Pastel Sanctuary — shared presentation layer; existing layout and behavior retained. */
+:root{--bg:#faf8ff;--surface:#ffffff;--ink:#282441;--muted:#605b75;--line:#e4dff1;--line-2:#b4a9ce;--accent:#493b83;--accent-text:#493b83;--accent-soft:#ece7fc;--lav:#f2eaff;--lav-ink:#4d387f;--peach:#ffebe1;--peach-ink:#80452e;--mint:#ece7fc;--mint-ink:#493b83;--sky:#e2ebf3;--sky-ink:#34536d;--butter:#f3ebd6;--butter-ink:#66501f;--rose:#f3e1e6;--rose-ink:#823d54;--r:20px;--shadow:0 3px 14px #28244109;--shadow-lg:0 8px 24px #28244112}
+body{line-height:1.7} h1,h2,h3{letter-spacing:-.025em} html[lang=kn] h1,html[lang=hi] h1,html[lang=kn] h2,html[lang=hi] h2{letter-spacing:normal;line-height:1.45}
+.site-header{background:var(--bg);border-bottom:1px solid var(--line)} .site-header .brand img{background:#493b83}.main-nav .nav-top.cur,.main-nav [aria-current=page]{box-shadow:inset 0 -2px var(--accent)}
+.hero{background:var(--mint);color:var(--ink);padding-block:clamp(40px,7vw,96px)} .hero h1,.hero h1 em,.hero .eyebrow,.hero .lead{color:var(--ink)} .hero .btn.primary,.welcome-photo .btn.primary{background:var(--accent);color:white}.hero .btn.ghost{color:var(--accent);border-color:var(--accent);background:transparent}.hero .btn.ghost:hover{background:var(--surface)}
+.hero .verse{background:var(--surface);border:1px solid #d2c8ef;border-radius:48px 48px 20px 20px;padding:clamp(24px,4vw,48px)} .hero .verse .eyebrow{color:var(--accent)}
+.welcome.welcome-photo{background-image:linear-gradient(90deg,#211d44f5,#211d44c9 65%,#211d4499),url('../media/backgrounds/home-hero.jpg')} .welcome-photo h1 em,.welcome-photo .eyebrow{color:#ffdabd}.welcome-photo .btn.primary{background:#ffdabd;color:#282441}
+.year-banner{background:var(--butter)}.yb-title{color:var(--accent);font-size:clamp(2.5rem,7vw,5.5rem)}.yb-verse{background:var(--surface)}
+.card{box-shadow:var(--shadow)}.card.link.tile{border:1px solid var(--line);border-top:1px solid var(--line);background:var(--surface);padding:clamp(20px,3vw,30px)}.card.link.tile.pastel-lav{background:var(--lav)}.card.link.tile.pastel-sky{background:var(--sky)}.card.link.tile.pastel-mint{background:var(--mint)}.card.link.tile.pastel-peach{background:var(--peach)}.card.link.tile.pastel-rose{background:var(--rose)}.card.link.tile.pastel-butter{background:var(--butter)}.card.link.tile:hover{border-color:var(--accent)}.card.link:hover{transform:none}.card.link .go{position:static}.tile-ico{border-radius:50%;background:var(--surface)}
+.btn{border-radius:12px}.btn.primary{box-shadow:none}.btn.primary:hover{background:#1e3b34}.btn.soft:hover{background:#d2e2d7}.welcome-details .card{border-top:1px solid var(--line)}.site-footer{background:#282441;color:#edf2eb}.site-footer a{color:#edf2eb}.b3-portal-top{background:var(--mint);color:var(--ink);border:1px solid var(--line)}.b3-portal-top h2,.b3-portal-top .eyebrow,.b3-portal-top .btn{color:var(--ink)}.b3-portal-top .btn{border-color:var(--accent)}.b3-quick-link{color:var(--accent);border-color:var(--line)}.b3-quick-link:hover{background:var(--mint)}.app-side a[aria-current=page]{box-shadow:inset 3px 0 var(--accent)}
+.sanctuary-next{margin-block:clamp(24px,5vw,56px);padding:clamp(20px,4vw,36px);background:var(--mint);border:1px solid var(--line);border-radius:var(--r)}.sanctuary-next h2{font-size:clamp(1.3rem,3vw,1.8rem)}.sanctuary-next .row{gap:10px}.sanctuary-next a{background:var(--surface);border:1px solid var(--line-2);color:var(--accent);min-height:44px}.sanctuary-next a:hover{border-color:var(--accent);text-decoration:underline}
+/* Announcements remain available without forced motion or duplicated focus targets. */
+.ticker-view{overflow-x:auto;mask-image:none;-webkit-mask-image:none}.ticker-track{animation:none!important}.ticker-group[aria-hidden=true]{display:none}.ticker-item{padding:12px 20px}.ticker-label{letter-spacing:normal}
+:focus-visible{outline:3px solid #56469c!important;outline-offset:3px} .hero :focus-visible,.welcome-photo :focus-visible,.site-footer :focus-visible{outline-color:#ffd9bc!important}.hero :focus-visible{outline-color:#56469c!important}main:focus-visible{outline:none!important}
+@media(max-width:600px){.hero h1,.welcome-photo h1{font-size:clamp(2rem,8vw,3rem)}.sanctuary-next .row>a{flex:1 1 100%}.ticker-label{padding-inline:10px}.ticker-item{padding-inline:14px}.hero .verse{border-radius:28px 28px 16px 16px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* Existing tab appearance, now grouped by prayer task. */
+.prayer-navigation .tabs { margin-bottom: 12px; }
+.prayer-navigation .tab[aria-current="page"] { background: var(--accent); color: #fff; }
+.prayer-navigation { margin-bottom: 20px; }
+
+/* Registration: allow grid child and controls to shrink at the navigation breakpoint. */
+.registration-card, .registration-card form, .registration-card .field { min-width: 0; max-width: 100%; }
+.registration-card input:not([type=checkbox]), .registration-card select { min-width: 0; max-width: 100%; }
+.registration-card .check { overflow-wrap: anywhere; }
+/* C23: icon wrappers must not consume the flexible label column. */
+.b3-quick-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+.b3-quick-link{gap:10px;min-height:76px;justify-content:flex-start}
+.b3-quick-link>span.ico{flex:0 0 auto;min-width:0;display:inline-flex}
+.b3-quick-link>span:not(.ico){flex:1 1 0;min-width:0;overflow-wrap:break-word;word-break:normal;line-height:1.45}
+.app-side{scrollbar-width:thin;scrollbar-color:#a8b7ae transparent}
+.site-header .nav-bar .brand img{width:46px;height:46px;padding:0;background:transparent;border-radius:0}
+.site-header .brand,.site-header .brand .name,.welcome-details h2{color:var(--ink)}
+.site-header .brand small{color:var(--accent)}
+.welcome-photo .btn.primary:hover{background:#fff0e5;color:var(--ink)}
+.welcome-photo .btn.ghost{background:#29244888;color:#fff;border-color:#eee9ff}
+.welcome-details .welcome-contact{margin:20px 0 0;padding-top:20px;border-top:1px solid var(--line)}
+.welcome-contact .cta-row{gap:10px;margin-top:14px}
+.welcome-contact .btn.ghost{background:var(--lav);border-color:transparent;color:var(--accent);padding-inline:16px;min-height:44px}
+.welcome-contact .btn.ghost:hover{background:var(--accent);color:white}
+.welcome-details .list-row .accent{color:var(--accent)}
+@media(max-width:520px){.site-header .nav-bar .brand img{width:36px;height:36px}}
+.welcome-photo h1 em{text-wrap:balance}
+.welcome-details .card:last-child{align-self:start}
+.welcome-contact .btn{flex:1 1 135px}
+.site-header .nav-bar .brand .name{display:grid;gap:5px;font-size:clamp(1.12rem,2.5vw,1.52rem);letter-spacing:.018em;line-height:1.12;max-width:none;font-weight:750;white-space:nowrap}
+.site-header .nav-bar .brand .name small{font:650 clamp(.56rem,1.15vw,.72rem)/1.2 system-ui;letter-spacing:.04em;color:var(--accent);border-top:2px solid #eab797;padding-top:4px}
+.site-header .nav-bar .brand img{width:50px;height:54px}
+.nav-bar .brand{flex-shrink:0}
+.yb-inner:has(.yb-verse:only-child){display:block;max-width:950px;text-align:center}
+.channel-art .player-btn{background:linear-gradient(120deg,#2518498c,#34173530),url('../media/backgrounds/home-hero.jpg') center/cover}
+.site-footer .foot-grid{display:grid;grid-template-columns:1fr .65fr 1.2fr .8fr;gap:clamp(22px,4vw,60px);padding-block:24px;align-items:start}
+.site-footer .foot-brand .brand{font-size:1.42rem;line-height:1.25;white-space:normal}
+.site-footer .foot-grid h4{color:#ffdabd;letter-spacing:.12em;margin:0 0 1em}
+.site-footer .foot-grid li{margin-bottom:9px;line-height:1.55}
+.site-footer .foot-grid .social{display:flex;flex-wrap:wrap;gap:8px}
+.social-link[aria-disabled=true]{opacity:.75;cursor:default}
+.social-link.instagram .s-dot{background:#a6316a}.social-link.facebook .s-dot{background:#234eac}
+.prayer-navigation{display:block;margin:22px 0}
+.prayer-menu{background:white;border:1px solid var(--line);border-radius:18px}
+.prayer-menu summary,#events-calendar summary{cursor:pointer;font-weight:700;color:var(--accent)}
+.prayer-menu summary{display:flex;align-items:center;gap:12px;padding:16px 20px}
+.prayer-menu summary::after{content:"+";margin-left:auto}.prayer-menu[open] summary::after{content:"−"}
+.prayer-groups{display:grid;grid-template-columns:repeat(3,1fr);padding:18px 20px;gap:24px;border-top:1px solid var(--line)}
+.prayer-groups h3{font-size:1.15rem}.prayer-groups a{display:block;padding:10px 0;color:var(--accent)}
+.prayer-groups a[aria-current],.prayer-groups a:hover{text-decoration:underline;font-weight:bold}
+.event-title{font:inherit;text-align:left;color:var(--accent);text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+#events-calendar[open] summary{margin-bottom:20px}
+#events-calendar,#events-gallery,#home-wall,#receipts,#transparency,#church-forms{scroll-margin-top:145px}
+@media(max-width:1040px){
+ .site-footer .foot-grid{grid-template-columns:.8fr 1.3fr .9fr;gap:24px}
+ .site-footer .foot-grid .foot-brand{grid-column:1/-1;border-bottom:1px solid #ffffff42;padding-bottom:24px}
+}
+@media(max-width:680px){
+ .prayer-groups,.site-footer .foot-grid{grid-template-columns:1fr}
+ .site-footer .foot-grid ul{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+ .site-footer .foot-grid>div:nth-child(3) ul{grid-template-columns:1fr}
+ .site-header .nav-bar .brand img{width:35px;height:40px}
+}
+@media(max-width:540px){
+ .site-header .nav-bar{flex-wrap:wrap;justify-content:space-between;row-gap:6px;padding-block:8px;height:auto}
+ .site-header .nav-bar .brand .name{font-size:1rem}
+ .site-header .nav-bar .brand .name small{font-size:.51rem}
+ .site-header .nav-bar .brand{gap:6px}
+}
+.site-header .nav-bar .brand img{width:112px;height:60px;object-fit:cover;object-position:center;border-radius:8px}
+@media(max-width:680px){.site-header .nav-bar .brand img{width:78px;height:44px}}
+@media(max-width:440px){.site-header .nav-bar .brand img{width:64px;height:36px}}
+.site-header .nav-bar .brand .name small{display:block!important;white-space:nowrap}
+@media(max-width:540px){
+ .site-header .nav-bar .brand .name{font-size:1.14rem}
+ .site-header .nav-bar .brand .name small{font-size:.59rem}
+}
+
+/* Acceptance review. Shared hierarchy and responsive grid. */
+:root {
+  --font:"Noto Sans Kannada","Noto Sans Devanagari",sans-serif;
+  --serif:var(--font);
+  --muted:#514c68;
+  --gap:clamp(1rem,2vw,1.5rem);
+  --shadow:0 4px 18px #2824410a;
+}
+html:lang(hi){--font:"Noto Sans Devanagari","Noto Sans Kannada",sans-serif}
+body,button,input,textarea,select {font-family:var(--font)}
+body,#main p,#main li,.app-main,.app-side a,.side-nav a,input,textarea,select {font-size:1rem;line-height:1.65}
+#main :is(.page-head h1,.app-main>h1,.page-title,.content-col h1) {
+  font-size:clamp(2rem,3.8vw,3rem);line-height:1.25;letter-spacing:-.025em;margin:0 0 .55em;
+}
+#main :is(.page-head,.prose,.content-col,.form-card,.app-main) {text-align:start}
+#main :is(.page-head,.prose,.content-col,.card) p {max-inline-size:70ch;text-align:start}
+#main :is(.grid,.split,.app-main,.content-col,.row,.cta-row,.stack,.list-row)>* {min-width:0;overflow-wrap:anywhere}
+#main .page-head {margin:0 0 clamp(1.5rem,3vw,2.75rem)}
+#main .page-head .lead {font-size:1.125rem;color:var(--muted)}
+#main .grid {gap:var(--gap)}
+#main .grid .card {padding:clamp(1.1rem,2vw,1.65rem);box-shadow:var(--shadow)}
+#main .grid .card.link {display:flex;flex-direction:column;align-items:flex-start;gap:.45rem}
+#main .card.link .go {margin-block-start:auto}
+#main .card.link:hover {box-shadow:0 5px 16px #493b831a}
+#main .program-list {margin-block:clamp(2rem,5vw,4rem)}
+#main .program-list h2 {margin:0}
+#main .program-list .card h3 {margin:.4rem 0}
+#main :is(#weekly,#receipts,#transparency,#home-wall,#church-forms){scroll-margin-top:calc(var(--hdr) + 2rem)}
+#main .app-main .b3-portal-top {padding:1rem 1.25rem;margin-block:0 1.5rem;gap:1rem;flex-wrap:wrap}
+#main .app-main .b3-portal-top h2 {font-size:1.125rem;margin:0}
+#main .app-side a[aria-current=page],#main .side-nav a[aria-current=page]{background:#ece7fc;color:#362865}
+#main :is(.btn,.tab,.social-link,summary) {min-height:44px;white-space:normal}
+.btn {font-weight:500;transition:background-color .18s,color .18s}
+.btn.primary {font-weight:700}
+.btn svg,.icon-btn svg,.social-link svg {flex-shrink:0;vertical-align:middle}
+#main :is(.prose p,.lead,.muted) a {text-decoration:underline;text-underline-offset:.2em}
+#main label {line-height:1.45}
+#main .field {gap:.375rem}
+#main :is(.cta-row,.row,.tabs) {flex-wrap:wrap}
+#main .tabs {max-width:100%;border-radius:1.5rem}
+#main :is(.app-main,.grid,.content-col) img {max-width:100%}
+#main .card img:not(.avatar):not([alt*="profile"]) {object-fit:cover}
+:focus-visible {outline:3px solid #493b83!important;outline-offset:3px;box-shadow:0 0 0 3px white!important}
+.site-footer :focus-visible {outline-color:#ffdabf!important;box-shadow:none!important}
+@media(min-width:901px) {
+  #main :is(.grid.g2,.grid.g3,.grid.g4,.split.two,.split-layout,.app-shell) {
+    display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:var(--gap)
+  }
+  #main :is(.grid.g2,.split.two)>* {grid-column:span 6}
+  #main .grid.g3>* {grid-column:span 4}
+  #main .grid.g4>* {grid-column:span 3}
+  #main .split-layout>.content-col,#main .app-shell>.app-main {grid-column:span 9}
+  #main .split-layout>.side-nav,#main .app-shell>.app-side {grid-column:span 3}
+  #main .app-main .grid.g3>* {grid-column:span 6}
+}
+@media(max-width:900px) {
+  #main .split-layout {display:block}
+  #main .side-nav {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));grid-auto-flow:row;position:static;margin-top:2rem}
+  #main .side-nav h4 {grid-column:1/-1}
+  #main .side-nav a {white-space:normal}
+  #main :is(.grid.g2,.grid.g3,.grid.g4) {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:660px) {
+  #main :is(.grid.g2,.grid.g3,.grid.g4,.split.two) {grid-template-columns:minmax(0,1fr)}
+  #main .cta-row .btn {flex:1 1 12rem}
+  #main .list-row {flex-wrap:wrap;gap:.5rem}
+  #main .page-head {padding-inline:0}
+  #main .app-main .b3-portal-top {padding:1rem}
+  #main .app-main .b3-portal-top .btn {font-size:.9rem}
+  #main :is(.tab,.btn) {overflow-wrap:anywhere}
+  #main .tbl:has(td[data-label]) :is(tbody,tr,td) {min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:normal}
+}
+@media(prefers-reduced-motion:reduce) {
+  *,*::before,*::after {animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}
+
+#site-header .nav-actions .chat-fab {
+  position:static;width:44px;height:44px;min-width:44px;padding:0;justify-content:center;
+  border-radius:12px;background:var(--accent-soft);color:var(--accent);box-shadow:none;
+}
+#site-header .chat-fab .lbl {display:none}
+#site-header .chat-fab:is(:hover,[aria-expanded=true]) {background:var(--accent);color:white}
+#chat-root .chat-panel {bottom:1rem;max-height:calc(100dvh - 2rem)}
+@media(max-width:480px) {
+  #site-header .nav-actions {gap:6px}
+  #site-header .lang-sw {max-width:clamp(102px,32vw,132px)}
+}
+
+.social .social-link.whatsapp .s-dot {background:#10663d;color:#fff}
+#main .stack>a.btn {justify-self:start;align-self:flex-start}
+#main .split-layout>.side-nav {align-self:start}

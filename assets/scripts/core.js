@@ -33,9 +33,9 @@ const t = (key) => {
   return e[I18N.langs.indexOf(lang)] || e[0];
 };
 const L = (v) => (v && typeof v === "object") ? (v[lang] || v.en || "") : (v || "");
-const Q = (en, kn, ta, ml) => ({ en, kn, ta, ml });
-const QT = (key) => { const v = I18N.T[key]; return Q(v[0], v[1], v[2], v[3]); };
-const LOCALES = { en: "en-IN", kn: "kn-IN", ta: "ta-IN", ml: "ml-IN" };
+const Q = (en, kn, hi) => ({ en, kn, hi });
+const QT = (key) => { const v = I18N.T[key]; return Q(v[0], v[1], v[2]); };
+const LOCALES = { en: "en-IN", kn: "kn-IN", hi: "hi-IN" };
 
 /* ---------- icons ---------- */
 const ICONS = {
@@ -97,7 +97,7 @@ function saveFile(name, text, type) {
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 function toCSV(rows, cols) {
-  const esc = (v) => { const s = v === null || v === undefined ? "" : String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const esc = (v) => { let s = v === null || v === undefined ? "" : String(v); if(/^\s*[=+@-]/.test(s))s="'"+s; return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   return [cols.map((c) => esc(c.l || c.k)).join(",")].concat(rows.map((r) => cols.map((c) => esc(r[c.k])).join(","))).join("\n");
 }
 

@@ -1,0 +1,51 @@
+/* Editorial tools and published pieces */
+.desk,.desk *,.desk-dialog *{min-width:0;overflow-wrap:anywhere}
+.desk{gap:1rem}
+.desk-row,.desk-hero{display:flex;align-items:center;flex-wrap:wrap;gap:.55rem}
+.desk-row>*:is(.desk-field,input,select){flex:1 1 10rem}
+.desk-hero{background:var(--pine);color:white;padding:1.5rem;justify-content:space-between;border-radius:10px}
+#main .desk-hero h2{font:400 clamp(1.55rem,3vw,2.3rem)/1.25 var(--serif);color:white;margin:0}
+.desk-hero .eyebrow{color:#edd6ad}
+.desk-hero .btn.primary{background:#f4dba9;color:var(--pine)}
+.desk-list,.desk-block,.desk-group{border:1px solid var(--line);background:white;border-radius:10px}
+.desk-block,.desk-group{padding:clamp(14px,2vw,24px)}
+.desk-list article{display:grid;grid-template-columns:minmax(0,1fr) minmax(130px,.7fr) auto;padding:18px;gap:12px;align-items:center}
+.desk-list article+article{border-top:1px solid var(--line)}
+.desk-list article:hover{background:#f3f6f2}
+.desk small{display:block;color:var(--muted);margin-top:.3rem;line-height:1.45}
+.desk-status:not(:empty),.desk-note{padding:.85em 1em;background:var(--sage);color:var(--pine);border-left:3px solid var(--forest)}
+.desk-status.bad,.desk-dialog [role=alert]{background:#f9ebe4;color:#812b18}
+.desk-chip{display:inline-block;font-size:.85rem;font-weight:600;background:var(--butter);padding:.3em .7em;border-radius:5px;color:var(--pine)}
+.desk-chip.Published{background:var(--sage)}
+.desk-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.desk-fields h3{grid-column:1/-1}
+.desk-field{display:grid;gap:.35em;color:var(--pine);font-weight:600}
+.desk-check{display:flex;align-items:center;gap:.55rem}
+.desk-check input{width:20px;height:20px}
+.desk-block>.desk-row:first-child b{cursor:grab;flex:1 1 150px;font-size:1.1rem}
+.desk-block{border-left:4px solid var(--forest)}
+.desk-block.disabled-section{border-left-color:var(--gold);background:#faf4e9}
+.desk-media{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(225px,100%),1fr));gap:15px}
+.desk-media article img{width:100%;height:165px;background:var(--ivory);object-fit:contain;border-radius:6px}
+.desk-thumb{width:110px;height:74px;object-fit:contain}
+.desk-dialog{background:var(--ivory);border:0;border-radius:14px;padding:clamp(12px,2vw,24px);width:min(1120px,96vw);max-height:94dvh;color:var(--pine);box-shadow:var(--shadow-lg)}
+.desk-dialog::backdrop{background:#0c2524b8}
+.desk-dialog>.desk-row{justify-content:space-between;margin-bottom:18px}
+.desk-screen{overflow:hidden;background:#cedbd4;display:flex;justify-content:center;position:relative}
+.desk-frame{position:absolute;top:0;border:0;max-width:none;transform-origin:top center;background:var(--ivory)}
+.cms-piece{margin-block:clamp(1.25rem,4vw,4rem);padding:clamp(20px,4vw,64px);overflow-wrap:anywhere}
+.cms-copy p{white-space:pre-line;max-width:68ch}
+.cms-center{text-align:center}.cms-center p{margin-inline:auto}
+.cms-forest{background:var(--pine);color:white}
+.cms-sage{background:var(--sage)}.cms-lavender{background:var(--lav)}.cms-blue{background:var(--sky)}
+.cms-gallery,.cms-columns,.cms-story,.cms-hero:has(img){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:var(--gap);align-items:center}
+.cms-gallery figure{margin:0}
+.cms-gallery img{width:100%;aspect-ratio:16/10;object-fit:cover;object-position:var(--crop)}
+.crop-contain img{object-fit:contain}.crop-portrait img{aspect-ratio:4/5}
+.cms-columns article{padding:1.5rem;background:#ffffff88;color:var(--pine);border-top:2px solid var(--gold)}
+.cms-bento .cms-columns article:first-child{background:var(--pine);color:white;font:1.5rem var(--serif);grid-row:span 2}
+.cms-piece blockquote{border-left:2px solid var(--gold);padding-left:1em;font:italic clamp(1.45rem,3vw,2.2rem)/1.4 var(--serif)}
+.cms-notice,.cms-announcement{background:#efe5d2;color:var(--pine);padding:1rem;text-align:center}
+.cms-rule{border:0;border-top:1px solid var(--gold)}
+@media(max-width:1140px){.desk-list article{grid-template-columns:1fr 1fr}.desk-list article .desk-row{grid-column:1/-1}}
+@media(max-width:590px){.desk-list article,.desk-fields{grid-template-columns:1fr}.desk-row .btn{flex:1 1 auto}.desk-dialog .desk-row{gap:6px}}

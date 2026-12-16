@@ -28,8 +28,8 @@ function locationLinks() {
 }
 function createPlayer(videoId, opts) {
   opts = opts || {};
-  const id = videoId || CONFIG.live.youtubeVideoId || (D.sermons[0] && youtubeId(D.sermons[0].video_url));
-  const box = h("div", { class: "player" });
+  const id = opts.channel && CONFIG.live.youtubeChannelId ? null : videoId || CONFIG.live.youtubeVideoId || (D.sermons[0] && youtubeId(D.sermons[0].video_url));
+  const box = h("div", { class: id ? "player" : "player channel-art" });
   const btn = h("button", { class: "player-btn", type: "button", "aria-label": "Play video" }, id ? h("img", { src: "https://img.youtube.com/vi/" + id + "/hqdefault.jpg", alt: "", loading: "lazy", width: 480, height: 360 }) : null, h("span", { class: "play-ico" }, icon("play", 26)), h("span", { class: "player-label" }, opts.label || "Play video"));
   btn.addEventListener("click", () => {
     const src = opts.channel && CONFIG.live.youtubeChannelId
@@ -79,15 +79,15 @@ function testimoniesList(limit) {
 function faqList() {
   const sched = D.schedule.filter((s) => !s.online).map((s) => t("day." + s.day) + " " + fmtTime(s) + " " + t(s.nameKey) + " (" + D.locations[s.loc].place + ")").join("; ");
   const items = [
-    ["What time are the services?", sched + ". Online: Youth Prayer on Mondays at 9:30 PM and Bible Study on Wednesdays at 8:45 PM."],
-    ["Which languages are the services in?", "English, Malayalam, Kannada and Tamil, depending on the service."],
+    ["What time are the services?", sched + ". "+t("online")+": "+D.schedule.filter(s=>s.online).map(s=>t(s.nameKey)+" · "+t("day."+s.day)+" "+fmtTime(s)).join("; ")],
+    ["Which languages are the services in?", "English, Malayalam, Kannada, Tamil and Hindi, depending on the service."],
     ["Do I need to register or pay to attend?", "No. Everyone is welcome and there is no cost. You may tell us you are coming from the First-time visitor page if you like."],
     ["Are children welcome?", "Yes. Children and youth are part of every service, and Sunday School teaches the Bible to children."],
     ["Can I join the service online?", "Yes. Watch live or catch up on past services on the Watch page, and join our online prayer and Bible study."],
     ["How can I ask for prayer?", "Send a request on the Prayer page. Requests are only shown publicly if you ask us to."],
     ["Who can I talk to about a personal matter?", "You can ask to talk with a pastor or request spiritual counselling on the Prayer page."],
     ["How do I become a member?", "Read about membership, then send an enquiry from the New Here menu."],
-    ["How can I give?", "On the Give page you can give online by card or UPI, or scan the UPI QR code."],
+    ["How can I give?", t("giving.off")],
     ["How is my personal information used?", "We use your details only to respond to your request. Prayer requests and testimonies are never made public without your permission."]
   ];
   return h("div", { class: "faq" }, items.map(([q, a]) => h("details", { class: "card" }, h("summary", null, q), h("p", null, a))));
@@ -197,13 +197,13 @@ function visitorForm() {
 }
 
 /* ---------- section pages (About, New Here, Ministries, Gatherings, Get involved) ---------- */
-const hubKeyOf = (page) => (page === "gatherings" || page === "connect") ? "ministries" : page;
-const PAGE_LABEL = { about: "About", visit: "New Here", ministries: "Ministries", gatherings: "Ministries", connect: "Ministries" };
+const hubKeyOf = (page) => (page === "connect") ? "ministries" : page;
+const PAGE_LABEL = { about: "About", visit: "New Here", ministries: "Ministries", gatherings: "Daily Prayer Programs", connect: "Ministries" };
 
 function hubPage(key) {
   const cfg = CONTENT[key];
   const root = h("div", { class: "container section" }, h("span", { class: "eyebrow" }, PAGE_LABEL[key] === "New Here" ? t("nav.visit") : t("nav." + key)), h("h1", { class: "page-title" }, key === "visit" ? "New here? Welcome." : key === "ministries" ? L(cfg.title) : L(cfg.title)), h("p", { class: "lead" }, L(cfg.intro)));
-  HUB[key].forEach((g) => {
+  (key==="gatherings"?[{title:t("daily.more"),page:key,slugs:cfg.items.map(it=>it.slug)}]:HUB[key]).forEach((g) => {
     root.append(h("h2", { class: "hub-h" }, g.title));
     const grid = h("div", { class: "grid g3" });
     g.slugs.forEach((slug, i) => {
@@ -222,14 +222,21 @@ function sectionPage(page, sub) {
   const idx = cfg.items.findIndex((i) => i.slug === sub);
   if (idx < 0) return hubPage(key);
   const item = cfg.items[idx];
-  const side = h("nav", { class: "side-nav", "aria-label": "Section menu" });
-  HUB[key].forEach((g) => {
+  const side = key==="ministries" ? null : h("nav", { class: "side-nav", "aria-label": "Section menu" });
+  if(side)
+  (key==="gatherings"?[{title:t("daily.more"),page:key,slugs:cfg.items.map(it=>it.slug)}]:HUB[key]).forEach((g) => {
     side.append(h("h4", null, g.title));
     g.slugs.forEach((slug) => { const it = hubItem(g.page, slug); if (it) side.append(h("a", { href: "#" + g.page + "/" + slug, "aria-current": g.page === page && slug === sub ? "page" : null }, itemTitle(it))); });
   });
-  const head = h("header", { class: "page-head" + (page === "ministries" ? " mhero" : "") }, h("a", { class: "crumb", href: "#" + key }, "← " + (key === "visit" ? t("nav.visit") : t("nav." + key))), h("h1", null, itemTitle(item)), itemDesc(item) && page !== "about" ? h("p", { class: "lead" }, itemDesc(item)) : null);
+  const head = h("header", { class: "page-head" + (page === "ministries" ? " mhero" : "") }, h("a", { class: "crumb", href: "#" + key }, "← " + (key === "gatherings" ? PAGE_LABEL.gatherings : t("nav." + key))), h("h1", null, itemTitle(item)), itemDesc(item) && page !== "about" ? h("p", { class: "lead" }, itemDesc(item)) : null);
   const body = h("div", { class: "prose" });
   renderBlocks(body, item.blocks, { prefix: page === "ministries" ? "Ministry: " + itemTitle(item) + "\n" : "" });
+  if (page === "about" && sub === "membership") body.append(requestForm("membership", {
+    heading:"Apply for membership",requireEmail:true, intro:"The church team will review your request and contact you.",
+    fields:[f("church","Church location","select",{options:D.churchList,req:1})],
+    messageLabel:"Tell us about yourself (optional)", submit:"Submit membership request",
+    success:"Your membership request has been sent for review."
+  }));
   if (page === "ministries") {
     body.append(h("h3", { class: "blk-h" }, t("m.involved")), requestForm("ministry", { heading: "Ask about " + itemTitle(item), prefix: "Ministry: " + itemTitle(item) + "\n", messageLabel: "What would you like to know?" }));
   }
@@ -237,5 +244,5 @@ function sectionPage(page, sub) {
   const mk = (it, label, cls) => h("a", { class: cls, href: "#" + page + "/" + it.slug }, h("small", null, label), h("b", null, itemTitle(it)));
   if (idx > 0) pager.append(mk(cfg.items[idx - 1], t("pager.prev"), "pg-prev"));
   if (idx < cfg.items.length - 1) pager.append(mk(cfg.items[idx + 1], t("pager.next"), "pg-next"));
-  return h("div", { class: "container section split-layout" }, side, h("div", { class: "content-col" }, head, body, pager.children.length ? pager : null));
+  return h("div", { class: side ? "container section split-layout" : "container section ministry-detail" }, h("div", { class: "content-col" }, head, body, pager.children.length ? pager : null), side);
 }

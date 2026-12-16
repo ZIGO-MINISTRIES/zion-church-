@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Zion Miracle Harvest Church</title>
+  <path fill="#393263" d="M4 58V30a28 28 0 0 1 56 0v28Q32 69 4 58"/>
+  <path fill="#ffbf93" d="M13 40a19 19 0 0 1 38 0Q40 40 32 46Q24 40 13 40"/>
+  <path fill="none" stroke="#ffdbb8" stroke-linecap="round" stroke-width="2.5" d="m13 20 4 4m34-4-4 4M21 12l3 5m19-5-3 5"/>
+  <path fill="#393263" d="M29 19h6v9h7v5h-7v12l-3 2-3-2V33h-7v-5h7z"/>
+  <path stroke="#fffaf6" stroke-width="4" fill="none" d="M10 44q12 0 22 7 10-7 22-7"/>
+  <path stroke="#c7baff" stroke-width="3" fill="none" d="M10 51q12 0 22 6 10-6 22-6"/>
+</svg>

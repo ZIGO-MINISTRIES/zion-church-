@@ -11,6 +11,7 @@ const D = {
     { id: "en", nameKey: "svc.en", day: 0, h: 7,  m: 0,  loc: "chikka" },
     { id: "mk", nameKey: "svc.mk", day: 0, h: 8,  m: 0,  loc: "chikka" },
     { id: "tk", nameKey: "svc.tk", day: 0, h: 11, m: 0,  loc: "gotti" },
+    { id: "hi", nameKey: "svc.hi", day: 0, h: 17, m: 30, loc: "gotti" },
     { id: "kn", nameKey: "svc.kn", day: 1, h: 18, m: 30, loc: "kariya" },
     { id: "yp", nameKey: "evt.youth", day: 1, h: 21, m: 30, online: true, join: "" },
     { id: "bs", nameKey: "evt.bible", day: 3, h: 20, m: 45, online: true, join: "" }

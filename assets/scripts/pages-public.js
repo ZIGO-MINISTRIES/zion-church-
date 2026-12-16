@@ -7,22 +7,22 @@ function pageHead(eyebrow, title, lead) {
   return h("header", { class: "page-head" }, eyebrow ? h("span", { class: "eyebrow" }, eyebrow) : null, h("h1", { class: "page-title" }, title), lead ? h("p", { class: "lead" }, lead) : null);
 }
 function tabbed(page, sub, tabs, head) {
+  tabs=tabs.filter(tab=>Site.available(page+"/"+tab.id));
+  if(!tabs.length)return notFound();
   const cur = tabs.find((x) => x.id === sub) || tabs[0];
   const panel = h("div", { class: "tab-panel", role: "tabpanel", id: "panel-" + cur.id });
   const root = h("div", { class: "container section" }, pageHead(head.eyebrow, head.title, head.lead),
-    tabsBar(tabs, cur.id, (id) => { location.hash = "#" + page + "/" + id; }, head.title), panel);
+    head.navigation ? head.navigation(tabs, cur.id) : tabsBar(tabs, cur.id, (id) => { location.hash = "#" + page + "/" + id; }, head.title), panel);
+  if (head.navigation) panel.removeAttribute("role");
   const node = cur.render();
   panel.append(node);
   return root;
-}
-function loginPrompt(what) {
-  return h("div", { class: "card pastel-lav center-card" }, h("h3", null, "Members only"), h("p", null, "Please log in or create a free member account to " + what + "."),
-    h("div", { class: "cta-row center" }, h("a", { class: "btn primary", href: "#login" }, "Log in"), h("a", { class: "btn ghost", href: "#register" }, "Create account")));
 }
 function socialLinks(cls) {
   const names = { youtube: "YouTube", facebook: "Facebook", instagram: "Instagram", whatsapp: "WhatsApp", telegram: "Telegram", x: "X" };
   const wrap = h("div", { class: "social " + (cls || "") });
   Object.keys(names).forEach((k) => { const url = CONFIG.social[k]; if (url) wrap.append(h("a", { class: "social-link " + k, href: url, target: "_blank", rel: "noopener noreferrer", "aria-label": names[k] }, h("span", { class: "s-dot" }, names[k].slice(0, 1)), names[k])); });
+  if(!CONFIG.social.facebook) wrap.append(h("span",{class:"social-link facebook","aria-disabled":"true",title:"Official page pending"},h("span",{class:"s-dot"},"F"),"Facebook · Coming soon"));
   return wrap;
 }
 
@@ -70,7 +70,7 @@ function nextGatheringCard() {
       name.textContent = t(g.s.nameKey);
       meta.textContent = t("day." + g.s.day) + " · " + fmtTime(g.s) + " · " + (g.s.online ? t("online") : D.locations[g.s.loc].place);
       clear(act);
-      act.append(g.s.online ? ctaBtn({ label: "Join online", href: "#pray/room", kind: "soft" }) : ctaBtn({ label: t("next.dirs"), href: D.locations[g.s.loc].map, kind: "soft" }), ctaBtn({ label: "Watch live", href: "#watch/live", kind: "ghost", icon: "video" }));
+      act.append(g.s.online ? ctaBtn({ label: "Join online", href: g.s.join || "#pray/room", kind: "soft" }) : ctaBtn({ label: t("next.dirs"), href: D.locations[g.s.loc].map, kind: "soft" }), ctaBtn({ label: "Watch live", href: "#watch/live", kind: "ghost", icon: "video" }));
     }
     cd.hidden = g.live; liveBox.hidden = !g.live;
     if (!g.live) {
@@ -91,11 +91,17 @@ function welcomePage() {
   D.schedule.forEach((s) => times.append(h("div", { class: "list-row" }, h("div", null, h("b", null, t(s.nameKey)), h("small", null, s.online ? t("online") : D.locations[s.loc].place)), h("strong", { class: "accent" }, t("day." + s.day) + " · " + fmtTime(s)))));
   const locs = h("div", { class: "list-card" });
   Object.values(D.locations).forEach((l) => locs.append(h("a", { class: "list-row link-row", href: l.map, target: "_blank", rel: "noopener noreferrer" }, h("div", null, h("b", null, l.name), h("small", null, l.city)), h("span", { class: "accent" }, t("contact.dirs")))));
-  return h("section", { class: "welcome" }, h("div", { class: "container" },
-    h("img", { class: "w-logo", src: "assets/media/brand/zigo-ministries-logo.webp", alt: "ZIGO Ministries logo", width: 84, height: 84 }),
-    h("span", { class: "eyebrow" }, t("welcome.tag")), h("h1", { html: t("welcome.h1") }), h("p", { class: "lead" }, t("welcome.p")),
-    h("div", { class: "grid g2 w-grid" }, h("div", { class: "card" }, h("h2", null, t("welcome.times")), times), h("div", { class: "card" }, h("h2", null, t("contact.locations")), locs)),
-    h("a", { class: "btn primary lg", href: "#home" }, t("welcome.more"), icon("arrow", 18))));
+  const contact = h("div", {class:"welcome-contact"}, h("h2", null, t("nav.contact")), h("div", {class:"cta-row"}, CONFIG.phones.map(p => h("a", {class:"btn ghost", href:"tel:"+p}, p)), h("a", {class:"btn ghost", href:"https://wa.me/"+CONFIG.whatsapp, target:"_blank", rel:"noopener noreferrer"}, "WhatsApp"), CONFIG.email ? h("a", {class:"btn ghost", href:"mailto:"+CONFIG.email}, CONFIG.email) : null));
+  return h("div", { class: "welcome-page" },
+    h("section", { class: "welcome welcome-photo" }, h("div", { class: "container" },
+      h("span", { class: "eyebrow" }, "ZIGO MINISTRIES · BENGALURU"),
+      h("h1", { html: t("welcome.h1") }), h("p", { class: "lead" }, t("welcome.p")),
+      h("div", { class: "cta-row welcome-actions" },
+        h("a", { class: "btn primary lg", href: "#home" }, t("welcome.new"), icon("arrow", 18)),
+        h("a", { class: "btn ghost lg", href: "#about/membership" }, ({en:"Membership",kn:"ಸದಸ್ಯತ್ವ",hi:"सदस्यता"})[lang])))),
+    h("section", { class: "container welcome-details" },
+      h("div", { class: "grid g2 w-grid" }, h("div", { class: "card" }, h("h2", null, t("welcome.times")), times), h("div", { class: "card" }, h("h2", null, t("contact.locations")), locs, contact))));
+
 }
 
 /* ---------- home ---------- */
@@ -104,21 +110,40 @@ function homePage() {
   /* verse card */
   let vi = 0;
   const vt = h("blockquote"), vr = h("figcaption");
-  const showVerse = (i) => { vi = (i + D.verses.length) % D.verses.length; vt.textContent = "“" + D.verses[vi][0] + "”"; vr.textContent = D.verses[vi][1] + " · KJV"; };
-  showVerse(0);
-  const vtimer = setInterval(() => showVerse(vi + 1), 9000); onLeave(() => clearInterval(vtimer));
+  const showVerse = (i) => {
+    vi = (i + DAILY_VERSES.length) % DAILY_VERSES.length;
+    vt.textContent = "“" + DAILY_VERSES[vi][0] + "”";
+    vr.textContent = DAILY_VERSES[vi][1] + " · KJV";
+  };
+  /* Manual verse navigation avoids unexpected reading interruptions. */
   const verse = h("figure", { class: "verse card", "aria-live": "polite" }, h("span", { class: "eyebrow" }, t("verse.kicker")), vt, vr,
     h("div", { class: "verse-nav" }, h("button", { class: "icon-btn", type: "button", "aria-label": "Previous verse", onclick: () => showVerse(vi - 1) }, "←"), h("button", { class: "icon-btn", type: "button", "aria-label": "Next verse", onclick: () => showVerse(vi + 1) }, "→")));
 
   const hero = h("section", { class: "hero" }, h("div", { class: "container hero-grid" },
     h("div", null, h("span", { class: "eyebrow" }, "ZIGO MINISTRIES · BENGALURU"), h("h1", { html: t("hero.h1") }), h("p", { class: "lead" }, t("hero.p")),
-      h("div", { class: "cta-row" }, h("a", { class: "btn primary lg", href: "#visit" }, t("hero.visit"), icon("arrow", 18)), h("a", { class: "btn ghost lg", href: "#watch/live" }, icon("video", 18), "Watch live"))),
+      h("div", { class: "cta-row" }, h("a", { class: "btn primary lg", href: "#visit" }, t("hero.visit"), icon("arrow", 18)), h("a", { class: "btn ghost lg", href: "#watch/live" }, icon("video", 18), t("nav.live")))),
+    h("figure",{class:"gather-photo"}, h("img",{src:"assets/media/backgrounds/home-hero.jpg",alt:"Worship at Zion Miracle Harvest Church",fetchPriority:"high"})),
     verse));
 
-  const banner = h("section", { class: "year-banner", "aria-label": "Theme for the year" }, h("div", { class: "container yb-inner" },
-    h("div", { class: "yb-text" }, h("span", { class: "yb-lead" }, yt.lead), h("span", { class: "yb-title" }, yt.title), h("span", { class: "yb-year" }, yt.year)),
-    h("figure", { class: "yb-verse" }, h("blockquote", null, "“" + yt.verse + "”"), h("figcaption", null, yt.ref))));
 
+  let lastDay;
+  function refreshReading() {
+    const number = Math.floor((Date.now()+19800000)/86400000);
+    if (lastDay === number) return;
+    lastDay = number;
+    showVerse(2*number);
+  }
+  refreshReading();
+  const clock = setInterval(refreshReading,60000);
+  document.addEventListener("visibilitychange", refreshReading);
+  onLeave(()=>{
+    clearInterval(clock);
+    document.removeEventListener("visibilitychange", refreshReading);
+  });
+  // Keep the original CMS index reserved for the optional annual theme.
+  const banner = yt.title ? h("section",{class:"year-banner"},
+    h("div",{class:"container yb-text"},yt.lead,h("span",{class:"yb-title"},yt.title),yt.year)) : h("template");
+  
   /* ticker */
   const tickerTrack = h("div", { class: "ticker-track" });
   const ticker = h("div", { class: "ticker", role: "region", "aria-label": t("ticker.aria") }, h("span", { class: "ticker-label" }, t("ticker.label")), h("div", { class: "ticker-view" }, tickerTrack));
@@ -135,12 +160,8 @@ function homePage() {
   })();
 
   /* quick actions */
-  const quick = [["Plan your visit", "New here? Everything you need.", "#visit", "pastel-lav", "map"], ["Watch & listen", "Live, sermons, songs and notes.", "#watch", "pastel-sky", "video"], ["Prayer", "Request prayer or join the prayer room.", "#pray", "pastel-rose", "heart"], ["Give", "Tithes, offerings and missions.", "#give", "pastel-butter", "gift"], ["Ministries", "Find your place to serve.", "#ministries", "pastel-mint", "users"], ["Member portal", "Your profile, groups and giving.", "#portal", "pastel-peach", "id"]].filter((q) => q[2] !== "#portal" || (CONFIG.features.portal && DB.mode !== "none"));
+  const quick = [[t("b2.visit"), t("b2.visit.desc"), "#visit", "pastel-lav", "map"], [t("b2.watch"), t("b2.watch.desc"), "#watch", "pastel-sky", "video"], [t("nav.prayer"), t("b2.pray.desc"), "#pray", "pastel-rose", "heart"], [t("nav.give"), t("giving.off"), "#give", "pastel-butter", "gift"], [t("nav.ministries"), t("b2.min.desc"), "#ministries", "pastel-mint", "users"]];
   const quickGrid = h("div", { class: "grid g3" }, quick.map(([ti, de, href, tone, ic]) => h("a", { class: "card link tile " + tone, href }, h("span", { class: "tile-ico" }, icon(ic, 22)), h("h3", null, ti), h("p", null, de))));
-
-  /* watch strip */
-  const strip = h("div", { class: "grid g3 sermon-strip" });
-  safeList("sermons", { filter: { is_published: true }, order: ["preached_on", false], limit: 3 }).then((rows) => rows.slice(0, 3).forEach((s) => strip.append(sermonCard(s))));
 
   /* testimonies banner */
   const tb = h("div", { class: "tb-body", "aria-live": "polite" });
@@ -153,19 +174,20 @@ function homePage() {
     if (list.length > 1) tb.append(h("div", { class: "verse-nav" }, h("button", { class: "icon-btn", type: "button", "aria-label": t("tb.prev"), onclick: () => { tbIdx = (tbIdx - 1 + list.length) % list.length; drawTb(list); } }, "←"), h("button", { class: "icon-btn", type: "button", "aria-label": t("tb.next"), onclick: () => { tbIdx++; drawTb(list); } }, "→")));
   };
   drawTb([]);
-  safeList("testimonies", { filter: { status: "approved" }, order: ["created_at", false], limit: 8 }).then((list) => { drawTb(list); if (list.length > 1) { tbTimer = setInterval(() => { tbIdx++; drawTb(list); }, 10000); onLeave(() => clearInterval(tbTimer)); } });
+  safeList("testimonies", { filter: { status: "approved" }, order: ["created_at", false], limit: 8 }).then((list) => { drawTb(list); /* Testimonies advance only on visitor request. */ });
 
-  const social = h("section", { class: "section tight" }, h("div", { class: "container card social-band pastel-lav" }, h("div", null, h("span", { class: "eyebrow" }, "Stay connected"), h("h2", null, "Follow Zion online"), h("p", null, "Sermons, announcements and moments from church life.")), socialLinks("big")));
+  const social = h("section", { class: "section tight" }, h("div", { class: "container card social-band pastel-lav" }, h("div", null, h("span", { class: "eyebrow" }, t("b2.stay")), h("h2", null, t("b2.social")), h("p", null, t("b2.social.desc"))), socialLinks("big")));
 
-  return h("div", null, hero, banner, ticker,
-    h("section", { class: "section" }, h("div", { class: "container" }, quickGrid)),
-    h("section", { class: "section tight" }, h("div", { class: "container" }, nextGatheringCard())),
+  return h("div", {class:"home-story"}, hero, ticker,
     h("section", { class: "section" }, h("div", { class: "container" },
-      h("div", { class: "split two" }, h("div", null, h("span", { class: "eyebrow" }, t("nav.live")), h("h2", null, t("watch.h2")), h("p", { class: "lead" }, t("watch.p")), h("div", { class: "cta-row" }, h("a", { class: "btn primary", href: "#watch/live" }, "Open the Watch page", icon("arrow", 16)), h("a", { class: "btn ghost", href: CONFIG.social.youtube, target: "_blank", rel: "noopener noreferrer" }, "YouTube channel", icon("ext", 16)))), createPlayer(null, { label: "Watch the latest service", title: "Zion livestream", channel: true })),
-      h("h3", { class: "strip-h" }, "Recent messages"), strip)),
+      h("div", { class: "split two" }, h("div", null, h("span", { class: "eyebrow" }, t("nav.live")), h("h2", null, t("watch.h2")), h("p", { class: "lead" }, t("watch.p")), h("div", { class: "cta-row" }, h("a", { class: "btn primary", href: "#watch/live" }, "Open the Watch page", icon("arrow", 16)), h("a", { class: "btn ghost", href: CONFIG.social.youtube, target: "_blank", rel: "noopener noreferrer" }, "YouTube channel", icon("ext", 16)))), createPlayer(null, { label: "Watch the latest service", title: "Zion livestream", channel: true })))),
+    h("section", { class: "section" }, h("div", { class: "container" }, h("h2", {class:"b2-section-title"}, t("b2.explore")), quickGrid)),
+    h("section", { class: "section tight" }, h("div", { class: "container" }, nextGatheringCard())),
     h("section", { class: "section tight" }, h("div", { class: "container" }, h("div", { class: "tb card pastel-peach" }, h("span", { class: "eyebrow" }, t("nav.testimonies")), h("h2", null, t("tb.h2")), tb,
       h("div", { class: "cta-row center" }, h("a", { class: "btn primary", href: "#pray/testimonies" }, t("testi.form"), icon("arrow", 16)), h("a", { class: "btn ghost", href: "#pray/testimonies" }, t("tb.all")))))),
-    social);
+    banner, h("section",{class:"container section tight",id:"home-wall"},
+      h("h2",null,L(Q("Prayer wall","ಪ್ರಾರ್ಥನಾ ಗೋಡೆ","प्रार्थना दीवार"))), prayerWall("approved"),
+      h("a",{class:"btn soft",href:"#pray/request"},"Send a prayer request")), social);
 }
 
 /* ---------- Watch ---------- */
@@ -218,14 +240,29 @@ function mediaGrid(kinds, emptyText, channelPath) {
 }
 function notesList() {
   return lazy(async () => {
-    const rows = (await safeList("sermons", { filter: { is_published: true }, order: ["preached_on", false] })).filter((s) => s.notes_url);
+    const rows = (await safeList("sermons", { filter: { is_published: true }, order: ["preached_on", false] })).filter((s) => s.notes_url || s.notes_text);
     if (!rows.length) return emptyState("Sermon notes are coming", "Downloadable notes will appear here after each message.");
-    return h("div", { class: "card list-card" }, rows.map((s) => h("div", { class: "list-row" }, h("div", null, h("b", null, s.title), h("small", null, [s.preached_on ? fmtDate(s.preached_on) : "", s.speaker].filter(Boolean).join(" · "))), h("a", { class: "btn soft sm", href: s.notes_url, target: "_blank", rel: "noopener noreferrer", download: true }, icon("download", 14), "Download"))));
+    return h("div",{class:"stack"},rows.map(s=>{
+      const body=h("article",{class:"card stack"},h("h3",null,s.title),
+        h("small",null,[s.speaker,s.preached_on?fmtDate(s.preached_on):""].filter(Boolean).join(" · ")),
+        s.notes_text?h("p",{style:{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}},s.notes_text):null);
+      if(s.notes_url?.startsWith("notes/"))body.append(h("button",{type:"button",class:"btn soft",onclick:async()=>{
+        try{
+          const blob=await DB.downloadNotes(s.notes_url);
+          const url=URL.createObjectURL(blob);
+          const link=h("a",{href:url,download:"sermon-notes."+s.notes_url.split(".").pop()});
+          link.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+        }catch{toast("Could not download these notes.","bad");}
+      }},"Download notes"));
+      else if(/^https:\/\//i.test(s.notes_url))body.append(h("a",{class:"btn soft",href:s.notes_url,rel:"noopener noreferrer",target:"_blank"},"Open notes"));
+      return body;
+    }));
   });
 }
 function liveTab() {
   const yt = h("div", { class: "card" }, h("span", { class: "eyebrow" }, "YouTube Live"), h("h3", null, "Watch on YouTube"), createPlayer(null, { label: "Play live service", title: "Zion YouTube live", channel: true }),
-    h("div", { class: "cta-row" }, ctaBtn({ label: "Open on YouTube", href: CONFIG.social.youtube, kind: "ghost", icon: "ext" })));
+    h("p", {class:"muted"}, t("watch.offline")),
+    h("div", { class: "cta-row" }, ctaBtn({ label: "YouTube", href: CONFIG.social.youtube, kind: "ghost", icon: "ext" })));
   const fbUrl = CONFIG.live.facebookUrl;
   const fb = h("div", { class: "card" }, h("span", { class: "eyebrow" }, "Facebook Live"), h("h3", null, "Watch on Facebook"),
     fbUrl ? h("div", { class: "player" }, h("iframe", { src: "https://www.facebook.com/plugins/video.php?href=" + encodeURIComponent(fbUrl) + "&show_text=false&width=560", title: "Zion Facebook live", loading: "lazy", allow: "autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share; fullscreen", allowFullscreen: true }))
@@ -243,7 +280,7 @@ function watchPage(sub) {
 /* ---------- Pray ---------- */
 function prayerRequestForm() {
   return publicForm({
-    heading: "Send a prayer request", intro: "Share what you are carrying. Our prayer team reads every request.", table: "prayer_requests", submit: "Send prayer request",
+    confidential:true, heading: "Send a prayer request", intro: "Share what you are carrying. Our prayer team reads every request.", table: "prayer_requests", submit: "Send prayer request",
     fields: [f("name", "Your name (optional)", "text"), f("request", "Prayer request", "textarea", { req: 1 }), f("is_public", "Show this on the public prayer wall (after approval, first name only)", "bool")],
     consent: "I agree that the prayer team may read this request.",
     row: (v) => { const nm = v.name || (DB.profile ? DB.profile.full_name : ""); return { name: v.is_public ? nm.split(/\s+/)[0] : nm, request: v.request, is_public: !!v.is_public, status: "pending", answered_note: "", profile_id: DB.user ? DB.user.id : null }; },
@@ -253,10 +290,10 @@ function prayerRequestForm() {
 }
 function testimonyForm() {
   return publicForm({
-    heading: "Share your testimony", table: "testimonies", submit: "Submit testimony",
-    fields: [f("name", "Name (optional)", "text"), f("place", "Place (optional)", "text"), f("text", "What has God done?", "textarea", { req: 1, rows: 5 })],
+    heading: "Share an answered prayer or testimony", table: "testimonies", submit: "Submit testimony",
+    fields: [f("story","What are you sharing?","select",{options:["Testimony","Answered prayer"],def:"Testimony"}), f("name", "Name (optional)", "text"), f("place", "Place (optional)", "text"), f("text", "What has God done?", "textarea", { req: 1, rows: 5 })],
     consent: "I agree that the church may share this testimony on the website after review.",
-    row: (v) => ({ name: v.name || (DB.profile ? DB.profile.full_name : ""), place: v.place, text: v.text, status: "pending", profile_id: DB.user ? DB.user.id : null }),
+    row: (v) => ({ name: v.name || (DB.profile ? DB.profile.full_name : ""), publication_consent:true, place: v.place, text: (v.story==="Answered prayer" ? "Answered prayer · " : "") + v.text, status: "pending", profile_id: DB.user ? DB.user.id : null }),
     wa: (v) => "Testimony — " + (v.name || "Anonymous") + "\n\n" + v.text,
     successTitle: "Thank you for sharing", success: "Your testimony will be reviewed by our team and, once approved, shared to encourage others."
   });
@@ -274,11 +311,8 @@ function prayTabs() {
   const prayerOnly = (x) => x.type === "schedule" ? x.s.id === "yp" : (x.e.ministry === "prayer" || /prayer/i.test(x.e.title));
   return [
     { id: "request", label: "Prayer request", render: () => h("div", { class: "split two" }, prayerRequestForm(), h("div", { class: "stack" }, h("div", { class: "card pastel-rose" }, h("h3", null, "You don't have to pray alone"), h("p", null, "Our prayer team reads every request. Requests are never made public unless you ask us to.")), h("div", { class: "card" }, h("h3", null, "Need to talk?"), h("div", { class: "cta-row" }, h("a", { class: "btn soft sm", href: "#pray/pastor" }, "Talk to a pastor"), h("a", { class: "btn soft sm", href: "#pray/counselling" }, "Counselling"))))) },
-    { id: "wall", label: "Prayer wall", render: () => h("div", { class: "stack" }, h("p", { class: "muted" }, "Approved public requests. Please pray for these as you read."), prayerWall("approved")) },
-    { id: "answered", label: "Answered prayers", render: () => h("div", { class: "stack" }, h("p", { class: "muted" }, "Celebrate what God has done."), prayerWall("answered")) },
-    { id: "testimonies", label: "Testimonies", render: () => h("div", { class: "stack" }, testimoniesList(30), testimonyForm()) },
-    { id: "pastor", label: "Talk to a pastor", render: () => h("div", { class: "split two" }, requestForm("pastor", { heading: "Talk to a pastor", intro: "A pastor will contact you. Choose how you would like to be reached.", fields: [f("how", "How should we reach you?", "select", { options: ["Phone call", "WhatsApp", "Visit me", "Meet at church"] })], messageLabel: "What would you like to talk about?" }), h("div", { class: "card pastel-lav" }, h("h3", null, "A listening ear"), h("p", null, "Whatever you are facing, you are welcome to reach out. What you share is treated with care and respect."))) },
-    { id: "counselling", label: "Spiritual counselling", render: () => h("div", { class: "split two" }, requestForm("counselling", { heading: "Request spiritual counselling", intro: "Counselling from a pastoral and biblical perspective, in confidence.", fields: [f("topic", "What is it about?", "select", { options: ["Family", "Marriage", "Grief and loss", "Faith and doubt", "Anxiety or stress", "Other"] }), f("mode", "Preferred way to meet", "select", { options: ["In person", "Phone call", "Video call"] })], messageLabel: "Anything you would like us to know first? (optional)" }), h("div", { class: "card pastel-mint" }, h("h3", null, "Confidential and caring"), h("p", null, "Your request is seen only by our pastoral team. If you are in immediate danger or crisis, please call your local emergency number right away."))) },
+    { id: "testimonies", label: "Answered prayers and testimonies", render: () => h("div", { class: "stack" }, testimonyForm(), prayerWall("answered"), testimoniesList(30)) },
+    { id: "pastor", label: "Pastoral care and counselling", render: () => h("div", { class: "split two" }, requestForm("pastor", { heading: "Talk to a pastor or request counselling", intro: "A pastor will contact you. Choose how you would like to be reached.", fields: [f("care","How can we help?","select",{options:["Talk to a pastor","Spiritual counselling"],req:1}), f("how", "How should we reach you?", "select", { options: ["Phone call", "WhatsApp", "Visit me", "Meet at church"] })], messageLabel: "What would you like to talk about?" }), h("div", { class: "card pastel-lav" }, h("h3", null, "A listening ear"), h("p", null, "Whatever you are facing, you are welcome to reach out. What you share is treated with care and respect."))) },
     { id: "resources", label: "Bible study resources", render: () => h("div", { class: "grid g3" }, [
       ["This week's Bible Study", "Join our online Bible study every Wednesday night.", "#gatherings/bible-study", "pastel-lav"],
       ["Sermon notes", "Download notes from recent messages to study at home.", "#watch/notes", "pastel-sky"],
@@ -287,8 +321,9 @@ function prayTabs() {
       ["Discipleship", "How we grow together through the Word, prayer and serving.", "#about/discipleship", "pastel-peach"],
       ["Life Groups", "Study the Bible with friends in a small group.", "#connect/life-groups", "pastel-rose"]
     ].map(([ti, de, href, tone]) => h("a", { class: "card link " + tone, href, target: /^http/.test(href) ? "_blank" : null, rel: /^http/.test(href) ? "noopener noreferrer" : null }, h("h3", null, ti), h("p", null, de), h("span", { class: "go" }, icon(/^http/.test(href) ? "ext" : "arrow", 16))))) },
+    { id:"weekly", label:t("weekly.title"), render:()=>h("a",{href:"#gatherings/weekly"},t("weekly.title")) },
     { id: "calendar", label: "Prayer calendar", render: () => h("div", { class: "stack" }, h("p", { class: "muted" }, "Weekly prayer and special prayer events. Select a day to see details."), calendarWidget(prayerOnly)) },
-    { id: "meeting", label: "Prayer meeting sign-up", render: () => h("div", { class: "split two" }, requestForm("prayer_meeting", { heading: "Register for an online prayer meeting", fields: [f("meeting", "Which meeting?", "select", { options: ["Youth Prayer (Mondays, 9:30 PM)", "Next special prayer night", "Any prayer meeting"] }), f("remind", "Send me a reminder by", "select", { options: ["WhatsApp", "Phone call", "Email"] })], messageLabel: "Notes (optional)", success: "You are registered. We will send you the meeting details and a reminder." }), prayerRoomCard()) },
+    { id: "meeting", label: "Online Registration", render: () => h("div", { class: "split two" }, requestForm("prayer_meeting", { heading: "Register for an online prayer meeting", fields: [f("meeting", "Which meeting?", "select", { options: [...D.schedule.filter(s=>s.online).map(s=>t(s.nameKey)+" ("+t("day."+s.day)+", "+fmtTime(s)+")"), "Any prayer meeting"] }), f("remind", "Send me a reminder by", "select", { options: ["WhatsApp", "Phone call", "Email"] })], messageLabel: "Notes (optional)", success: "You are registered. We will send you the meeting details and a reminder." }), prayerRoomCard()) },
     { id: "room", label: "Live prayer room", render: () => h("div", { class: "split two" }, prayerRoomCard(true), h("div", { class: "card" }, h("h3", null, "Prayer room guidelines"), h("ul", { class: "blk-list" }, ["Join a few minutes early and test your sound.", "Keep your microphone muted unless you are leading or sharing.", "Keep requests respectful and confidential.", "Use your real name so we can pray with you."].map((x) => h("li", null, x))), h("a", { class: "btn soft sm", href: "#pray/meeting" }, "Register for reminders"))) }
   ];
 }
@@ -299,137 +334,122 @@ function prayerRoomCard(full) {
       z.meetingId ? h("p", { class: "muted" }, "Meeting ID: ", h("b", null, z.meetingId), z.passcode ? [" · Passcode: ", h("b", null, z.passcode)] : null) : null)
       : h("div", { class: "note-card" }, h("p", null, "The prayer room link will be shared here soon. Register for a prayer meeting and we will send you the link."), h("a", { class: "link", href: "#pray/meeting" }, "Register now")));
 }
+function prayerNavigation(tabs, active) {
+  const groups = [
+    [Q("Prayer and testimonies", "ಪ್ರಾರ್ಥನೆ ಮತ್ತು ಸಾಕ್ಷ್ಯಗಳು", "प्रार्थना और गवाहियाँ"), ["request", "testimonies"]],
+    [Q("Pastoral care", "ಪಾಸ್ಟರ್ ಆರೈಕೆ", "पास्टरीय देखभाल"), ["pastor"]],
+    [Q("Gatherings and study", "ಕೂಟಗಳು ಮತ್ತು ಅಧ್ಯಯನ", "सभाएँ और अध्ययन"), ["weekly", "calendar", "meeting", "room", "resources"]]
+  ];
+  return h("nav",{class:"prayer-navigation","aria-label":t("nav.prayer")},
+    h("details",{class:"prayer-menu"},
+      h("summary",null,icon("menu",20),tabs.find(x=>x.id===active).label),
+      h("div",{class:"prayer-groups"},groups.map(([title,ids])=>h("div",null,h("h3",null,L(title)),
+        ids.filter(id=>tabs.some(x=>x.id===id)).map(id=>h("a",{href:id==="weekly"?"#gatherings/weekly":"#pray/"+id,"aria-current":active===id?"page":null},tabs.find(x=>x.id===id).label)),
+        ids.includes("weekly") ? h("a",{href:"#gatherings"},"Daily Prayer Programs") : null)))));
+}
 function prayPage(sub) {
-  return tabbed("pray", sub, prayTabs(), { eyebrow: t("nav.prayer"), title: "Pray with us", lead: "Ask for prayer, pray for others and celebrate answered prayers." });
+  return tabbed("pray", sub, prayTabs(), { eyebrow: t("nav.prayer"), title: "Pray with us", navigation: prayerNavigation, lead: "Ask for prayer, pray for others and celebrate answered prayers." });
 }
 
 /* ---------- Events ---------- */
 function eventsPage(sub) {
+  const events = safeList("events",{filter:{is_public:true,cancelled_at:null},order:["starts_at",true]});
+  const images = safeList("media_items",{filter:{kind:"gallery",is_published:true}}).then(async rows=>{
+    const items = D.gallery.concat(rows.map(m=>({src:m.url,alt:m.title,caption:m.title})));
+    for(const e of await events) if(e.poster_url && !items.some(x=>x.src===e.poster_url))
+      items.push({src:e.poster_url,alt:e.title,caption:e.title});
+    return items;
+  });
+  const registration = e => "#events/register/"+e.id;
+  if(sub==="register"){
+    const id=parseHash().rest[0];
+    return h("section",{class:"container section"},h("a",{href:"#events"},"← Events and Programs"),lazy(async()=>{
+      const e=(await events).find(x=>x.id===id && Date.parse(x.starts_at)>Date.now()-3600000);
+      return e ? registerForEvent(e) : emptyState("Registration unavailable","Choose another upcoming event.");
+    }));
+  }
+  async function preview(e){
+    const poster=e.poster_url || (await images).find(x=>x.caption.toLowerCase().trim()===e.title.toLowerCase().trim())?.src;
+    const popup=modal({title:e.title,wide:true,body:h("div",{class:"stack"},
+      poster ? h("img",{class:"gal-img",src:poster,alt:e.title}) : null,
+      h("p",null,fmtDateTime(e.starts_at)," · ",e.location||""),
+      h("a",{href:registration(e),class:"btn primary",onclick:()=>popup.close()},"Register for this event"))});
+  }
   const upcoming = () => lazy(async () => {
-    const evs = (await safeList("events", { filter: { is_public: true }, order: ["starts_at", true] })).filter((e) => new Date(e.starts_at) > new Date(Date.now() - 36e5));
+    const evs = (await events).filter((e) => new Date(e.starts_at) > new Date(Date.now() - 36e5));
     const wrap = h("div", { class: "stack" });
     const ann = (await loadAnnouncements()).filter((a) => a.audience === "public");
     if (ann.length) wrap.append(h("div", { class: "card pastel-butter" }, h("h3", null, "Announcements"), ann.map((a) => h("div", { class: "list-row" }, h("div", null, h("b", null, a.title), a.body ? h("small", null, a.body) : null)))));
     wrap.append(h("h3", { class: "hub-h" }, "Upcoming events"));
     if (!evs.length) wrap.append(emptyState("No special events scheduled right now", "Check back soon. Our weekly services and online gatherings continue as usual."));
-    else wrap.append(h("div", { class: "grid g2" }, evs.map((e) => h("article", { class: "card" }, h("span", { class: "eyebrow" }, fmtDateTime(e.starts_at)), h("h3", null, e.title), e.location ? h("p", { class: "muted" }, e.location) : null, e.description ? h("p", null, e.description) : null,
-      h("div", { class: "cta-row" }, h("button", { class: "btn primary sm", type: "button", onclick: () => registerForEvent(e) }, "Register"))))));
-    wrap.append(h("h3", { class: "hub-h" }, "Every week"), h("div", { class: "grid g3" }, D.schedule.map((s) => h("div", { class: "card pastel-" + (s.online ? "lav" : "sky") }, h("span", { class: "eyebrow" }, t("day." + s.day)), h("h3", null, t(s.nameKey)), h("p", { class: "muted" }, fmtTime(s) + " · " + (s.online ? t("online") : D.locations[s.loc].place))))));
+    else wrap.append(h("div", { class: "grid g2" }, evs.map((e) => h("article", { class: "card" }, h("span", { class: "eyebrow" }, fmtDateTime(e.starts_at)), h("h3", null, h("button",{type:"button",class:"event-title",onclick:()=>preview(e)},e.title)), e.location ? h("p", { class: "muted" }, e.location) : null, e.description ? h("p", null, e.description) : null,
+      h("div", { class: "cta-row" }, h("a", { class: "btn primary sm", href:registration(e) }, "Register"))))));
     return wrap;
   });
   const gallery = () => lazy(async () => {
-    const extra = (await safeList("media_items", { filter: { kind: "gallery", is_published: true } })).map((m) => ({ src: m.url, alt: m.title, caption: m.title }));
-    const items = D.gallery.concat(extra);
+    const items = await images;
     return h("div", { class: "grid g3" }, items.map((it) => h("button", { class: "card gal", type: "button", "aria-label": "View " + it.caption, onclick: () => modal({ title: it.caption, wide: true, body: h("img", { class: "gal-img", src: it.src, alt: it.alt }) }) }, h("img", { src: it.src, alt: it.alt, loading: "lazy" }), h("span", null, it.caption))));
   });
-  const tabs = [{ id: "upcoming", label: "Upcoming", render: upcoming }, { id: "calendar", label: "Calendar", render: () => calendarWidget() }, { id: "gallery", label: "Gallery", render: gallery }];
-  return tabbed("events", sub, tabs, { eyebrow: t("nav.events"), title: "Events and gatherings", lead: "See what's coming up, register to attend and browse photos from church life." });
+  return h("div",{class:"container section stack"},pageHead(t("nav.events"),"Events and Programs","Select an event to see its poster and register."),
+    upcoming(),h("details",{id:"events-calendar",class:"card",open:sub==="calendar"},h("summary",null,"Calendar"),calendarWidget(x=>x.type!=="schedule")),
+    h("section",{id:"events-gallery"},h("h2",null,"Gallery"),gallery()));
 }
 function registerForEvent(e) {
   const me = DB.profile;
   const form = buildForm([f("name", "Your name", "text", { req: 1 }), f("phone", "Phone", "tel", { req: 1 })], { name: me ? me.full_name : "", phone: me ? me.phone : "" });
   const err = h("p", { class: "note bad-text", role: "alert" });
-  const m = modal({ title: "Register: " + e.title, body: h("form", { novalidate: true, onsubmit: async (ev) => {
+  const submit=h("button",{class:"btn primary",type:"submit"},"Register");
+  const root=h("div",{class:"card stack"},h("h1",null,"Register for "+e.title),h("form", { novalidate: true, onsubmit: async (ev) => {
     ev.preventDefault(); err.textContent = "";
     if (!form.validate()) { err.textContent = "Please fill in your name and phone."; return; }
+    if(submit.disabled)return;
+    submit.disabled=true;
     const v = form.values();
-    try { await DB.insert("event_registrations", { event_id: e.id, profile_id: DB.user ? DB.user.id : null, name: v.name, phone: v.phone }); m.close(); toast("You are registered for " + e.title, "ok"); }
-    catch (ex) { if (ex.message === "no-backend") { m.close(); window.open(waLink("Event registration — " + e.title + "\n" + v.name + " " + v.phone), "_blank", "noopener"); } else err.textContent = "Could not register. Please try again."; }
-  } }, h("p", { class: "muted" }, fmtDateTime(e.starts_at) + (e.location ? " · " + e.location : "")), form.el, err, h("div", { class: "row end" }, h("button", { class: "btn primary", type: "submit" }, "Register"))) });
+    try {
+      await DB.insert("event_registrations", { event_id:e.id,profile_id:DB.user?.id||null,name:v.name,phone:v.phone });
+      root.replaceChildren(h("p",{role:"status"},"You are registered for "+e.title+"."));
+    } catch (_) {err.textContent="Registration unavailable. Check for a previous registration or a full event.";submit.disabled=false;}
+  } }, h("p", { class: "muted" }, fmtDateTime(e.starts_at) + (e.location ? " · " + e.location : "")), form.el, err, h("div", { class: "row end" }, submit)));
+  return root;
 }
 
 /* ---------- Give ---------- */
 function printReceipt(d) {
+  if(!d?.receipt_no || d.status!=="paid") return;
   const row = (a, b) => h("tr", null, h("th", null, a), h("td", null, b));
   const body = h("div", { class: "receipt" }, h("div", { class: "receipt-head" }, h("h2", null, CONFIG.churchName), h("p", null, CONFIG.tagline), h("h3", null, "Donation receipt")),
     h("table", null, row("Receipt no.", d.receipt_no || "—"), row("Date", fmtDate(d.donated_on)), row("Received from", d.donor_name), row("Fund", cap((D.funds.find((x) => x.id === d.fund) || { label: d.fund }).label)), row("Amount", money(d.amount)), row("Payment method", cap(d.method)), d.reference ? row("Reference", d.reference) : null),
     CONFIG.give.receiptNote ? h("p", { class: "muted small" }, CONFIG.give.receiptNote) : null, h("p", null, "Thank you for your generous gift. “God loveth a cheerful giver.” (2 Corinthians 9:7)"));
   modal({ title: "Receipt", wide: true, body: h("div", null, body, h("div", { class: "row end no-print" }, h("button", { class: "btn primary", type: "button", onclick: () => window.print() }, icon("download", 16), "Print or save as PDF"))) });
 }
-function loadRazorpay() {
-  return new Promise((res, rej) => { if (window.Razorpay) return res(); const s = h("script", { src: "https://checkout.razorpay.com/v1/checkout.js" }); s.onload = res; s.onerror = () => rej(new Error("Could not load the payment window. Please check your connection.")); document.head.append(s); });
-}
-function giveTab() {
-  const st = { fund: "tithe", amount: 1000 };
-  const me = DB.profile;
-  const fundBox = h("div", { class: "fund-grid", role: "radiogroup", "aria-label": "Choose a fund" });
-  const amtBox = h("div", { class: "chips", role: "group", "aria-label": "Amount" });
-  const custom = h("input", { type: "number", min: "1", step: "1", placeholder: "Other amount (₹)", "aria-label": "Other amount in rupees", oninput: (e) => { st.amount = Number(e.target.value) || 0; paintAmt(); upi(); } });
-  const info = h("p", { class: "muted small" });
-  const paintFunds = () => { clear(fundBox); D.funds.forEach((fd) => fundBox.append(h("button", { class: "fund" + (st.fund === fd.id ? " on" : ""), type: "button", role: "radio", "aria-checked": st.fund === fd.id ? "true" : "false", onclick: () => { st.fund = fd.id; paintFunds(); upi(); } }, h("b", null, fd.label), h("small", null, fd.note)))); };
-  const paintAmt = () => { clear(amtBox); [500, 1000, 2500, 5000, 10000].forEach((a) => amtBox.append(h("button", { class: "chip-btn" + (st.amount === a ? " on" : ""), type: "button", "aria-pressed": st.amount === a ? "true" : "false", onclick: () => { st.amount = a; custom.value = ""; paintAmt(); upi(); } }, money(a)))); };
-  const donor = buildForm([f("donor_name", "Your name", "text", { req: 1, ac: "name" }), f("email", "Email (for your receipt)", "email", { ac: "email" }), f("phone", "Phone", "tel", { ac: "tel" })], { donor_name: me ? me.full_name : "", email: me ? me.email : "", phone: me ? me.phone : "" });
-  const status = h("p", { class: "note", role: "status" });
-  const g = CONFIG.give;
-  const payBtn = h("button", { class: "btn primary lg block", type: "button", onclick: pay }, icon("heart", 18), "Give online (card, UPI, net banking)");
-  const upiBox = h("div", { class: "upi-box" });
-  function upi() {
-    clear(upiBox);
-    if (!g.upiId) { upiBox.append(h("div", { class: "note-card" }, h("p", null, "The church UPI QR code will appear here once the UPI ID is added."))); return; }
-    const fd = D.funds.find((x) => x.id === st.fund);
-    const uri = "upi://pay?pa=" + encodeURIComponent(g.upiId) + "&pn=" + encodeURIComponent(g.upiName) + (st.amount > 0 ? "&am=" + st.amount : "") + "&cu=INR&tn=" + encodeURIComponent(fd.label);
-    upiBox.append(qrSvg(uri, 190), h("p", { class: "muted small" }, "Scan with any UPI app (GPay, PhonePe, Paytm, BHIM)."), h("p", null, h("b", null, g.upiId)), h("a", { class: "btn soft sm", href: uri }, "Open in UPI app"));
-  }
-  async function pay() {
-    status.textContent = "";
-    if (!(st.amount > 0)) { status.textContent = "Please choose an amount."; return; }
-    if (!donor.validate()) { status.textContent = "Please enter your name."; return; }
-    const v = donor.values(), fd = D.funds.find((x) => x.id === st.fund);
-    if (g.razorpayKeyId) {
-      try {
-        await loadRazorpay();
-        const rz = new window.Razorpay({ key: g.razorpayKeyId, amount: Math.round(st.amount * 100), currency: "INR", name: CONFIG.churchName, description: fd.label, prefill: { name: v.donor_name, email: v.email, contact: v.phone }, notes: { fund: st.fund, donor_name: v.donor_name, member_id: DB.user ? DB.user.id : "", email: v.email }, theme: { color: "#6a5bb5" },
-          handler: (r) => { status.textContent = ""; thanks("Payment received (ref " + r.razorpay_payment_id + "). Your receipt will be ready shortly" + (DB.user ? " in your member portal." : " by email.")); } });
-        rz.open();
-      } catch (e) { status.textContent = e.message; }
-    } else if (g.razorpayLinks && g.razorpayLinks[st.fund]) window.open(g.razorpayLinks[st.fund], "_blank", "noopener");
-    else if (DB.mode === "demo") {
-      const d = await DB.insert("donations", { profile_id: DB.user ? DB.user.id : null, donor_name: v.donor_name, email: v.email, phone: v.phone, amount: st.amount, fund: st.fund, method: "razorpay", reference: "demo_" + Date.now(), status: "paid", donated_on: todayIST() });
-      thanks("Demo payment recorded. In the live site this step opens Razorpay.", d);
-    } else status.textContent = "Online card payments will be available soon. Please use the UPI QR code, or contact the church office.";
-  }
-  function thanks(msg, d) { form.replaceChildren(formSuccess("Thank you for giving", msg, d ? h("div", { class: "cta-row" }, h("button", { class: "btn soft sm", type: "button", onclick: () => printReceipt(d) }, "View receipt")) : null)); }
-  const form = h("div", { class: "card form-card" }, h("h3", null, "Give online"), h("p", { class: "muted" }, "“Every man according as he purposeth in his heart, so let him give.” 2 Corinthians 9:7"),
-    h("h4", null, "1. Choose a fund"), fundBox, h("h4", null, "2. Choose an amount"), amtBox, custom, h("h4", null, "3. Your details"), donor.el, payBtn, status, info);
-  paintFunds(); paintAmt(); upi();
-  return h("div", { class: "split two top" }, form, h("div", { class: "stack" }, h("div", { class: "card pastel-butter center-card" }, h("h3", null, "Give by UPI"), upiBox), h("div", { class: "card" }, h("h3", null, "Your giving"), h("p", null, "Your gifts support worship, outreach and missions. Members can see receipts and project updates after logging in."), g.receiptNote ? h("p", { class: "muted small" }, g.receiptNote) : null, h("div", { class: "cta-row" }, h("a", { class: "btn soft sm", href: "#give/receipts" }, "My receipts"), h("a", { class: "btn soft sm", href: "#give/transparency" }, "Transparency")))));
-}
-function receiptsTab() {
-  if (!DB.user) return loginPrompt("see your donation receipts");
-  return lazy(async () => {
-    const rows = await safeList("donations", { filter: { profile_id: DB.user.id, status: "paid" }, order: ["donated_on", false] });
-    if (!rows.length) return emptyState("No donations yet", "Your receipts will appear here after you give.");
-    const total = rows.reduce((n, r) => n + Number(r.amount), 0);
-    return h("div", { class: "stack" }, h("div", { class: "card pastel-mint" }, h("span", { class: "eyebrow" }, "Total given"), h("h2", null, money(total))),
-      h("div", { class: "card list-card" }, rows.map((d) => h("div", { class: "list-row" }, h("div", null, h("b", null, money(d.amount) + " · " + ((D.funds.find((x) => x.id === d.fund) || {}).label || d.fund)), h("small", null, fmtDate(d.donated_on) + " · " + cap(d.method) + (d.receipt_no ? " · " + d.receipt_no : ""))), h("button", { class: "btn soft sm", type: "button", onclick: () => printReceipt(d) }, "Receipt")))));
-  });
-}
-function transparencyTab() {
-  if (!DB.user) return loginPrompt("see financial reports and project updates");
-  return lazy(async () => {
-    const rows = await safeList("transparency_reports", { order: ["created_at", false] });
-    if (!rows.length) return emptyState("Reports coming soon", "Financial summaries and project updates will be shared here for our members.");
-    return h("div", { class: "stack" }, rows.map((r) => {
-      const pct = r.goal_amount ? Math.min(100, Math.round(Number(r.raised_amount || 0) / Number(r.goal_amount) * 100)) : null;
-      return h("article", { class: "card" }, h("span", { class: "eyebrow" }, cap(r.kind) + (r.period ? " · " + r.period : "")), h("h3", null, r.title), h("p", null, r.body),
-        pct !== null ? h("div", null, h("div", { class: "progress", role: "progressbar", "aria-valuenow": pct, "aria-valuemin": 0, "aria-valuemax": 100 }, h("span", { style: { width: pct + "%" } })), h("p", { class: "muted small" }, money(r.raised_amount) + " raised of " + money(r.goal_amount) + " (" + pct + "%)")) : null,
-        r.file_url ? h("a", { class: "btn soft sm", href: r.file_url, target: "_blank", rel: "noopener noreferrer" }, icon("download", 14), "Download report") : null);
-    }));
-  });
-}
 function givePage(sub) {
-  return tabbed("give", sub, [{ id: "online", label: "Give", render: giveTab }, { id: "receipts", label: "My receipts", render: receiptsTab }, { id: "transparency", label: "Transparency & projects", render: transparencyTab }],
-    { eyebrow: t("nav.give"), title: "Give with purpose", lead: "Tithes, offerings and gifts for missions and outreach. Give only as you are led." });
+  return h("div",{class:"container section stack"},pageHead(t("nav.give"),t("giving.off"),""));
 }
 
 /* ---------- Contact ---------- */
 function contactPage() {
+  const forms = h("section",{class:"stack",id:"church-forms"});
+  for (const section of contactSections) {
+    forms.append(h("h2",null,itemTitle(section)));
+    renderBlocks(forms,section.blocks.filter(b=>b.req?.kind!=="contact"),{});
+  }
   const cards = Object.entries(D.locations).map(([id, l]) => {
     const svc = D.schedule.filter((s) => s.loc === id).map((s) => h("li", null, t(s.nameKey) + " · " + t("day." + s.day) + " " + fmtTime(s)));
     return h("article", { class: "card" }, h("span", { class: "eyebrow" }, l.place), h("h3", null, l.name), h("p", { class: "muted" }, l.city), svc.length ? h("ul", { class: "blk-list" }, svc) : null, ctaBtn({ label: t("contact.dirs").replace(" ↗", ""), href: l.map, kind: "soft", icon: "map" }));
   });
-  return h("div", { class: "container section" }, pageHead(t("nav.contact"), "We would love to hear from you", t("contact.p")),
-    h("div", { class: "grid g3" }, cards),
-    h("div", { class: "split two top section tight" }, requestForm("contact", { heading: "Send us a message", messageLabel: "Message" }),
-      h("div", { class: "stack" }, h("div", { class: "card pastel-lav" }, h("h3", null, "Reach us"), h("p", null, CONFIG.phones.map((p) => h("a", { class: "link block-link", href: "tel:" + p }, p.replace("+91", "+91 "))), CONFIG.email ? h("a", { class: "link block-link", href: "mailto:" + CONFIG.email }, CONFIG.email) : null), h("div", { class: "cta-row" }, ctaBtn({ label: "WhatsApp us", href: "https://wa.me/" + CONFIG.whatsapp, kind: "primary", icon: "chat" }))), h("div", { class: "card" }, h("h3", null, "Follow us"), socialLinks()))));
+  const tr=(en,kn,hi)=>L(Q(en,kn,hi));
+  const channels=h("aside",{class:"contact-direct"},
+    h("h2",null,tr("Call the church","ಚರ್ಚ್‌ಗೆ ಕರೆ ಮಾಡಿ","चर्च को फ़ोन करें")),
+    CONFIG.phones.map(p=>h("a",{class:"contact-number",href:"tel:"+p},p.replace("+91","+91 "))),
+    CONFIG.email?h("a",{class:"contact-mail",href:"mailto:"+CONFIG.email},CONFIG.email):null,
+    ctaBtn({label:tr("Message on WhatsApp","WhatsApp ಸಂದೇಶ","WhatsApp पर संदेश भेजें"),href:"https://wa.me/"+CONFIG.whatsapp,kind:"primary",icon:"chat"}),
+    h("h3",null,tr("Follow us","ನಮ್ಮನ್ನು ಅನುಸರಿಸಿ","हमसे जुड़ें")),socialLinks());
+  return h("div",{class:"container section contact-page"},
+    pageHead(t("nav.contact"),tr("We would love to hear from you","ನಿಮ್ಮೊಂದಿಗೆ ಮಾತನಾಡಲು ಬಯಸುತ್ತೇವೆ","हमें आपसे बात करके खुशी होगी"),t("contact.p")),
+    h("nav",{class:"contact-jumps","aria-label":t("nav.contact")},
+      h("a",{href:"#contact/forms"},tr("Church forms","ಸಭೆಯ ಅರ್ಜಿಗಳು","चर्च फ़ॉर्म"),icon("arrow",16)),
+      h("button",{type:"button",onclick:()=>{const dest=document.querySelector("#church-locations");dest.focus();dest.scrollIntoView();}},tr("Church locations","ಸಭೆಯ ಸ್ಥಳಗಳು","चर्च के स्थान"),icon("map",16))),
+    h("div",{class:"contact-desk"},channels,
+      requestForm("contact",{heading:tr("Send us a message","ನಮಗೆ ಸಂದೇಶ ಕಳುಹಿಸಿ","हमें संदेश भेजें"),messageLabel:tr("Message","ಸಂದೇಶ","संदेश")})),
+    h("section",{id:"church-locations",tabindex:"-1"},h("h2",null,tr("Church locations","ಸಭೆಯ ಸ್ಥಳಗಳು","चर्च के स्थान")),h("div",{class:"grid g3"},cards)),forms);
 }
