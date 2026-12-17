@@ -112,6 +112,7 @@ function publicForm(cfg) {
   if (DB.mode === "none") box.append(h("p", { class: "help" }, "Your message will open in WhatsApp so it reaches the church team."));
   box.addEventListener("submit", async (e) => {
     e.preventDefault();
+    if(send.disabled)return;
     status.textContent = "";
     if (!form.validate()) { status.textContent = "Please fill in the highlighted fields."; return; }
     if (consent && !consent.get()) { status.textContent = "Please tick the box to continue."; consent.wrap.classList.add("invalid"); return; }

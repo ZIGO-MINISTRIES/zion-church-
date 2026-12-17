@@ -5,7 +5,7 @@ const Site=(()=>{
  let pages={},ready=!local, preview=null;
  const language=()=>I18N.langs.indexOf(lang);
  const localize=(v)=>v?.[language()]||v?.[0]||"";
- const canonical=(r)=>({"":"welcome",connect:"ministries",watch:"watch/live",pray:"pray/request","gatherings/weekly":"gatherings","contact/forms":"contact","home/wall":"home","events/upcoming":"events","events/calendar":"events","events/gallery":"events","give/online":"give","give/receipts":"give","give/transparency":"give"})[r]||r;
+ const canonical=(r)=>({"":"welcome","home/services":"home",connect:"ministries",watch:"watch/live",pray:"pray/request","gatherings/weekly":"gatherings","contact/forms":"contact","home/wall":"home","events/upcoming":"events","events/calendar":"events","events/gallery":"events","give/online":"give","give/receipts":"give","give/transparency":"give"})[r]||r;
  function lookup(route){
    const key=canonical(route);
    return Object.keys(pages).find(k=>k!=="settings"&&(k===key || pages[k].content?.slug===route || pages[k].aliases.includes(route)))||key;
@@ -189,6 +189,7 @@ const Site=(()=>{
    });
    if(pages[key]&&!d)document.querySelector('meta[name="robots"]')?.setAttribute("content","noindex, nofollow");
  }
- return {init,nav,route,show,finish,block,local,frame,available:r=>pages[lookup(r)]?.content!==null,hidden:k=>local&&(!ready||pages[k]?.content===null)&&!["login","register","reset-password","portal","admin"].includes(k),
+ function reading(k){const b=pages[k]?.content?.blocks.find(x=>x.type==="Native"&&!x.hidden);return b?.fields?.map(f=>localize(f.value))||[]}
+ return {reading,init,nav,route,show,finish,block,local,frame,available:r=>pages[lookup(r)]?.content!==null,hidden:k=>local&&(!ready||pages[k]?.content===null)&&!["login","register","reset-password","portal","admin"].includes(k),
  custom:k=>k.startsWith("page-")&&!!pages[k]?.content};
 })();

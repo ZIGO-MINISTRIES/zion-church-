@@ -32,7 +32,7 @@ function buildNav() {
     { id: "contact", label: t("nav.contact"), href: "#contact" }
   ];
   nav.forEach((n) => { if (n.items) n.items = n.items.filter(Boolean); });
-  return Site.nav(nav);
+  return doorNav(Site.nav(nav));
 }
 const NAV_OF = { home: "home", about: "about", visit: "visit", watch: "watch", pray: "pray", ministries: "ministries", gatherings: "gatherings", connect: "ministries", events: "events", give: "give", contact: "contact" };
 
@@ -52,7 +52,7 @@ function setNavOpen(open) {
 }
 
 function renderHeader() {
-  const landing = currentRoute.page === "";
+  const landing = false;
   const wasOpen = !landing && !!$("#main-nav.open");
   const head = $("#site-header");
   const cur = Object.hasOwn(NAV_OF, currentRoute.page) ? NAV_OF[currentRoute.page] : null;
@@ -85,7 +85,7 @@ function renderHeader() {
 
 function renderFooter() {
   const foot = $("#site-footer");
-  if (currentRoute.page === "") { foot.replaceChildren(h("div", {class:"container foot-bottom"}, "© " + new Date().getFullYear() + " Zion Miracle Harvest Church · ZIGO Ministries")); return; }
+
   const col = (title, links) => h("div", null, h("h4", null, title), h("ul", null, links.map(([l, href, ext]) => h("li", null, h("a", { href, target: ext ? "_blank" : null, rel: ext ? "noopener noreferrer" : null }, l)))));
   const locs = Object.values(D.locations).map((l) => [l.name + " · " + l.place, l.map, true]);
   const contact = CONFIG.phones.map((p) => [p.replace("+91", "+91 "), "tel:" + p]).concat([["WhatsApp us", "https://wa.me/" + CONFIG.whatsapp, true]], CONFIG.email ? [[CONFIG.email, "mailto:" + CONFIG.email]] : []);
@@ -192,16 +192,16 @@ function render(force) {
   main.dataset.page=r.page||"welcome";
   main.dataset.sub=r.sub||"";
   main.replaceChildren(node);
-  Site.show(main,siteKey);
-  const anchor = {"gatherings/weekly":"weekly","home/wall":"home-wall","contact/forms":"church-forms","events/calendar":"events-calendar","events/gallery":"events-gallery","give/receipts":"receipts","give/transparency":"transparency"}[r.page+"/"+r.sub];
-  if (anchor) requestAnimationFrame(()=>{const el=document.getElementById(anchor); if(anchor==="weekly") el?.focus({preventScroll:true}); el?.scrollIntoView({block:"start"});});
+  Site.show(main,siteKey); openDoor(main,siteKey);
+  const anchor = {"gatherings/weekly":"weekly","home/services":"services","home/wall":"home-wall","contact/forms":"church-forms","events/calendar":"events-calendar","events/gallery":"events-gallery","give/receipts":"receipts","give/transparency":"transparency"}[r.page+"/"+r.sub];
+  if (anchor) requestAnimationFrame(()=>{const el=document.getElementById(anchor); if(anchor==="weekly"||anchor==="services") el?.focus({preventScroll:true}); el?.scrollIntoView({block:"start"});});
   const next = sanctuaryNext(r.page);
   if (next && !Site.hidden(siteKey)) main.append(next);
   document.title = (def && def.title ? def.title + " | " : "") + "Zion Miracle Harvest Church | ZIGO Ministries";
   const robots = document.querySelector('meta[name="robots"]');
   if (robots) robots.content = !def || ["login","register","reset-password","portal","admin"].includes(r.page)
     ? "noindex, nofollow" : "index, follow";
-  document.body.classList.toggle("is-welcome", r.page === "");
+  document.body.classList.toggle("is-welcome", false);
   renderHeader(); renderFooter();
   Site.finish(main,siteKey);
   if (!samePage) { window.scrollTo(0, 0); main.focus({ preventScroll: true }); }
@@ -246,3 +246,127 @@ function render(force) {
   initChatbot();
   render(true);
 })();
+
+
+// The Open Door. Compose only after CMS fields have been bound to their native nodes.
+function doorText(en,kn,hi){return L(Q(en,kn,hi))}
+function doorNav(links){
+  const by=id=>links.find(x=>x.id===id), life=by("ministries"), times=by("gatherings"),visit=by("visit");
+  const group=links.filter(n=>!["home","visit","pray","about","watch","gatherings"].includes(n.id));
+  const named=(n,defaults,label)=>defaults.includes(n.label)?label:n.label;
+  const entries=[by("about"),times&&{...times,label:named(times,["Daily Prayer Programs","ದೈನಂದಿನ ಪ್ರಾರ್ಥನಾ ಕಾರ್ಯಕ್ರಮಗಳು","दैनिक प्रार्थना कार्यक्रम"],doorText("Service times","ಆರಾಧನೆಯ ಸಮಯ","आराधना का समय")),items:[
+    {href:"#home/services",label:t("welcome.times")},times,{href:"#gatherings/weekly",label:t("weekly.title")}]},
+    by("watch"),group.length&&{...(life||group[0]),label:doorText("Church life","ಸಭಾ ಜೀವನ","कलीसिया का जीवन"),items:group},
+    by("pray"),visit&&{...visit,label:named(visit,[t("nav.visit"),"New Here"],t("hero.visit"))}];
+  return entries.filter(Boolean);
+}
+function openDoor(main,key){
+  if(!["home","welcome"].includes(key)||Site.hidden(key))return;
+  const other=key==="home"?"welcome":"home";
+  const shell=h("div");
+  if(!Site.hidden(other)){
+    shell.append(other==="home"?homePage():welcomePage());
+    Site.show(shell,other);
+  }
+  const home=(key==="home"?main:shell).querySelector(".home-story");
+  const welcome=(key==="welcome"?main:shell).querySelector(".welcome-page");
+  if(!home)return;
+  const tr=doorText, tag=(x)=>h("span",{class:"eyebrow"},x),
+    a=(href,label)=>h("a",{href},label," ↗"),row=(...els)=>h("div",{class:"od-links"},...els),
+    panel=(name,...els)=>h("section",{class:"od-band "+name},...els);
+  const hero=home.querySelector(".hero"),intro=welcome?.querySelector(".welcome-photo"),
+    details=welcome?.querySelector(".welcome-details"), art=hero?.querySelector(".gather-photo");
+  if(hero){
+    const copy=hero.querySelector(".hero-grid>div"),verse=hero.querySelector(".verse");
+    const find=a("#home/services",tr("Find a service","ಆರಾಧನೆಯ ಸಮಯ","आराधना खोजें"));
+    find.className="btn primary";
+    const links=copy.querySelector(".cta-row");
+    const visit=links.firstElementChild,live=links.lastElementChild;
+    links.replaceChildren(find,a("#visit/what-to-expect",tr("What to expect","ಏನನ್ನು ನಿರೀಕ್ಷಿಸಬಹುದು","क्या अपेक्षा करें")));
+    if(intro)intro.querySelector(".cta-row").prepend(visit);
+    else links.append(visit);
+    if(live && (live.getAttribute("href")!=="#watch/live" || live.textContent.trim()!==t("nav.live")))links.append(live);
+    hero.className="od-band od-opening";
+    hero.replaceChildren(copy,art);
+    if(verse){verse.querySelectorAll("button").forEach((b,i)=>b.setAttribute("aria-label",i?tr("Next verse","ಮುಂದಿನ ವಚನ","अगला वचन"):tr("Previous verse","ಹಿಂದಿನ ವಚನ","पिछला वचन")));verse.className="od-reading";hero.after(verse)}
+  }
+  const ticker=home.querySelector(".ticker");
+  if(ticker){
+    ticker.className="od-events";
+    const track=ticker.querySelector(".ticker-track");
+    track.className="od-feed";
+    ticker.replaceChildren(tag(t("nav.events")),h("h2",null,tr("What’s coming up","ಮುಂದಿನ ಕಾರ್ಯಕ್ರಮಗಳು","आगामी कार्यक्रम")),track,
+      row(a("#events",t("nav.events")),a("#events/calendar",tr("Calendar","ಕ್ಯಾಲೆಂಡರ್","कैलेंडर")),a("#events/gallery",tr("Gallery","ಚಿತ್ರಸಂಪುಟ","गैलरी"))));
+  }
+  const quick=home.querySelector(".b2-section-title")?.closest("section");
+  if(quick){
+    quick.className="od-band od-life";
+    const title=quick.querySelector("h2"), paths=h("div",{class:"od-paths"});
+    paths.append(a("#ministries/andrews",itemTitle(hubItem("ministries","andrews"))));
+    const tiles=[...quick.querySelectorAll(".tile")];
+    for(const i of [4,0,1,2,3]){
+      const tile=tiles[i];if(!tile)continue;
+      tile.querySelector(".tile-ico")?.remove();tile.className="od-path";paths.append(tile);
+    }
+    quick.replaceChildren(h("div",null,tag("04   "+t("nav.ministries")),title),paths);
+    if(ticker)quick.after(ticker);
+  }
+  const watch=home.querySelector(".split.two");
+  if(watch){
+    watch.closest("section").className="od-watch";
+    watch.firstElementChild.append(row(a("#watch/sermons",tr("Browse sermons","ಪ್ರಸಂಗಗಳು","उपदेश देखें")),a("#watch/notes",tr("Sermon notes","ಪ್ರಸಂಗ ಟಿಪ್ಪಣಿಗಳು","उपदेश नोट्स"))));
+  }
+  const next=home.querySelector(".next-card")?.closest("section");
+  const top=[];
+  if(details&&D.schedule.length){
+    const first=D.schedule[0];
+    const short=D.schedule.filter(s=>s.day===first.day&&s.loc===first.loc).slice(0,2);
+    const pair=(k,v)=>h("div",null,h("small",null,k),h("strong",null,v));
+    top.push(panel("od-strip",pair(t("day."+first.day),first.online?t("online"):D.locations[first.loc].place),
+      short.map(s=>pair(fmtTime(s),t(s.nameKey))),a("#home/services",tr("All times & locations","ಸಮಯ ಮತ್ತು ಸ್ಥಳಗಳು","सभी समय और स्थान"))));
+  }
+  const vision=Site.reading("about/vision"), mission=Site.reading("about/mission");
+  if(vision[1])top.push(panel("od-story",h("div",null,tag("01   "+vision[0]),h("h2",null,vision[1])),
+    h("div",null,h("p",null,vision[3]),mission[1]?h("p",null,mission[1]):null,row(a("#about",t("nav.about")),a("#about/vision",vision[0]),mission[0]?a("#about/mission",mission[0]):null))));
+  if(details){
+    const buttons=h("div",{class:"od-days",role:"group","aria-label":t("weekly.title")}),times=h("div",{"aria-live":"polite"});
+    const schedule=panel("od-times",tag("02   "+t("weekly.title")),h("h2",null,details.querySelector("h2").textContent),
+      h("p",null,tr("Choose a day. All times are in India Standard Time.","ದಿನ ಆಯ್ಕೆ ಮಾಡಿ. ಸಮಯ ಭಾರತೀಯ ಪ್ರಮಾಣಿತ ಸಮಯದಲ್ಲಿದೆ.","दिन चुनें। समय भारतीय मानक समय में है।")),buttons,times,
+      row(a("#visit/plan-visit",t("hero.visit")),a("#contact",t("contact.dirs")),a("#gatherings",t("weekly.title"))));
+    schedule.id="services";schedule.tabIndex=-1;
+    for(const day of new Set(D.schedule.map(s=>s.day))){
+      const btn=h("button",{type:"button",onclick:()=>{
+        for(const el of buttons.children)el.setAttribute("aria-pressed",String(btn===el));
+        times.replaceChildren(...D.schedule.filter(s=>s.day===day).map(s=>h("div",{class:"od-service"},
+          h("b",null,fmtTime(s)),h("strong",null,t(s.nameKey)),s.online?a(s.join||"#pray/room",t("online")):a(D.locations[s.loc].map,D.locations[s.loc].place))));
+      }},t("day."+day)); buttons.append(btn);
+    }
+    buttons.firstChild?.click();top.push(schedule);
+    if(next)top.push(next);
+  }
+  if(hero)hero.after(...top);else home.prepend(...top);
+  const wall=home.querySelector("#home-wall");
+  if(wall){
+    const prayer=wall.querySelector("a.btn.soft:last-child");
+    if(prayer)prayer.textContent=tr("Send a prayer request","ಪ್ರಾರ್ಥನಾ ವಿನಂತಿ ಕಳುಹಿಸಿ","प्रार्थना अनुरोध भेजें");
+    const care=panel("od-care",tag("05   "+t("nav.prayer")),h("h2",null,tr("How can we pray for you?","ನಾವು ನಿಮಗಾಗಿ ಹೇಗೆ ಪ್ರಾರ್ಥಿಸಬಹುದು?","हम आपके लिए कैसे प्रार्थना करें?")),
+      row(prayer,a("#pray/pastor",tr("Pastoral care","ಪಾಸ್ಟರ್ ಆರೈಕೆ","पास्टरीय देखभाल")),a("#pray/testimonies",t("nav.testimonies"))));
+    (home.querySelector(".tb")?.closest("section")||wall).before(care);
+  }
+  if(welcome){
+    const invite=panel("od-invite");
+    for(const el of [...welcome.children]){
+      if(el===intro){
+        const head=el.querySelector("h1");head.replaceWith(h("h2",null,[...head.childNodes].filter(n=>n.nodeName!=="BR").map(n=>n.textContent.trim()).join(" ")));
+        const start=el.querySelector('a[href="#home"]');if(start)start.href="#visit";
+        const image=el.style.getPropertyValue("--welcome-image");
+        const copy=el.firstElementChild;copy.className="od-intro";
+        if(image)copy.prepend(h("div",{class:"od-photo",style:{backgroundImage:image}}));
+        invite.append(copy);
+      }else if(el===details)invite.append(el.querySelector(".w-grid").lastElementChild);
+      else home.append(el);
+    }
+    if(invite.childElementCount)home.append(invite);
+  }
+  main.replaceChildren(home);
+}

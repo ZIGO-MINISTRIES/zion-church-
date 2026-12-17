@@ -63,7 +63,7 @@ function nextGatheringCard() {
   const liveBox = h("div", { class: "live-now", hidden: true }, h("span", { class: "pulse" }), "Happening now — join us");
   let key = "";
   function tick() {
-    if (!name.isConnected) return;
+    if (!name.isConnected || !D.schedule.length) return;
     const now = Date.now(), g = pickNext(now), k = g.s.id + g.start + g.live;
     if (k !== key) {
       key = k;
@@ -155,7 +155,7 @@ function homePage() {
     const now = Date.now();
     D.schedule.map((s) => ({ s, start: occurrence(s, now) })).sort((a, b) => a.start - b.start).forEach(({ s }) => items.push({ text: t("day." + s.day) + " " + fmtTime(s) + " · " + t(s.nameKey) + " · " + (s.online ? t("online") : D.locations[s.loc].place), href: s.online ? "#pray/room" : "#visit/plan-visit" }));
     const group = (hidden) => h("div", { class: "ticker-group", "aria-hidden": hidden ? "true" : null }, items.map((it) => h("a", { class: "ticker-item" + (it.ann ? " ann" : ""), href: it.href, tabindex: hidden ? "-1" : null }, it.text)));
-    tickerTrack.append(group(false), group(true));
+    tickerTrack.append(...items.filter(it=>it.ann).map(it=>h("a",{href:it.href},it.text)));
     tickerTrack.style.animationDuration = Math.max(28, Math.round(items.reduce((n, i) => n + i.text.length, 0) * 0.22)) + "s";
   })();
 
