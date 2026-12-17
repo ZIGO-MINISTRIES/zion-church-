@@ -362,3 +362,6 @@ html:not(:lang(en)) #main:not([data-page=admin]) :is(h1,h2,h3,.eyebrow,.od-servi
 #main .od-events .od-feed a{color:white}
 #main .od-life .od-paths .od-path p{line-height:1.55}
 #main .od-band .od-intro .lead{color:#344740}
+/* Reserve the viewport while the published edition and session initialize. */
+#main:empty{min-height:100vh;min-height:100svh}
+#main:empty~#site-footer{display:none}
