@@ -147,17 +147,17 @@ function homePage() {
   /* ticker */
   const tickerTrack = h("div", { class: "ticker-track" });
   const ticker = h("div", { class: "ticker", role: "region", "aria-label": t("ticker.aria") }, h("span", { class: "ticker-label" }, t("ticker.label")), h("div", { class: "ticker-view" }, tickerTrack));
-  (async () => {
-    const items = [];
-    (await loadAnnouncements()).filter((a) => a.audience === "public").forEach((a) => items.push({ text: a.title, href: "#events", ann: true }));
-    const evs = await safeList("events", { filter: { is_public: true }, order: ["starts_at", true] });
-    evs.filter((e) => new Date(e.starts_at) > new Date()).slice(0, 4).forEach((e) => items.push({ text: fmtDateTime(e.starts_at) + " · " + e.title, href: "#events", ann: true }));
-    const now = Date.now();
-    D.schedule.map((s) => ({ s, start: occurrence(s, now) })).sort((a, b) => a.start - b.start).forEach(({ s }) => items.push({ text: t("day." + s.day) + " " + fmtTime(s) + " · " + t(s.nameKey) + " · " + (s.online ? t("online") : D.locations[s.loc].place), href: s.online ? "#pray/meeting" : "#visit/plan-visit" }));
-    const group = (hidden) => h("div", { class: "ticker-group", "aria-hidden": hidden ? "true" : null }, items.map((it) => h("a", { class: "ticker-item" + (it.ann ? " ann" : ""), href: it.href, tabindex: hidden ? "-1" : null }, it.text)));
-    tickerTrack.append(...items.filter(it=>it.ann).map(it=>h("a",{href:it.href},it.text)));
-    tickerTrack.style.animationDuration = Math.max(28, Math.round(items.reduce((n, i) => n + i.text.length, 0) * 0.22)) + "s";
-  })();
+  // The homepage calendar and upcoming list use the same public event snapshot.
+  const events=calendarEvents();
+  ticker.publicEvents=events;
+  const notices=loadAnnouncements();
+  ticker.refreshFeed=async rows=>{
+    const titles=(await notices).filter(x=>x.audience==="public").map(x=>x.title);
+    const upcoming=rows.filter(e=>Date.parse(e.starts_at)>Date.now()).slice(0,4);
+    tickerTrack.replaceChildren(...[...new Set(titles),...upcoming.map(e=>fmtDateTime(e.starts_at)+" · "+e.title)]
+      .map(text=>h("a",{href:"#events"},text)));
+  };
+  events.then(ticker.refreshFeed);
 
   /* quick actions */
   const quick = [[t("b2.visit"), t("b2.visit.desc"), "#visit", "pastel-lav", "map"], [t("b2.watch"), t("b2.watch.desc"), "#watch", "pastel-sky", "video"], [t("nav.prayer"), t("b2.pray.desc"), "#pray", "pastel-rose", "heart"], [t("nav.give"), t("giving.off"), "#give", "pastel-butter", "gift"], [t("nav.ministries"), t("b2.min.desc"), "#ministries", "pastel-mint", "users"]];

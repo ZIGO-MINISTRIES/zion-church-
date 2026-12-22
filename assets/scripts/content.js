@@ -434,21 +434,20 @@ function serviceTitle(){return L(Q("Service Times","ಆರಾಧನೆಯ ಸಮ
 function dailyProgramsPage(){
   const days=h("div",{class:"od-days",role:"group","aria-label":t("weekly.title")});
   const list=h("div",{"aria-live":"polite"});
-  const all=L(Q("All days","ಎಲ್ಲ ದಿನಗಳು","सभी दिन"));
-  for(const day of [null,...new Set(D.schedule.map(s=>s.day))]){
+  for(const day of [...new Set(D.schedule.map(s=>s.day))].sort((a,b)=>a-b)){
     const choose=h("button",{type:"button",onclick:()=>{
       for(const b of days.children)b.setAttribute("aria-pressed",String(b===choose));
-      list.replaceChildren(...D.schedule.filter(s=>day===null||s.day===day).map(s=>{
+      list.replaceChildren(...D.schedule.filter(s=>s.day===day).map(s=>{
         const loc=D.locations[s.loc];
         const href=s.online?s.join||"#pray/meeting":loc?.map;
         const label=s.online?t("online"):loc?.place;
         return h("div",{class:"od-service"},h("div",null,h("small",null,t("day."+s.day)),h("b",null,fmtTime(s))),
           h("strong",null,t(s.nameKey)),href?h("a",{href},label," ↗"):h("span",null,label));
       }));
-    }},day!==null?t("day."+day):all);
+    }},t("day."+day));
     days.append(choose);
   }
-  days.firstChild.click();
+  days.firstChild?.click();
   const weekly=h("section",{id:"weekly",class:"stack program-list",tabindex:"-1"},h("h2",null,t("weekly.title")),h("p",null,t("weekly.ist")),days,list);
   const actions=h("div",{class:"cta-row"});
   if(Site.available("visit/plan-visit"))actions.append(h("a",{class:"btn primary",href:"#visit/plan-visit"},t("hero.visit")));

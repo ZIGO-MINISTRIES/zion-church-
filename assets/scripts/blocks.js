@@ -94,12 +94,67 @@ function faqList() {
 }
 
 /* month calendar: recurring services + database events */
-function calendarWidget(filterFn) {
+async function calendarEvents(){
+  const rows=await safeList("events",{filter:{is_public:true},order:["starts_at",true]});
+  return rows.filter(e=>e.is_public===true&&!e.cancelled_at);
+}
+function showEventDay(events,label,all){
+  const gallery=safeList("media_items",{filter:{kind:"gallery",is_published:true}});
+  const content=h("div",{class:"stack day-events"});
+  const dialog=dsDialog(label,content,"event-day");
+  const norm=v=>String(v||"").trim().toLowerCase();
+  for(const e of events){
+    const photos=h("div",{class:"day-photos"});
+    const article=h("article",null,h("h3",null,e.title),h("p",null,[fmtDateTime(e.starts_at),e.location].filter(Boolean).join(" · ")),photos);
+    const seen=new Set();
+    function add(src){
+      if(!src||seen.has(src)||! /^(https:\/\/|\/?assets\/)/i.test(src))return;
+      seen.add(src);
+      const img=h("img",{alt:e.title,loading:"lazy",referrerPolicy:"no-referrer"});
+      img.onerror=()=>img.replaceWith(h("span",null,ds("Image unavailable","ಚಿತ್ರ ಲಭ್ಯವಿಲ್ಲ","चित्र उपलब्ध नहीं है")));
+      img.src=src;
+      photos.append(img);
+    }
+    add(e.poster_url);
+    if(Date.parse(e.starts_at)>Date.now()-3600000)article.append(h("a",{class:"btn primary",href:"#events/register/"+encodeURIComponent(e.id)},ds("Register for this event","ನೋಂದಾಯಿಸಿ","पंजीकरण करें")));
+    content.append(article);
+    gallery.then(rows=>{
+      if(!dialog.open)return;
+      const unique=all.filter(x=>norm(x.title)===norm(e.title)).length===1;
+      for(const m of rows){
+        if(m.kind!=="gallery"||m.is_published!==true)continue;
+        const id=m.event_id||/^event:\s*([\w-]+)/i.exec(m.description||"")?.[1];
+        if(id?String(id)===String(e.id):unique&&norm(m.title)===norm(e.title))add(m.url);
+      }
+      if(unique)for(const image of D.gallery)if(norm(image.caption)===norm(e.title))add(image.src);
+    });
+  }
+}
+
+function calendarWidget(filterFn,publicEvents,onRefresh) {
   const wall = istNow();
   let year = wall.getUTCFullYear(), month = wall.getUTCMonth(), selected = null, events = [];
   const box = h("div", { class: "cal" });
   const detail = h("div", { class: "cal-detail card" });
-  async function load() { events = await safeList("events", { filter: { is_public: true }, order: ["starts_at", true] }); draw(); }
+  let refreshing=false;
+  async function load(initial=false){
+    if(refreshing)return;
+    refreshing=true;
+    try{
+      const rows=await (initial&&publicEvents?publicEvents:calendarEvents());
+      if(!initial&&JSON.stringify(rows)===JSON.stringify(events))return;
+      events=rows;
+      if(!initial&&onRefresh)onRefresh(rows);
+      const focused=box.contains(document.activeElement)?document.activeElement.getAttribute("aria-label"):null;
+      draw();
+      if(focused)[...box.querySelectorAll("button")].find(b=>b.getAttribute("aria-label")===focused)?.focus({preventScroll:true});
+    }finally{refreshing=false}
+  }
+  function refresh(){if(box.isConnected&&!document.hidden)load()}
+  const timer=setInterval(refresh,120000);
+  document.addEventListener("visibilitychange",refresh);
+  window.addEventListener("focus",refresh);
+  onLeave(()=>{clearInterval(timer);document.removeEventListener("visibilitychange",refresh);window.removeEventListener("focus",refresh)});
   function itemsFor(y, m, d) {
     const wd = new Date(Date.UTC(y, m, d)).getUTCDay(), key = y + "-" + pad(m + 1) + "-" + pad(d), out = [];
     D.schedule.forEach((s) => { if (s.day === wd && (!filterFn || filterFn({ type: "schedule", s }))) out.push({ title: t(s.nameKey), time: fmtTime(s), place: s.online ? t("online") : D.locations[s.loc].place, kind: s.online ? "online" : "service" }); });
@@ -118,7 +173,12 @@ function calendarWidget(filterFn) {
     for (let i = 0; i < first; i++) grid.append(h("div", { class: "cal-cell blank" }));
     for (let d = 1; d <= days; d++) {
       const its = itemsFor(year, month, d), isToday = year === wall.getUTCFullYear() && month === wall.getUTCMonth() && d === wall.getUTCDate();
-      const cell = h("button", { class: "cal-cell" + (isToday ? " today" : "") + (selected === d ? " sel" : ""), type: "button", "aria-label": d + " " + MONTHS[month] + ", " + its.length + " items", onclick: () => { selected = d; draw(); } }, h("span", { class: "cal-num" }, d), h("span", { class: "dots" }, its.slice(0, 4).map((x) => h("i", { class: "dot " + x.kind }))));
+      const cell = h("button", { class: "cal-cell" + (isToday ? " today" : "") + (selected === d ? " sel" : ""), type: "button", "aria-label": d + " " + MONTHS[month] + ", " + its.length + " items", onclick: () => {
+        selected=d;draw();
+        box.querySelector(".cal-cell.sel")?.focus({preventScroll:true});
+        const dayEvents=events.filter(e=>its.some(x=>x.kind==="event"&&x.id===e.id));
+        if(dayEvents.length)showEventDay(dayEvents,d+" "+MONTHS[month]+" "+year,events);
+      } }, h("span", { class: "cal-num" }, d), h("span", { class: "dots" }, its.slice(0, 4).map((x) => h("i", { class: "dot " + x.kind }))));
       grid.append(cell);
     }
     box.append(grid);
@@ -131,7 +191,7 @@ function calendarWidget(filterFn) {
     box.append(detail);
     box.append(h("div", { class: "legend" }, h("span", null, h("i", { class: "dot service" }), "Service"), h("span", null, h("i", { class: "dot online" }), "Online"), h("span", null, h("i", { class: "dot event" }), "Event")));
   }
-  draw(); load();
+  draw(); load(true);
   return box;
 }
 
