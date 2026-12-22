@@ -98,37 +98,119 @@ async function calendarEvents(){
   const rows=await safeList("events",{filter:{is_public:true},order:["starts_at",true]});
   return rows.filter(e=>e.is_public===true&&!e.cancelled_at);
 }
-function showEventDay(events,label,all){
-  const gallery=safeList("media_items",{filter:{kind:"gallery",is_published:true}});
-  const content=h("div",{class:"stack day-events"});
-  const dialog=dsDialog(label,content,"event-day");
-  const norm=v=>String(v||"").trim().toLowerCase();
-  for(const e of events){
-    const photos=h("div",{class:"day-photos"});
-    const article=h("article",null,h("h3",null,e.title),h("p",null,[fmtDateTime(e.starts_at),e.location].filter(Boolean).join(" · ")),photos);
-    const seen=new Set();
-    function add(src){
-      if(!src||seen.has(src)||! /^(https:\/\/|\/?assets\/)/i.test(src))return;
-      seen.add(src);
-      const img=h("img",{alt:e.title,loading:"lazy",referrerPolicy:"no-referrer"});
-      img.onerror=()=>img.replaceWith(h("span",null,ds("Image unavailable","ಚಿತ್ರ ಲಭ್ಯವಿಲ್ಲ","चित्र उपलब्ध नहीं है")));
-      img.src=src;
-      photos.append(img);
-    }
-    add(e.poster_url);
-    if(Date.parse(e.starts_at)>Date.now()-3600000)article.append(h("a",{class:"btn primary",href:"#events/register/"+encodeURIComponent(e.id)},ds("Register for this event","ನೋಂದಾಯಿಸಿ","पंजीकरण करें")));
-    content.append(article);
-    gallery.then(rows=>{
-      if(!dialog.open)return;
-      const unique=all.filter(x=>norm(x.title)===norm(e.title)).length===1;
-      for(const m of rows){
-        if(m.kind!=="gallery"||m.is_published!==true)continue;
-        const id=m.event_id||/^event:\s*([\w-]+)/i.exec(m.description||"")?.[1];
-        if(id?String(id)===String(e.id):unique&&norm(m.title)===norm(e.title))add(m.url);
-      }
-      if(unique)for(const image of D.gallery)if(norm(image.caption)===norm(e.title))add(image.src);
-    });
+const galleryFilter={kind:"gallery",is_published:true};
+async function galleryIndex(){
+ const [legacy,albums]=await Promise.all([safeList("media_items",{filter:galleryFilter,legacyGallery:true}),safeList("media_items",{filter:galleryFilter,albumIndex:true})]);
+ return [...legacy,...albums].filter(m=>m.kind==="gallery"&&m.is_published===true);
+}
+function eventPhotos(events,media){
+ const norm=v=>String(v||"").trim().toLowerCase();
+ const photos=[];
+ function add(src,caption,event){
+  if(!/^(https:\/\/|\/?assets\/)/i.test(src||"")||photos.some(p=>p.src===src&&p.event?.id===event?.id))return;
+  photos.push({src,caption,event});
+ }
+ for(const m of media){
+  const album=m.url?.includes("#events/gallery/");
+  const id=album?m.id:m.event_id||/^event:\s*([\w-]+)/i.exec(m.description||"")?.[1];
+  const matches=events.filter(e=>id?e.id===id:norm(m.title)===norm(e.title));
+  const event=matches.length===1?matches[0]:null;
+  if(id&&!event)continue;
+  if(album)photos.unshift({album:m.id,url:m.url,event});
+  else add(m.url,m.title,event);
+ }
+ for(const e of events)add(e.poster_url,e.title,e);
+ for(const pic of D.gallery){
+  const match=events.filter(e=>norm(pic.caption)===norm(e.title));
+  add(pic.src,pic.caption,match.length===1?match[0]:null);
+ }
+ return photos;
+}
+async function expandPhotos(items){
+ const result=[];
+ for(const item of items){
+  if(!item.album){result.push(item);continue}
+  const [row]=await DB.list("media_items",{filter:{...galleryFilter,id:item.album}});
+  if(!row?.is_published||row.url!==item.url)continue;
+  const photos=JSON.parse(row.description);
+  for(const pic of photos)if([pic.src,pic.thumb].every(s=>/^data:image\/webp;base64,UklGR/.test(s)))result.push({...pic,event:item.event});
+ }
+ return result;
+}
+const photoError=()=>ds("Photos unavailable. Please try again.","ಚಿತ್ರಗಳು ಲಭ್ಯವಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.","तस्वीरें उपलब्ध नहीं हैं। फिर कोशिश करें।");
+function fullGallery(items,title){
+ const body=h("div",{class:"album-grid"},"…");
+ const dlg=dsDialog(title,body,"event-day album-all");
+ expandPhotos(items).then(list=>{
+  if(!dlg.open)return;
+  clear(body);
+  if(!list.length)body.textContent=ds("No photos yet","ಚಿತ್ರಗಳಿಲ್ಲ","अभी तस्वीरें नहीं हैं");
+  list.forEach((p,i)=>body.append(h("button",{type:"button",onclick:()=>photoViewer(list,i)},
+   h("img",{src:p.thumb||p.src,alt:p.caption||p.event?.title||title,loading:"lazy"}),h("span",null,p.event?.title||p.caption))));
+ }).catch(()=>body.textContent=photoError());
+}
+function photoViewer(list,index,container){
+ const pane=h("div",{class:"album-slide","aria-live":"polite"});
+ const body=h("div",{class:"album-view"},pane);
+ if(container)container.replaceChildren(body);
+ const parent=container?.parentElement||dsDialog(ds("Photos","ಚಿತ್ರಗಳು","तस्वीरें"),body,"event-day album-large");
+ function draw(){
+  const p=list[index],e=p.event;
+  clear(pane);
+  if(e)pane.append(h("strong",null,e.title),h("small",null,[fmtDateTime(e.starts_at),e.location].filter(Boolean).join(" · ")));
+  if(p.src){
+   const image=h("img",{src:p.src,alt:p.caption||e?.title||"",decoding:"async"});
+   image.onerror=()=>image.replaceWith(h("span",null,photoError()));
+   pane.append(container?h("button",{type:"button",class:"album-zoom",onclick:()=>photoViewer(list.filter(x=>x.src),list.slice(0,index).filter(x=>x.src).length)},image):image);
+   if(p.caption&&p.caption!==e?.title)pane.append(h("span",null,p.caption));
   }
+  if(container&&e?.description)pane.append(h("p",null,e.description.slice(0,180)));
+  if(container&&e&&Date.parse(e.starts_at)>Date.now()-3600000)pane.append(h("a",{href:"#events/register/"+encodeURIComponent(e.id)},ds("Register","ನೋಂದಾಯಿಸಿ","पंजीकरण")));
+ }
+ draw();
+ if(list.length<2)return;
+ const counter=h("span",null,(index+1)+" / "+list.length);
+ function step(by){index=(index+by+list.length)%list.length;counter.textContent=(index+1)+" / "+list.length;draw()}
+ function arrow(label,by,name){const b=dsButton(label,()=>step(by),"icon-btn");b.setAttribute("aria-label",name);return b}
+ body.prepend(h("div",{class:"album-controls"},arrow("←",-1,ds("Previous","ಹಿಂದಿನ","पिछला")),counter,arrow("→",1,ds("Next","ಮುಂದಿನ","अगला"))));
+ parent.addEventListener("keydown",ev=>{if(["ArrowLeft","ArrowRight"].includes(ev.key)){ev.preventDefault();step(ev.key==="ArrowLeft"?-1:1)}});
+ let start;
+ body.ontouchstart=e=>start=e.touches[0];
+ body.ontouchend=e=>{if(!start)return;const dx=e.changedTouches[0].clientX-start.clientX;if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(e.changedTouches[0].clientY-start.clientY))step(dx<0?1:-1);start=null};
+}
+function eventPopover(day,anchor,photos,full){
+ const controller=new AbortController(),signal=controller.signal;
+ const content=h("div",null,"…"),close=dsButton("×",()=>dismiss(true),"icon-btn");
+ close.setAttribute("aria-label",t("close"));
+ const panel=h("div",{class:"album-pop",role:"dialog","aria-label":day[0].title},close,content,dsButton(full,()=>{dismiss(true);fullGallery(photos,full)}));
+ document.body.append(panel);
+ let timer;
+ function dismiss(focus=false){
+  if(signal.aborted)return;
+  controller.abort();clearTimeout(timer);observer.disconnect();
+  panel.inert=true;panel.classList.add("leaving");setTimeout(()=>panel.remove(),160);
+  if(focus)anchor.focus({preventScroll:true});
+ }
+ function position(){
+  const r=anchor.getBoundingClientRect(),w=panel.offsetWidth,h=panel.offsetHeight;
+  const x=r.right+8+w<=innerWidth-8?r.right+8:r.left>w+16?r.left-w-8:(innerWidth-w)/2;
+  panel.style.left=Math.max(8,Math.min(innerWidth-w-8,x))+"px";
+  panel.style.top=Math.max(8,Math.min(innerHeight-h-8,r.top-h/2+r.height/2))+"px";
+ }
+ const observer=new ResizeObserver(position);observer.observe(panel);position();
+ window.addEventListener("resize",position,{signal});window.addEventListener("scroll",position,{signal,passive:true});
+ for(const el of [anchor,panel]){
+  el.addEventListener("pointerenter",()=>clearTimeout(timer),{signal});
+  el.addEventListener("pointerleave",e=>{if(e.pointerType==="mouse")timer=setTimeout(()=>{if(!panel.matches(":hover")&&!anchor.matches(":hover")&&!document.querySelector("dialog[open]"))dismiss()},300)},{signal});
+ }
+ document.addEventListener("pointerdown",e=>{if(!panel.contains(e.target)&&!anchor.contains(e.target)&&!e.target.closest("dialog"))dismiss()},{signal});
+ panel.onkeydown=e=>{if(e.key==="Escape")dismiss(true);
+  if(e.key==="Tab"){const a=panel.querySelectorAll("button,a");if(e.shiftKey&&e.target===close){e.preventDefault();a[a.length-1].focus()}else if(!e.shiftKey&&e.target===a[a.length-1]){e.preventDefault();close.focus()}}};
+ close.focus({preventScroll:true});
+ expandPhotos(photos.filter(p=>day.some(e=>e.id===p.event?.id))).then(list=>{
+  if(signal.aborted)return;photoViewer(day.flatMap(event=>list.some(p=>p.event?.id===event.id)?list.filter(p=>p.event?.id===event.id):[{event}]),0,content);position();
+ }).catch(()=>{photoViewer(day.map(event=>({event})),0,content);content.append(photoError())});
+ return dismiss;
 }
 
 function calendarWidget(filterFn,publicEvents,onRefresh) {
@@ -136,17 +218,26 @@ function calendarWidget(filterFn,publicEvents,onRefresh) {
   let year = wall.getUTCFullYear(), month = wall.getUTCMonth(), selected = null, events = [];
   const box = h("div", { class: "cal" });
   const detail = h("div", { class: "cal-detail card" });
-  let refreshing=false;
+  let refreshing=false,photos=[],active;
+  const full=ds("View full gallery","ಎಲ್ಲಾ ಚಿತ್ರಗಳು","पूरी गैलरी देखें");
+  box.preview=(e,anchor)=>openDay([e],anchor);
+  function openDay(day,anchor){
+    active?.();
+    active=eventPopover(day,anchor,photos,full);
+  }
+  onLeave(()=>active?.());
   async function load(initial=false){
     if(refreshing)return;
     refreshing=true;
     try{
-      const rows=await (initial&&publicEvents?publicEvents:calendarEvents());
-      if(!initial&&JSON.stringify(rows)===JSON.stringify(events))return;
-      events=rows;
+      const [rows,media]=await Promise.all([initial&&publicEvents?publicEvents:calendarEvents(),galleryIndex()]);
+      const next=eventPhotos(rows,media);
+      if(!initial&&JSON.stringify(rows)===JSON.stringify(events)&&JSON.stringify(next)===JSON.stringify(photos))return;
+      events=rows;photos=next;
       if(!initial&&onRefresh)onRefresh(rows);
       const focused=box.contains(document.activeElement)?document.activeElement.getAttribute("aria-label"):null;
       draw();
+      if(initial&&box.isConnected&&parseHash().page==="events"&&parseHash().sub==="gallery")fullGallery(photos,full);
       if(focused)[...box.querySelectorAll("button")].find(b=>b.getAttribute("aria-label")===focused)?.focus({preventScroll:true});
     }finally{refreshing=false}
   }
@@ -162,7 +253,7 @@ function calendarWidget(filterFn,publicEvents,onRefresh) {
     return out;
   }
   function draw() {
-    clear(box);
+    active?.();clear(box);
     const first = new Date(Date.UTC(year, month, 1)).getUTCDay(), days = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
     box.append(h("div", { class: "cal-head" },
       h("button", { class: "icon-btn", type: "button", "aria-label": "Previous month", onclick: () => { month--; if (month < 0) { month = 11; year--; } selected = null; draw(); } }, "←"),
@@ -177,8 +268,16 @@ function calendarWidget(filterFn,publicEvents,onRefresh) {
         selected=d;draw();
         box.querySelector(".cal-cell.sel")?.focus({preventScroll:true});
         const dayEvents=events.filter(e=>its.some(x=>x.kind==="event"&&x.id===e.id));
-        if(dayEvents.length)showEventDay(dayEvents,d+" "+MONTHS[month]+" "+year,events);
+        if(dayEvents.length)openDay(dayEvents,box.querySelector(".cal-cell.sel"));
       } }, h("span", { class: "cal-num" }, d), h("span", { class: "dots" }, its.slice(0, 4).map((x) => h("i", { class: "dot " + x.kind }))));
+      if(isToday)cell.setAttribute("aria-current","date");
+      if(its.some(x=>x.kind==="event")){
+        cell.classList.add(new Date(Date.UTC(year,month,d+1))<=wall?"memory":"forthcoming");
+        if(photos.some(p=>p.event&&its.some(x=>x.id===p.event.id))){
+          cell.classList.add("has-images");
+          cell.setAttribute("aria-label",cell.getAttribute("aria-label")+", "+ds("Photos","ಚಿತ್ರಗಳು","तस्वीरें"));
+        }
+      }
       grid.append(cell);
     }
     box.append(grid);
@@ -189,6 +288,8 @@ function calendarWidget(filterFn,publicEvents,onRefresh) {
     if (!its.length) detail.append(h("p", { class: "muted" }, "Nothing scheduled."));
     its.forEach((x) => detail.append(h("div", { class: "list-row" }, h("div", null, h("b", null, x.title), h("small", null, x.place)), h("span", { class: "accent" }, x.time))));
     box.append(detail);
+    const browse=dsButton(full,()=>fullGallery(photos,full));
+    browse.id="events-gallery";box.append(browse);
     box.append(h("div", { class: "legend" }, h("span", null, h("i", { class: "dot service" }), "Service"), h("span", null, h("i", { class: "dot online" }), "Online"), h("span", null, h("i", { class: "dot event" }), "Event")));
   }
   draw(); load(true);

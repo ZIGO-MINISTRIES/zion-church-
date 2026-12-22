@@ -260,7 +260,7 @@ function crud(key, o) {
   async function load() {
     clear(wrap); wrap.append(h("div", { class: "empty" }, h("p", null, "Loading…")));
     try {
-      rows = await DB.list(key, { filter: o.filter, order: o.order || res.order });
+      rows = await DB.list(key, { legacyGallery:key==="media_items", filter: o.filter, order: o.order || res.order });
       if(o.include)rows=rows.filter(o.include);
       const refs = [...new Set(cols.filter((c) => c.t === "ref").map((c) => c.ref))];
       for (const r of refs) { refMap[r] = Object.fromEntries(await refOptions(r)); }

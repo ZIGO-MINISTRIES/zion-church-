@@ -358,12 +358,6 @@ function prayPage(sub) {
 /* ---------- Events ---------- */
 function eventsPage(sub) {
   const events = safeList("events",{filter:{is_public:true,cancelled_at:null},order:["starts_at",true]});
-  const images = safeList("media_items",{filter:{kind:"gallery",is_published:true}}).then(async rows=>{
-    const items = D.gallery.concat(rows.map(m=>({src:m.url,alt:m.title,caption:m.title})));
-    for(const e of await events) if(e.poster_url && !items.some(x=>x.src===e.poster_url))
-      items.push({src:e.poster_url,alt:e.title,caption:e.title});
-    return items;
-  });
   const registration = e => "#events/register/"+e.id;
   if(sub==="register"){
     const id=parseHash().rest[0];
@@ -372,13 +366,6 @@ function eventsPage(sub) {
       return e ? registerForEvent(e) : emptyState("Registration unavailable","Choose another upcoming event.");
     }));
   }
-  async function preview(e){
-    const poster=e.poster_url || (await images).find(x=>x.caption.toLowerCase().trim()===e.title.toLowerCase().trim())?.src;
-    const popup=modal({title:e.title,wide:true,body:h("div",{class:"stack"},
-      poster ? h("img",{class:"gal-img",src:poster,alt:e.title}) : null,
-      h("p",null,fmtDateTime(e.starts_at)," · ",e.location||""),
-      h("a",{href:registration(e),class:"btn primary",onclick:()=>popup.close()},"Register for this event"))});
-  }
   const upcoming = () => lazy(async () => {
     const evs = (await events).filter((e) => new Date(e.starts_at) > new Date(Date.now() - 36e5));
     const wrap = h("div", { class: "stack" });
@@ -386,17 +373,13 @@ function eventsPage(sub) {
     if (ann.length) wrap.append(h("div", { class: "card pastel-butter" }, h("h3", null, "Announcements"), ann.map((a) => h("div", { class: "list-row" }, h("div", null, h("b", null, a.title), a.body ? h("small", null, a.body) : null)))));
     wrap.append(h("h3", { class: "hub-h" }, "Upcoming events"));
     if (!evs.length) wrap.append(emptyState("No special events scheduled right now", "Check back soon. Our weekly services and online gatherings continue as usual."));
-    else wrap.append(h("div", { class: "grid g2" }, evs.map((e) => h("article", { class: "card" }, h("span", { class: "eyebrow" }, fmtDateTime(e.starts_at)), h("h3", null, h("button",{type:"button",class:"event-title",onclick:()=>preview(e)},e.title)), e.location ? h("p", { class: "muted" }, e.location) : null, e.description ? h("p", null, e.description) : null,
+    else wrap.append(h("div", { class: "grid g2" }, evs.map((e) => h("article", { class: "card" }, h("span", { class: "eyebrow" }, fmtDateTime(e.starts_at)), h("h3", null, h("button",{type:"button",class:"event-title",onclick:ev=>calendar.preview(e,ev.currentTarget)},e.title)), e.location ? h("p", { class: "muted" }, e.location) : null, e.description ? h("p", null, e.description) : null,
       h("div", { class: "cta-row" }, h("a", { class: "btn primary sm", href:registration(e) }, "Register"))))));
     return wrap;
   });
-  const gallery = () => lazy(async () => {
-    const items = await images;
-    return h("div", { class: "grid g3" }, items.map((it) => h("button", { class: "card gal", type: "button", "aria-label": "View " + it.caption, onclick: () => modal({ title: it.caption, wide: true, body: h("img", { class: "gal-img", src: it.src, alt: it.alt }) }) }, h("img", { src: it.src, alt: it.alt, loading: "lazy" }), h("span", null, it.caption))));
-  });
-  return h("div",{class:"container section stack"},pageHead(t("nav.events"),"Events and Programs","Select an event to see its poster and register."),
-    upcoming(),h("details",{id:"events-calendar",class:"card",open:sub==="calendar"},h("summary",null,"Calendar"),calendarWidget(x=>x.type!=="schedule")),
-    h("section",{id:"events-gallery"},h("h2",null,"Gallery"),gallery()));
+  const calendar=calendarWidget(x=>x.type!=="schedule",events);
+  return h("div",{class:"container section stack"},pageHead(t("nav.events"),"Events and Programs",ds("Select a date to explore events and photos.","ಕಾರ್ಯಕ್ರಮಗಳು ಮತ್ತು ಚಿತ್ರಗಳಿಗೆ ದಿನಾಂಕ ಆರಿಸಿ.","कार्यक्रम और तस्वीरें देखने के लिए तारीख चुनें।")),
+    h("section",{id:"events-calendar"},h("h2",null,ds("Calendar & gallery","ಕ್ಯಾಲೆಂಡರ್ ಮತ್ತು ಚಿತ್ರಗಳು","कैलेंडर और तस्वीरें")),calendar),upcoming());
 }
 function registerForEvent(e) {
   const me = DB.profile;

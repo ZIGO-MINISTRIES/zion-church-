@@ -278,6 +278,7 @@ function openDoor(main,key){
   quick?.remove();
   const watch=home.querySelector(".split.two");
   if(watch){
+    watch.firstElementChild.querySelector(".cta-row a.btn.ghost")?.remove();
     watch.closest("section").className="od-watch";
     watch.firstElementChild.append(row(a("#watch/sermons",tr("Browse sermons","ಪ್ರಸಂಗಗಳು","उपदेश देखें")),a("#watch/notes",tr("Sermon notes","ಪ್ರಸಂಗ ಟಿಪ್ಪಣಿಗಳು","उपदेश नोट्स"))));
   }
@@ -405,12 +406,7 @@ function dsWelcome(home){
  const hero=home.querySelector(".od-opening");if(!hero)return;
  const next=home.querySelector(".next-card");
  if(next){next.closest("section").classList.add("san-time");hero.after(next.closest("section"))}
- const cta=hero.querySelector(".cta-row");
- const enter=dsButton(ds("Enter the site ↓","ಪ್ರವೇಶಿಸಿ ↓","प्रवेश करें ↓"),()=>{
-  const dest=home.querySelector(".od-story,.od-watch,.od-life")||paths;
-  dest.tabIndex=-1;dest.focus({preventScroll:true});dest.scrollIntoView({block:"start"})
- },"btn primary");
- cta.prepend(enter);
+ hero.querySelector(".cta-row:empty")?.remove();
  const paths=h("nav",{class:"san-paths","aria-label":t("b2.explore")});
  for(const [href,name,desc,ic] of [["#visit",t("nav.visit"),t("b2.visit.desc"),"map"],["#watch/sermons",t("b2.watch"),t("b2.watch.desc"),"video"],["#ministries",ds("Connect & groups","ಸಂಪರ್ಕ ಮತ್ತು ಗುಂಪುಗಳು","समूह"),t("b2.min.desc"),"users"],["#pray/request",ds("Prayer wall","ಪ್ರಾರ್ಥನಾ ಗೋಡೆ","प्रार्थना दीवार"),t("b2.pray.desc"),"heart"]]){
   if(!Site.available(href.slice(1)))continue;
