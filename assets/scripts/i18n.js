@@ -91,7 +91,7 @@ const I18N = {
     "min.askall": ["Ask about a ministry", "ಸೇವೆಯ ಬಗ್ಗೆ ಕೇಳಿ", "सेवकाई के बारे में पूछें"],
     "min.ladies.n": ["Ladies Ministry", "ಮಹಿಳಾ ಸೇವೆ", "महिला सेवकाई"],
     "min.ladies.d": ["Fellowship, study and support for women.", "ಮಹಿಳೆಯರಿಗೆ ಸಹಭಾಗಿತ್ವ, ಅಧ್ಯಯನ ಮತ್ತು ಬೆಂಬಲ.", "महिलाओं के लिए संगति, अध्ययन और सहयोग।"],
-    "min.andrews.n": ["Andrews Ministry", "Andrews Ministry", "Andrews Ministry"],
+    "min.andrews.n": ["Andrews Ministry", "ಆಂಡ್ರ್ಯೂಸ್ ಸೇವೆ", "एंड्रयूज सेवकाई"],
     "min.andrews.d": ["Our Gospel Mission Team, taking the message out.", "ನಮ್ಮ ಸುವಾರ್ತಾ ಮಿಷನ್ ತಂಡ, ಸಂದೇಶವನ್ನು ಹೊರಗೆ ಕೊಂಡೊಯ್ಯುತ್ತದೆ.", "हमारी सुसमाचार मिशन टीम।"],
     "min.prayer.n": ["Prayer Ministry", "ಪ್ರಾರ್ಥನಾ ಸೇವೆ", "प्रार्थना सेवकाई"],
     "min.prayer.d": ["Intercession for the church and the city.", "ಸಭೆ ಮತ್ತು ನಗರಕ್ಕಾಗಿ ಮಧ್ಯಸ್ಥ ಪ್ರಾರ್ಥನೆ.", "कलीसिया और शहर के लिए मध्यस्थ प्रार्थना।"],

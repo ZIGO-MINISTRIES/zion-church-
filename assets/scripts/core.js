@@ -39,6 +39,16 @@ const LOCALES = { en: "en-IN", kn: "kn-IN", hi: "hi-IN" };
 
 /* ---------- icons ---------- */
 const ICONS = {
+  compass:'<circle cx="12" cy="12" r="9"/><path d="m16 8-2.5 5.5L8 16l2.5-5.5z"/>',
+  sunrise:'<path d="M2 17h20M5 21h14M7 17a5 5 0 0 1 10 0M12 3v4M4 7l3 3m13-3-3 3M2 13h2m16 0h2"/>',
+  shield:'<path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5zM9 12l2 2 4-5"/>',
+  church:'<path d="M12 2v6M9 5h6M5 21V13l7-5 7 5v8H5zm5 0v-4a2 2 0 0 1 4 0v4"/>',
+  leaf:'<path d="M5 18C0 5 14 7 20 3c1 13-4 19-15 15Zm-2 3 11-11"/>',
+  globe:'<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',
+  water:'<path d="M12 2C10 5 6 9 6 12a6 6 0 0 0 12 0c0-3-4-7-6-10ZM3 21q2-2 5 0t5 0 5 0 3 0"/>',
+  question:'<circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2l-2 2v1m0 3h.01"/>',
+  voice:'<path d="M4 6h16v12H4zM8 10v4m4-6v8m4-6v4"/>',
+  star:'<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z"/>',
   arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>', play: '<path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/>',
   check: '<path d="M5 12l5 5 9-10"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>', menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.500-3.500"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',

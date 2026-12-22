@@ -103,21 +103,36 @@ function publicForm(cfg) {
   const send = h("button", { class: "btn primary", type: "submit" }, cfg.submit || "Send", icon("arrow", 16));
   const root = h("div");
   const box = h("form", { class: "card form-card", novalidate: true });
+  const prayer=cfg.table==="prayer_requests";
   if (cfg.heading) box.append(h("h3", null, cfg.heading));
   if (cfg.intro) box.append(h("p", { class: "muted" }, cfg.intro));
   box.append(form.el);
-  box.append(h("p",{class:"help"},({en:"Church administrators review submissions. Only material you consent to share may be published after review.",kn:"ಚರ್ಚ್ ನಿರ್ವಾಹಕರು ಅರ್ಜಿಗಳನ್ನು ಪರಿಶೀಲಿಸುತ್ತಾರೆ. ನಿಮ್ಮ ಒಪ್ಪಿಗೆ ಇರುವ ವಿಷಯವನ್ನು ಮಾತ್ರ ಪರಿಶೀಲನೆಯ ನಂತರ ಪ್ರಕಟಿಸಬಹುದು.",hi:"चर्च प्रशासक जानकारी की समीक्षा करते हैं। आपकी सहमति से ही समीक्षा के बाद सामग्री प्रकाशित की जा सकती है।"})[lang]));
-  if (consent) box.append(consent.wrap);
-  box.append(h("div", { class: "row" }, send), status);
-  if (DB.mode === "none") box.append(h("p", { class: "help" }, "Your message will open in WhatsApp so it reaches the church team."));
+  if (!prayer) box.append(h("p",{class:"help"},({en:"Church administrators review submissions. Only material you consent to share may be published after review.",kn:"ಚರ್ಚ್ ನಿರ್ವಾಹಕರು ಅರ್ಜಿಗಳನ್ನು ಪರಿಶೀಲಿಸುತ್ತಾರೆ. ನಿಮ್ಮ ಒಪ್ಪಿಗೆ ಇರುವ ವಿಷಯವನ್ನು ಮಾತ್ರ ಪರಿಶೀಲನೆಯ ನಂತರ ಪ್ರಕಟಿಸಬಹುದು.",hi:"चर्च प्रशासक जानकारी की समीक्षा करते हैं। आपकी सहमति से ही समीक्षा के बाद सामग्री प्रकाशित की जा सकती है।"})[lang]));
+  if (consent) {
+    if(prayer)consent.control.required=true;
+    if(prayer)consent.control.onchange=()=>{consent.wrap.classList.remove("invalid");status.textContent=""};
+    box.append(consent.wrap);
+  }
+  if(prayer){
+    box.classList.add("wall-request");
+    status.tabIndex=-1;
+    box.append(status);
+  }
+  box.append(h("div", { class: "row" }, send));
+  if(!prayer)box.append(status);
+  if (DB.mode === "none" && !cfg.confidential) box.append(h("p", { class: "help" }, "Your message will open in WhatsApp so it reaches the church team."));
   box.addEventListener("submit", async (e) => {
     e.preventDefault();
     if(send.disabled)return;
     status.textContent = "";
-    if (!form.validate()) { status.textContent = "Please fill in the highlighted fields."; return; }
-    if (consent && !consent.get()) { status.textContent = "Please tick the box to continue."; consent.wrap.classList.add("invalid"); return; }
+    if (!form.validate()) { status.textContent = prayer?ds("Please enter your prayer request.","ದಯವಿಟ್ಟು ನಿಮ್ಮ ಪ್ರಾರ್ಥನಾ ವಿನಂತಿಯನ್ನು ಬರೆಯಿರಿ.","कृपया अपना प्रार्थना अनुरोध लिखें।"):"Please fill in the highlighted fields.";
+      if(prayer)box.querySelector("textarea").focus();
+      return; }
+    if (consent && !consent.get()) { status.textContent = prayer?ds("Please allow the prayer team to read your request. Public sharing is optional.","ತಂಡಕ್ಕೆ ನಿಮ್ಮ ವಿನಂತಿಯನ್ನು ಓದಲು ಅನುಮತಿಸಿ. ಸಾರ್ವಜನಿಕ ಹಂಚಿಕೆ ಐಚ್ಛಿಕ.","कृपया टीम को अनुरोध पढ़ने की अनुमति दें। सार्वजनिक रूप से साझा करना वैकल्पिक है।"):"Please tick the box to continue.";
+      consent.wrap.classList.add("invalid");consent.control.focus();return; }
     const vals = form.values();
     send.disabled = true;
+    if(prayer)status.textContent=ds("Sending…","ಕಳುಹಿಸಲಾಗುತ್ತಿದೆ…","भेज रहे हैं…");
     try {
       let via = "db";
       try { await DB.insert(cfg.table || "requests", cfg.row(vals)); }
@@ -126,9 +141,13 @@ function publicForm(cfg) {
         else throw err;
       }
       root.replaceChildren(formSuccess(cfg.successTitle || "Thank you", via === "wa" ? "WhatsApp has opened with your message. Please press send there so it reaches us." : (cfg.success || "We have received your message and will be in touch soon."), cfg.after || null));
+      if(prayer){const message=root.firstElementChild;message.tabIndex=-1;message.focus();}
       if (via === "db") toast("Sent", "ok");
     } catch (err) {
-      status.textContent = err.code==="23505" ? "An application with those details has already been received." : "Could not send your request. Please try again later.";
+      if(prayer){
+        status.textContent=ds("We could not confirm delivery. Check your connection before trying again. Your request is still here.","ತಲುಪಿರುವುದು ಖಚಿತವಾಗಿಲ್ಲ. ಸಂಪರ್ಕ ಪರಿಶೀಲಿಸಿ. ವಿನಂತಿ ಇಲ್ಲೇ ಇದೆ.","अनुरोध भेजने की पुष्टि नहीं हुई। अपना कनेक्शन जाँचें। आपका अनुरोध यहाँ सुरक्षित है।");
+        status.focus();
+      }else status.textContent = err.code==="23505" ? "An application with those details has already been received." : "Could not send your request. Please try again later.";
       send.disabled = false;
     }
   });

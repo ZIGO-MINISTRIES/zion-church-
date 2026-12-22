@@ -164,7 +164,7 @@ const CONTENT = {
         blocks: [
           { p: "Faith is lived out in friendship. At Zion you can find a place to belong through small groups, ministries and prayer." },
           { cta: [
-            { label: Q("Life Groups", "ಜೀವನ ಗುಂಪುಗಳು"), href: "#connect/life-groups" },
+            { label: Q("Andrews Ministry","ಆಂಡ್ರ್ಯೂಸ್ ಸೇವೆ","एंड्रयूज सेवकाई"), href: "#ministries/andrews" },
             { key: "nav.ministries", href: "#ministries", dark: true },
             { key: "nav.prayer", href: "#pray", dark: true }
           ] }
@@ -176,7 +176,7 @@ const CONTENT = {
             "Bible Study every Wednesday night, online.",
             "Youth Prayer every Monday night, online.",
             "Sunday School for children.",
-            "Life Groups for friendship and encouragement."
+            "Fellowship for friendship and encouragement."
           ] },
           { cta: [
             { label: Q("Bible Study", "ಬೈಬಲ್ ಅಧ್ಯಯನ"), href: "#gatherings/bible-study" },
@@ -188,11 +188,6 @@ const CONTENT = {
           { quote: ["Go ye into all the world, and preach the gospel to every creature.", "Mark 16:15 · KJV"] },
           { p: "We share the good news of Jesus Christ through our own Gospel Mission Team, Andrews Ministry, and by planting new churches." },
           { cta: [{ label: Q("Andrews Ministry", "Andrews Ministry"), href: "#ministries/andrews" }] }
-        ] },
-      { slug: "mandate", title: Q("Mandate", "ಆದೇಶ"),
-        blocks: [
-          { quote: ["Go ye therefore, and teach all nations, baptizing them in the name of the Father, and of the Son, and of the Holy Ghost.", "Matthew 28:19 · KJV"] },
-          { p: "Our mandate is the Great Commission: to make disciples, teach them the Word and send them out to serve." }
         ] },
       { slug: "giving", title: Q("Giving to Church", "ಚರ್ಚ್‌ಗೆ ಕಾಣಿಕೆ"),
         blocks: [
@@ -218,7 +213,7 @@ const CONTENT = {
         blocks: [
           { p: "We are glad you are here. Whether you are new to Zion, new to Bengaluru or new to faith, here are some easy next steps." },
           { list: ["Join us for a Sunday service.", "Introduce yourself to someone after the service. We would love to meet you.", "Join Bible Study or Youth Prayer online.", "Connect with a Life Group or serve on a team."] },
-          { cta: [{ label: Q("Sunday Services", "ಭಾನುವಾರದ ಸೇವೆಗಳು"), href: "#about/sunday-services" }, { label: Q("New here? Start here", "ಹೊಸಬರೇ? ಇಲ್ಲಿಂದ ಆರಂಭಿಸಿ"), href: "#visit", dark: true }] },
+          { cta: [{ label: Q("Sunday Services", "ಭಾನುವಾರದ ಸೇವೆಗಳು"), href: "#about/sunday-services" }] },
           { req: { kind: "contact", heading: "Get connected", messageLabel: "How can we help?" } }
         ] },
       { slug: "volunteer", title: Q("Volunteer", "ಸ್ವಯಂಸೇವಕರಾಗಿ"),
@@ -261,8 +256,7 @@ const CONTENT = {
           { hk: "m.about" }, { p: "Andrews Ministry is Zion's own Gospel Mission Team. The team goes out to share the good news of Jesus Christ and to serve people where they are." },
           { hk: "m.what" }, { list: ["Gospel outreach and evangelism", "Prayer and care for the people the team meets", "Encouraging new believers", "Helping to plant and strengthen churches"] },
           { hk: "m.who" }, { p: "Anyone with a heart to share the gospel is welcome to join the team." },
-          { hk: "m.when" }, { p: "Outreach is planned throughout the year. Our cell groups meet weekly in different parts of Bengaluru." },
-          { h: "Life Groups" }, { p: "Our small groups meet weekly to pray, study the Bible and support one another." }, { cells: true },
+          { hk: "m.when" }, { p: "Outreach is planned throughout the year." },
           { h: "Outreach and evangelism reports" }, { reports: true }
         ] },
       { slug: "prayer", tk: "min.prayer", blocks: [
@@ -343,10 +337,10 @@ CONTENT.visit = {
   title: "New here?",
   intro: "Everything you need before your first visit, and ways to take your next step in faith.",
   items: [
-    { slug: "plan-visit", title: "Plan your visit", desc: "Service times, places and how to find us.", blocks: [
+    { slug: "plan-visit", title: "Plan your visit", desc: "Visiting for the first time? We would love to welcome you.", blocks: [
       { p: "Come a few minutes early, sit anywhere, and someone will welcome you. Children and youth are part of every service. There is no cost, and you do not need to register." },
-      { hk: "times.h3" }, { services: true }, { hk: "contact.locations" }, { locations: true },
-      { cta: [{ label: "Tell us you're coming", href: "#visit/first-time" }, { label: "Request a church visit", href: "#visit/request-visit", dark: true }] }
+      { cta: [{ label:"Service Times",href:"#gatherings" },{label:"Church locations",href:"#contact/locations"},{ label:"Request a church visit",href:"#visit/request-visit",dark:true }] },
+      { visitor:true }
     ] },
     { slug: "first-time", title: "First-time visitor", desc: "Let us know you visited so we can welcome you.", blocks: [
       { p: "We would love to say hello. Share a few details and a member of our team will reach out. It only takes a minute." },
@@ -403,10 +397,10 @@ const HUB = {
   about: [
     { title: "Our story", page: "about", slugs: ["pastor", "church-testimony", "vision", "mission", "zion-today"] },
     { title: "Faith and leadership", page: "about", slugs: ["statement-of-faith", "team", "accountability"] },
-    { title: "Church life", page: "about", slugs: ["membership", "sunday-services", "community", "discipleship", "evangelism", "mandate", "giving"] }
+    { title: "Church life", page: "about", slugs: ["membership", "sunday-services", "community", "discipleship", "evangelism", "giving"] }
   ],
   visit: [
-    { title: "Plan your visit", page: "visit", slugs: ["plan-visit", "first-time", "what-to-expect", "request-visit"] },
+    { title: "Plan your visit", page: "visit", slugs: ["plan-visit", "what-to-expect", "request-visit"] },
     { title: "Know Jesus", page: "visit", slugs: ["gospel", "become-christian", "baptism"] },
     { title: "Our community", page: "visit", slugs: ["outreach", "transformed-lives", "faq"] },
     { title: "Meet the pastor", page: "about", slugs: ["pastor"] }
@@ -433,12 +427,32 @@ Object.assign(I18N.T, {
   "welcome.login": ["Login", "ಲಾಗಿನ್", "लॉग इन"]
 });
 const contactSections = CONTENT.connect.items.filter(x=>["get-connected","church-forms"].includes(x.slug));
-for (const [page,removed] of Object.entries({about:["governance","build-to-impact"],visit:["membership-enquiry"],connect:["get-connected","life-groups","church-forms"]})) {
+for (const [page,removed] of Object.entries({about:["governance","build-to-impact"],visit:["membership-enquiry","first-time"],connect:["get-connected","life-groups","church-forms"]})) {
   CONTENT[page].items = CONTENT[page].items.filter(x=>!removed.includes(x.slug));
 }
+function serviceTitle(){return L(Q("Service Times","ಆರಾಧನೆಯ ಸಮಯ","आराधना का समय"))}
 function dailyProgramsPage(){
-  return h("div",{class:"container section"},pageHead(t("nav.prayer"),L(Q("Daily Prayer Programs","ದೈನಂದಿನ ಪ್ರಾರ್ಥನಾ ಕಾರ್ಯಕ್ರಮಗಳು","दैनिक प्रार्थना कार्यक्रम")),""),
-    h("a",{class:"btn soft",href:"#gatherings/weekly"},t("weekly.title"),icon("arrow",16)),
-    h("section",{class:"stack program-list"},h("h2",null,t("daily.next")),programSchedule()),
-    h("section",{id:"weekly",class:"stack program-list",tabindex:"-1"},h("h2",null,t("weekly.title")),h("p",null,t("weekly.ist")),h("div", { class: "grid g3" }, D.schedule.map((s) => h("div", { class: "card pastel-" + (s.online ? "lav" : "sky") }, h("span", { class: "eyebrow" }, t("day." + s.day)), h("h3", null, t(s.nameKey)), h("p", { class: "muted" }, fmtTime(s) + " · " + (s.online ? t("online") : D.locations[s.loc].place)))))));
+  const days=h("div",{class:"od-days",role:"group","aria-label":t("weekly.title")});
+  const list=h("div",{"aria-live":"polite"});
+  const all=L(Q("All days","ಎಲ್ಲ ದಿನಗಳು","सभी दिन"));
+  for(const day of [null,...new Set(D.schedule.map(s=>s.day))]){
+    const choose=h("button",{type:"button",onclick:()=>{
+      for(const b of days.children)b.setAttribute("aria-pressed",String(b===choose));
+      list.replaceChildren(...D.schedule.filter(s=>day===null||s.day===day).map(s=>{
+        const loc=D.locations[s.loc];
+        const href=s.online?s.join||"#pray/meeting":loc?.map;
+        const label=s.online?t("online"):loc?.place;
+        return h("div",{class:"od-service"},h("div",null,h("small",null,t("day."+s.day)),h("b",null,fmtTime(s))),
+          h("strong",null,t(s.nameKey)),href?h("a",{href},label," ↗"):h("span",null,label));
+      }));
+    }},day!==null?t("day."+day):all);
+    days.append(choose);
+  }
+  days.firstChild.click();
+  const weekly=h("section",{id:"weekly",class:"stack program-list",tabindex:"-1"},h("h2",null,t("weekly.title")),h("p",null,t("weekly.ist")),days,list);
+  const actions=h("div",{class:"cta-row"});
+  if(Site.available("visit/plan-visit"))actions.append(h("a",{class:"btn primary",href:"#visit/plan-visit"},t("hero.visit")));
+  if(Site.available("contact"))actions.append(h("a",{class:"btn ghost",href:"#contact"},t("contact.dirs")));
+  return h("div",{class:"container section combined-programs"},pageHead(null,serviceTitle(),""),weekly,actions,
+    studyLinks());
 }

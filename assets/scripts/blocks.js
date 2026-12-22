@@ -153,7 +153,7 @@ function renderBlocks(root, blocks, ctx) {
     else if (b.reports) root.append(reportsList(10));
     else if (b.testimonies) root.append(testimoniesList(30));
     else if (b.faq) root.append(faqList());
-    else if (b.visitor) root.append(visitorForm());
+    else if (b.visitor && Site.available("visit/first-time")) root.append(visitorForm());
     else if (b.req) root.append(requestForm(b.req.kind, Object.assign({}, b.req, ctx.prefix ? { prefix: ctx.prefix } : {})));
     else if (b.gather) {
       const s = D.schedule.find((x) => x.id === b.gather);
@@ -222,13 +222,7 @@ function sectionPage(page, sub) {
   const idx = cfg.items.findIndex((i) => i.slug === sub);
   if (idx < 0) return hubPage(key);
   const item = cfg.items[idx];
-  const side = key==="ministries" ? null : h("nav", { class: "side-nav", "aria-label": "Section menu" });
-  if(side)
-  (key==="gatherings"?[{title:t("daily.more"),page:key,slugs:cfg.items.map(it=>it.slug)}]:HUB[key]).forEach((g) => {
-    side.append(h("h4", null, g.title));
-    g.slugs.forEach((slug) => { const it = hubItem(g.page, slug); if (it) side.append(h("a", { href: "#" + g.page + "/" + slug, "aria-current": g.page === page && slug === sub ? "page" : null }, itemTitle(it))); });
-  });
-  const head = h("header", { class: "page-head" + (page === "ministries" ? " mhero" : "") }, h("a", { class: "crumb", href: "#" + key }, "← " + (key === "gatherings" ? PAGE_LABEL.gatherings : t("nav." + key))), h("h1", null, itemTitle(item)), itemDesc(item) && page !== "about" ? h("p", { class: "lead" }, itemDesc(item)) : null);
+  const head = h("header", { class: "page-head" + (page === "ministries" ? " mhero" : "") }, h("a", { class: "crumb", href: "#" + key }, "← " + (key === "gatherings" ? serviceTitle() : t("nav." + key))), h("h1", null, itemTitle(item)), itemDesc(item) && page !== "about" ? h("p", { class: "lead" }, itemDesc(item)) : null);
   const body = h("div", { class: "prose" });
   renderBlocks(body, item.blocks, { prefix: page === "ministries" ? "Ministry: " + itemTitle(item) + "\n" : "" });
   if (page === "about" && sub === "membership") body.append(requestForm("membership", {
@@ -237,6 +231,10 @@ function sectionPage(page, sub) {
     messageLabel:"Tell us about yourself (optional)", submit:"Submit membership request",
     success:"Your membership request has been sent for review."
   }));
+  if(page==="ministries"&&sub==="bible"&&Site.available("pray/resources")){
+    const resources=prayTabs().find(x=>x.id==="resources");
+    body.append(h("h2",null,resources.label),resources.render());
+  }
   if (page === "ministries") {
     body.append(h("h3", { class: "blk-h" }, t("m.involved")), requestForm("ministry", { heading: "Ask about " + itemTitle(item), prefix: "Ministry: " + itemTitle(item) + "\n", messageLabel: "What would you like to know?" }));
   }
@@ -244,5 +242,43 @@ function sectionPage(page, sub) {
   const mk = (it, label, cls) => h("a", { class: cls, href: "#" + page + "/" + it.slug }, h("small", null, label), h("b", null, itemTitle(it)));
   if (idx > 0) pager.append(mk(cfg.items[idx - 1], t("pager.prev"), "pg-prev"));
   if (idx < cfg.items.length - 1) pager.append(mk(cfg.items[idx + 1], t("pager.next"), "pg-next"));
-  return h("div", { class: side ? "container section split-layout" : "container section ministry-detail" }, h("div", { class: "content-col" }, head, body, pager.children.length ? pager : null), side);
+  return h("div", { class: "container section ministry-detail" }, h("div", { class: "content-col" }, head, body, pager.children.length ? pager : null));
+}
+
+// Decorate the existing anchors after native fields are bound and before CMS aliases resolve.
+const destinationIcons = new Map(Object.entries({
+  pastor:"user","church-testimony":"voice",vision:"sunrise",mission:"compass","zion-today":"church",
+  "statement-of-faith":"book",team:"users",accountability:"shield",membership:"id","sunday-services":"calendar",
+  community:"heart",discipleship:"leaf",evangelism:"globe",giving:"gift",visit:"map","plan-visit":"map",
+  "what-to-expect":"question","request-visit":"home",gospel:"book","become-christian":"heart",baptism:"water",
+  outreach:"globe","transformed-lives":"sunrise",faq:"chat",ladies:"heart",andrews:"compass",prayer:"chat",
+  youth:"star",sunday:"book",churches:"church",bible:"book",volunteer:"heart",sermons:"video",
+  ministries:"users",request:"heart",notes:"download","reading-plans":"calendar","bible-study":"book"
+}));
+function refineNavigation(main){
+  const targets=".grid>a.card.link,.san-paths>a,.od-paths>a,.pager>a,.list-card>a.link-row";
+  for(const link of main.querySelectorAll(targets)){
+    if(link.classList.contains("way-card"))continue;
+    const group=link.parentElement;
+    const map=link.classList.contains("link-row");
+    const slug=(link.hash||link.pathname).split("/").filter(Boolean).pop()?.replace(/^#/,"");
+    const external=link.target==="_blank";
+    const mark=icon(map?"map":destinationIcons.get(slug)||"book",21);
+    const arrow=icon(external?"ext":"arrow",18);
+    mark.classList.add("way-mark"); arrow.classList.add("way-arrow");
+    link.querySelectorAll(":scope>.go,:scope>.ico,:scope>.tile-ico").forEach(el=>el.remove());
+    const copy=h("div",{class:"way-copy"});
+    for(const child of [...link.childNodes]){
+      if(child.nodeType===3)child.textContent=child.textContent.replace(/\s*↗$/,"");
+      copy.append(child);
+    }
+    if(map){
+      const action=copy.querySelector(".accent");
+      if(action)action.textContent=action.textContent.replace(/\s*↗$/,"");
+    }
+    link.append(mark,copy,arrow);
+    link.classList.add("way-card");
+    group.classList.add("way-grid");
+    if(group.classList.contains("grid"))group.classList.remove("grid","g3");
+  }
 }

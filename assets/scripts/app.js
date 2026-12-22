@@ -19,11 +19,9 @@ function buildNav() {
     { id: "visit", label: t("nav.visit"), href: "#visit" },
     { id: "watch", label: t("nav.watch"), href: "#watch" },
     { id: "pray", label: t("nav.prayer"), href: "#pray", items: [
-      { href: "#pray", label: L(Q("Prayer centre", "ಪ್ರಾರ್ಥನಾ ಕೇಂದ್ರ", "प्रार्थना केंद्र")) },
+      { href:"#pray/request",label:wallLabel() },
+      { href:"#pray/testimonies",label:t("nav.testimonies") },
       { href: "#pray/pastor", label: L(Q("Pastoral care", "ಪಾಸ್ಟರ್ ಆರೈಕೆ", "पास्टरीय देखभाल")) },
-      { href: "#gatherings/weekly", label: t("weekly.title") },
-      { href: "#pray/room", label: L(Q("Prayer gatherings", "ಪ್ರಾರ್ಥನಾ ಕೂಟಗಳು", "प्रार्थना सभाएँ")) },
-      { href: "#pray/resources", label: L(Q("Bible study resources", "ಬೈಬಲ್ ಅಧ್ಯಯನ ಸಂಪನ್ಮೂಲಗಳು", "बाइबल अध्ययन संसाधन")) }
     ] },
     { id: "ministries", label: t("nav.ministries"), href: "#ministries" },
     { id: "gatherings", label: L(Q("Daily Prayer Programs","ದೈನಂದಿನ ಪ್ರಾರ್ಥನಾ ಕಾರ್ಯಕ್ರಮಗಳು","दैनिक प्रार्थना कार्यक्रम")), href: "#gatherings" },
@@ -32,7 +30,7 @@ function buildNav() {
     { id: "contact", label: t("nav.contact"), href: "#contact" }
   ];
   nav.forEach((n) => { if (n.items) n.items = n.items.filter(Boolean); });
-  return doorNav(Site.nav(nav));
+  return doorNav(Site.nav(nav).filter(n=>n.href!=="#about/mandate"));
 }
 const NAV_OF = { home: "home", about: "about", visit: "visit", watch: "watch", pray: "pray", ministries: "ministries", gatherings: "gatherings", connect: "ministries", events: "events", give: "give", contact: "contact" };
 
@@ -55,7 +53,7 @@ function renderHeader() {
   const landing = false;
   const wasOpen = !landing && !!$("#main-nav.open"); if(wasOpen)setNavOpen(false);
   const head = $("#site-header");
-  const cur = Object.hasOwn(NAV_OF, currentRoute.page) ? NAV_OF[currentRoute.page] : null;
+  const cur = currentRoute.page==="pray" && studyIds.includes(currentRoute.sub) ? "gatherings" : Object.hasOwn(NAV_OF, currentRoute.page) ? NAV_OF[currentRoute.page] : null;
   const ul = h("ul");
   buildNav().forEach((n) => {
     const li = h("li", { class: (n.items ? "has-menu" : "") + (n.mobileOnly ? " only-mobile" : "") });
@@ -128,10 +126,11 @@ function parseHash() {
   if (Object.hasOwn(ALIAS, page)) { const [p, s] = ALIAS[page]; page = p; sub = sub || s; }
   if (page === "visit" && sub === "meet-pastor") { page = "about"; sub = "pastor"; }
   const moved = {
+    "pray/calendar":"home/calendar","pray/room":"pray/meeting","pray/resources":"ministries/bible","visit/first-time":"visit/plan-visit",
     "connect/get-connected":"contact", "connect/church-forms":"contact/forms",
     "connect/life-groups":"ministries/andrews", "visit/membership-enquiry":"about/membership",
-    "pray/weekly":"gatherings/weekly", "events/weekly":"gatherings/weekly", "pray/answered":"pray/testimonies", "pray/counselling":"pray/pastor", "pray/wall":"home/wall",
-    "about/governance":"about", "about/build-to-impact":"about"
+    "pray/weekly":"gatherings/weekly", "events/weekly":"gatherings/weekly", "pray/answered":"pray/testimonies", "pray/counselling":"pray/pastor", "pray/wall":"pray/request", "home/services":"gatherings", "home/wall":"pray/request",
+    "about/mandate":"about/mission", "about/governance":"about", "about/build-to-impact":"about"
   }[page + "/" + sub];
   if (moved) [page, sub=""] = moved.split("/");
   return { page, sub, rest };
@@ -146,7 +145,7 @@ const PAGES = {
   about: { title: "About", view: hubSection("about") },
   visit: { title: "New here", view: hubSection("visit") },
   ministries: { title: "Ministries", view: hubSection("ministries") },
-  gatherings: { title: "Daily Prayer Programs", view: (sub) => sub && sub!=="weekly" ? sectionPage("gatherings", sub) : dailyProgramsPage() },
+  gatherings: { title: "Service Times", view: (sub) => sub && sub!=="weekly" ? sectionPage("gatherings", sub) : dailyProgramsPage() },
   connect: { title: "Get involved", view: (sub) => sub ? sectionPage("connect", sub) : hubPage("ministries") },
   watch: { title: "Watch", view: watchPage },
   pray: { title: "Pray", view: prayPage },
@@ -154,24 +153,6 @@ const PAGES = {
   give: { title: "Give", view: givePage },
   contact: { title: "Contact", view: contactPage },
 };
-/* Public pathways are optional links, never redirects or access gates. */
-function sanctuaryNext(page) {
-  const paths = {
-    about: [["nav.visit", "#visit"], ["nav.ministries", "#ministries"]],
-    visit: [["nav.events", "#events"], ["nav.contact", "#contact"]],
-    watch: [["nav.prayer", "#pray"], ["nav.visit", "#visit"]],
-    pray: [["nav.watch", "#watch"], ["nav.contact", "#contact"]],
-    ministries: [["nav.events", "#events"], ["nav.contact", "#contact"]],
-    gatherings: [["nav.visit", "#visit"], ["nav.watch", "#watch"]],
-    connect: [["nav.ministries", "#ministries"], ["nav.contact", "#contact"]],
-    events: [["nav.visit", "#visit"], ["nav.ministries", "#ministries"]],
-    contact: [["nav.visit", "#visit"], ["nav.home", "#home"]]
-  };
-  if (!Object.hasOwn(paths, page)) return null;
-  const heading = L(Q("Continue exploring", "ಇನ್ನಷ್ಟು ಅನ್ವೇಷಿಸಿ", "और जानें"));
-  return h("nav", {class:"container sanctuary-next", "aria-label":heading}, h("h2", null, heading),
-    h("div", {class:"row"}, paths[page].map(([key, href]) => h("a", {class:"btn ghost", href}, t(key), icon("arrow", 16)))));
-}
 function render(force) {
   const r = parseHash();
   const siteKey=Site.route(r);
@@ -192,11 +173,10 @@ function render(force) {
   main.dataset.page=r.page||"welcome";
   main.dataset.sub=r.sub||"";
   main.replaceChildren(node);
-  Site.show(main,siteKey); openDoor(main,siteKey); if(siteKey==="ministries"&&!Site.hidden(siteKey))main.querySelector(".container.section>.lead")?.after(dsFinder());
-  const anchor = {"gatherings/weekly":"weekly","home/services":"services","home/wall":"home-wall","contact/forms":"church-forms","events/calendar":"events-calendar","events/gallery":"events-gallery","give/receipts":"receipts","give/transparency":"transparency"}[r.page+"/"+r.sub];
-  if (anchor) requestAnimationFrame(()=>{const el=document.getElementById(anchor); if(anchor==="weekly"||anchor==="services") el?.focus({preventScroll:true}); el?.scrollIntoView({block:"start"});});
-  const next = sanctuaryNext(r.page);
-  if (next && !Site.hidden(siteKey)) main.append(next);
+  Site.show(main,siteKey); openDoor(main,siteKey);
+  if(!["admin","portal","login","reset-password"].includes(r.page)) refineNavigation(main);
+  const anchor = {"home/calendar":"prayer-calendar","gatherings/weekly":"weekly","contact/locations":"church-locations","contact/forms":"church-forms","events/calendar":"events-calendar","events/gallery":"events-gallery","give/receipts":"receipts","give/transparency":"transparency"}[r.page+"/"+r.sub];
+  if (anchor) requestAnimationFrame(()=>{const el=document.getElementById(anchor); if(anchor==="weekly"||anchor==="prayer-calendar") el?.focus({preventScroll:true}); el?.scrollIntoView({block:"start"});});
   document.title = (def && def.title ? def.title + " | " : "") + "Zion Miracle Harvest Church | ZIGO Ministries";
   const robots = document.querySelector('meta[name="robots"]');
   if (robots) robots.content = !def || ["login","register","reset-password","portal","admin"].includes(r.page)
@@ -252,12 +232,13 @@ function render(force) {
 function doorText(en,kn,hi){return L(Q(en,kn,hi))}
 function doorNav(links){
   const by=id=>links.find(x=>x.id===id), life=by("ministries"), times=by("gatherings"),visit=by("visit");
-  const group=links.filter(n=>!["home","visit","pray","about","watch","gatherings"].includes(n.id));
+  // Retain the first Review entry in CMS order. Both records and their URLs remain intact.
+  const review=links.find(n=>/^#review-/.test(n.href)&&n.label.trim().toLowerCase()==="review page");
+  const group=links.filter(n=>!(review&&n!==review&&/^#review-/.test(n.href)&&n.label===review.label)&&!["home","visit","pray","about","watch","gatherings","contact"].includes(n.id));
   const named=(n,defaults,label)=>defaults.includes(n.label)?label:n.label;
-  const entries=[by("about"),times&&{...times,label:named(times,["Daily Prayer Programs","ದೈನಂದಿನ ಪ್ರಾರ್ಥನಾ ಕಾರ್ಯಕ್ರಮಗಳು","दैनिक प्रार्थना कार्यक्रम"],doorText("Service times","ಆರಾಧನೆಯ ಸಮಯ","आराधना का समय")),items:[
-    {href:"#home/services",label:t("welcome.times")},times,{href:"#gatherings/weekly",label:t("weekly.title")}]},
+  const entries=[by("about"),visit&&{...visit,href:visit.href==="#visit"&&Site.available("visit/plan-visit")?"#visit/plan-visit":visit.href,label:named(visit,[t("nav.visit"),"New Here"],t("hero.visit"))},times&&{...times,label:named(times,["Daily Prayer Programs","ದೈನಂದಿನ ಪ್ರಾರ್ಥನಾ ಕಾರ್ಯಕ್ರಮಗಳು","दैनिक प्रार्थना कार्यक्रम"],serviceTitle())},
     by("watch"),group.length&&{...(life||group[0]),label:doorText("Church life","ಸಭಾ ಜೀವನ","कलीसिया का जीवन"),items:group},
-    by("pray"),visit&&{...visit,label:named(visit,[t("nav.visit"),"New Here"],t("hero.visit"))}];
+    by("pray"),by("contact")];
   return entries.filter(Boolean);
 }
 function openDoor(main,key){
@@ -278,13 +259,12 @@ function openDoor(main,key){
     details=welcome?.querySelector(".welcome-details"), art=hero?.querySelector(".gather-photo");
   if(hero){
     const copy=hero.querySelector(".hero-grid>div"),verse=hero.querySelector(".verse");
-    const find=a("#home/services",tr("Find a service","ಆರಾಧನೆಯ ಸಮಯ","आराधना खोजें"));
+    const find=a("#gatherings",tr("Find a service","ಆರಾಧನೆಯ ಸಮಯ","आराधना खोजें"));
     find.className="btn primary";
     const links=copy.querySelector(".cta-row");
     const visit=links.firstElementChild,live=links.lastElementChild;
     links.replaceChildren(find,a("#visit/what-to-expect",tr("What to expect","ಏನನ್ನು ನಿರೀಕ್ಷಿಸಬಹುದು","क्या अपेक्षा करें")));
-    if(intro)intro.querySelector(".cta-row").prepend(visit);
-    else links.append(visit);
+    if(visit && !["#visit","#visit/plan-visit"].includes(visit.getAttribute("href")))links.append(visit);
     if(live && (live.getAttribute("href")!=="#watch/live" || live.textContent.trim()!==t("nav.live")))links.append(live);
     hero.className="od-band od-opening";
     hero.replaceChildren(copy,art);
@@ -303,12 +283,8 @@ function openDoor(main,key){
     quick.className="od-band od-life";
     const title=quick.querySelector("h2"), paths=h("div",{class:"od-paths"});
     paths.append(a("#ministries/andrews",itemTitle(hubItem("ministries","andrews"))));
-    const tiles=[...quick.querySelectorAll(".tile")];
-    for(const i of [4,0,1,2,3]){
-      const tile=tiles[i];if(!tile)continue;
-      tile.querySelector(".tile-ico")?.remove();tile.className="od-path";paths.append(tile);
-    }
-    quick.replaceChildren(h("div",null,tag("04   "+t("nav.ministries")),title),paths);
+    if(Site.available("about/membership"))paths.append(a("#about/membership",itemTitle(hubItem("about","membership"))));
+    quick.replaceChildren(h("div",null,tag(t("nav.ministries")),title),paths);
     if(ticker)quick.after(ticker);
   }
   const watch=home.querySelector(".split.two");
@@ -318,52 +294,35 @@ function openDoor(main,key){
   }
   const next=home.querySelector(".next-card")?.closest("section");
   const top=[];
-  if(details&&D.schedule.length){
-    const first=D.schedule[0];
-    const short=D.schedule.filter(s=>s.day===first.day&&s.loc===first.loc).slice(0,2);
-    const pair=(k,v)=>h("div",null,h("small",null,k),h("strong",null,v));
-    top.push(panel("od-strip",pair(t("day."+first.day),first.online?t("online"):D.locations[first.loc].place),
-      short.map(s=>pair(fmtTime(s),t(s.nameKey))),a("#home/services",tr("All times & locations","ಸಮಯ ಮತ್ತು ಸ್ಥಳಗಳು","सभी समय और स्थान"))));
-  }
   const vision=Site.reading("about/vision"), mission=Site.reading("about/mission");
-  if(vision[1])top.push(panel("od-story",h("div",null,tag("01   "+vision[0]),h("h2",null,vision[1])),
+  if(vision[1])top.push(panel("od-story",h("div",null,tag(vision[0]),h("h2",null,vision[1])),
     h("div",null,h("p",null,vision[3]),mission[1]?h("p",null,mission[1]):null,row(a("#about",t("nav.about")),a("#about/vision",vision[0]),mission[0]?a("#about/mission",mission[0]):null))));
-  if(details){
-    const buttons=h("div",{class:"od-days",role:"group","aria-label":t("weekly.title")}),times=h("div",{"aria-live":"polite"});
-    const schedule=panel("od-times",tag("02   "+t("weekly.title")),h("h2",null,details.querySelector("h2").textContent),
-      h("p",null,tr("Choose a day. All times are in India Standard Time.","ದಿನ ಆಯ್ಕೆ ಮಾಡಿ. ಸಮಯ ಭಾರತೀಯ ಪ್ರಮಾಣಿತ ಸಮಯದಲ್ಲಿದೆ.","दिन चुनें। समय भारतीय मानक समय में है।")),buttons,times,
-      row(a("#visit/plan-visit",t("hero.visit")),a("#contact",t("contact.dirs")),a("#gatherings",t("weekly.title"))));
-    schedule.id="services";schedule.tabIndex=-1;
-    for(const day of new Set(D.schedule.map(s=>s.day))){
-      const btn=h("button",{type:"button",onclick:()=>{
-        for(const el of buttons.children)el.setAttribute("aria-pressed",String(btn===el));
-        times.replaceChildren(...D.schedule.filter(s=>s.day===day).map(s=>h("div",{class:"od-service"},
-          h("b",null,fmtTime(s)),h("strong",null,t(s.nameKey)),s.online?a(s.join||"#pray/room",t("online")):a(D.locations[s.loc].map,D.locations[s.loc].place))));
-      }},t("day."+day)); buttons.append(btn);
-    }
-    buttons.firstChild?.click();top.push(schedule);
-    if(next)top.push(next);
-  }
+  if(next)top.push(next);
   if(hero)hero.after(...top);else home.prepend(...top);
   const wall=home.querySelector("#home-wall");
   if(wall){
-    const prayer=wall.querySelector("a.btn.soft:last-child");
-    if(prayer)prayer.textContent=tr("Send a prayer request","ಪ್ರಾರ್ಥನಾ ವಿನಂತಿ ಕಳುಹಿಸಿ","प्रार्थना अनुरोध भेजें");
-    const care=panel("od-care",tag("05   "+t("nav.prayer")),h("h2",null,tr("How can we pray for you?","ನಾವು ನಿಮಗಾಗಿ ಹೇಗೆ ಪ್ರಾರ್ಥಿಸಬಹುದು?","हम आपके लिए कैसे प्रार्थना करें?")),
+    wall.remove();
+    const prayer=a("#pray/request",wallLabel());
+    const care=panel("od-care",tag(t("nav.prayer")),h("h2",null,tr("How can we pray for you?","ನಾವು ನಿಮಗಾಗಿ ಹೇಗೆ ಪ್ರಾರ್ಥಿಸಬಹುದು?","हम आपके लिए कैसे प्रार्थना करें?")),
       row(prayer,a("#pray/pastor",tr("Pastoral care","ಪಾಸ್ಟರ್ ಆರೈಕೆ","पास्टरीय देखभाल")),a("#pray/testimonies",t("nav.testimonies"))));
-    (home.querySelector(".tb")?.closest("section")||wall).before(care);
+    const testimony=home.querySelector(".tb")?.closest("section");
+    if(testimony)testimony.before(care);else home.append(care);
+  }
+  if(Site.available("pray/calendar")){
+    const calendar=prayTabs().find(x=>x.id==="calendar");
+    const section=h("section",{id:"prayer-calendar",class:"container section tight",tabindex:"-1"},h("h2",null,calendar.label),calendar.render());
+    const after=home.querySelector(".od-events")||home.querySelector(".od-life");
+    if(after)after.after(section);else home.append(section);
   }
   if(welcome){
     const invite=panel("od-invite");
     for(const el of [...welcome.children]){
-      if(el===intro){
-        const head=el.querySelector("h1");head.replaceWith(h("h2",null,[...head.childNodes].filter(n=>n.nodeName!=="BR").map(n=>n.textContent.trim()).join(" ")));
-        const start=el.querySelector('a[href="#home"]');if(start)start.href="#visit";
-        const image=el.style.getPropertyValue("--welcome-image");
-        const copy=el.firstElementChild;copy.className="od-intro";
-        if(image)copy.prepend(h("div",{class:"od-photo",style:{backgroundImage:image}}));
-        invite.append(copy);
-      }else if(el===details)invite.append(el.querySelector(".w-grid").lastElementChild);
+      if(el===intro)continue;
+      if(el===details){
+        const locations=el.querySelector(".w-grid").lastElementChild;
+        locations.querySelector(".welcome-contact")?.remove();
+        invite.append(locations);
+      }
       else home.append(el);
     }
     if(invite.childElementCount)home.append(invite);
@@ -414,14 +373,12 @@ function dsNav(nav,actions){
 
  if(Site.available("give"))actions.insertBefore(dsButton(t("nav.give"),()=>dsDialog(t("nav.give"),h("div",null,h("h3",null,t("giving.off")),h("a",{href:"#give/transparency"},ds("Transparency & projects","ಪಾರದರ್ಶಕತೆ","पारदर्शिता")))),"btn san-give"),menu);
  const preview=h("aside",{class:"san-preview","aria-hidden":"true"},h("strong",null,t("nav.home")),h("p",null,t("hero.p")));
- const prayer=nav.querySelector('a[href="#pray"]')?.closest("ul.menu");
- if(prayer&&Site.available("home"))prayer.append(h("li",null,h("a",{href:"#home/wall"},ds("Prayer wall","ಪ್ರಾರ್ಥನಾ ಗೋಡೆ","प्रार्थना दीवार"))));
  nav.append(preview);
  function update(e){
   const a=e.target.closest("a,button");if(!a)return;
   const i=[...nav.firstElementChild.children].indexOf(a.closest("#main-nav>ul>li"));
   preview.firstChild.textContent=a.textContent;
-  preview.lastChild.textContent=[t("welcome.p"),t("weekly.title"),t("b2.watch.desc"),t("b2.min.desc"),t("b2.pray.desc"),t("b2.visit.desc")][i]||"";
+  preview.lastChild.textContent=[t("welcome.p"),t("b2.visit.desc"),t("weekly.title"),t("b2.watch.desc"),t("b2.min.desc"),t("b2.pray.desc"),t("nav.contact")][i]||"";
   preview.style.setProperty("--halo",["#e5b86944","#38bdf844","#5b7fff66"][i%3]||"transparent")
  }
  nav.addEventListener("focusin",update);nav.addEventListener("pointerover",update);
@@ -441,20 +398,16 @@ function dsWelcome(home){
  if(next){next.closest("section").classList.add("san-time");hero.after(next.closest("section"))}
  const cta=hero.querySelector(".cta-row");
  const enter=dsButton(ds("Enter the site ↓","ಪ್ರವೇಶಿಸಿ ↓","प्रवेश करें ↓"),()=>{
-  const dest=home.querySelector(".od-story,.od-times,.od-watch,.od-life")||paths;
+  const dest=home.querySelector(".od-story,.od-watch,.od-life")||paths;
   dest.tabIndex=-1;dest.focus({preventScroll:true});dest.scrollIntoView({block:"start"})
  },"btn primary");
  cta.firstChild.className="san-secondary";cta.prepend(enter);
  const paths=h("nav",{class:"san-paths","aria-label":t("b2.explore")});
- for(const [href,name,desc,ic] of [["#visit",t("nav.visit"),t("b2.visit.desc"),"map"],["#watch/sermons",t("b2.watch"),t("b2.watch.desc"),"video"],["#ministries",ds("Connect & groups","ಸಂಪರ್ಕ ಮತ್ತು ಗುಂಪುಗಳು","समूह"),t("b2.min.desc"),"users"],["#home/wall",ds("Prayer wall","ಪ್ರಾರ್ಥನಾ ಗೋಡೆ","प्रार्थना दीवार"),t("b2.pray.desc"),"heart"]]){
-  if(href==="#home/wall"&&!home.querySelector("#home-wall"))continue;
+ for(const [href,name,desc,ic] of [["#visit",t("nav.visit"),t("b2.visit.desc"),"map"],["#watch/sermons",t("b2.watch"),t("b2.watch.desc"),"video"],["#ministries",ds("Connect & groups","ಸಂಪರ್ಕ ಮತ್ತು ಗುಂಪುಗಳು","समूह"),t("b2.min.desc"),"users"],["#pray/request",ds("Prayer wall","ಪ್ರಾರ್ಥನಾ ಗೋಡೆ","प्रार्थना दीवार"),t("b2.pray.desc"),"heart"]]){
+  if(!Site.available(href.slice(1)))continue;
   paths.append(h("a",{href},icon(ic,21),h("strong",null,name),h("span",null,desc)))
  }
  (next?.closest("section")||hero).after(paths);
- const invite=home.querySelector(".od-times .od-links");
- if(invite&&Site.available("visit/plan-visit"))invite.prepend(dsButton(ds("Visit enquiry","ಭೇಟಿಯ ವಿಚಾರಣೆ","यात्रा के बारे में पूछें"),()=>dsDialog(t("hero.visit"),visitorForm()),"btn primary"));
- const wall=home.querySelector("#home-wall");
- if(wall&&Site.available("pray/request"))wall.querySelector("h2").after(dsButton(ds("Add prayer","ಪ್ರಾರ್ಥನೆ ಸೇರಿಸಿ","प्रार्थना जोड़ें"),()=>dsDialog(t("nav.prayer"),prayerRequestForm()),"btn primary"))
 }
 function dsWall(rows){
  const label=ds("Prayer wall","ಪ್ರಾರ್ಥನಾ ಗೋಡೆ","प्रार्थना दीवार");
@@ -496,23 +449,6 @@ function dsWall(rows){
  return wall
 }
 
-function dsFinder(){
- const title=ds("Find a group","ಗುಂಪು ಹುಡುಕಿ","समूह खोजें");
- const query=h("input",{type:"search","aria-label":title,placeholder:title});
- const filter=h("select",{"aria-label":ds("Group type","ವರ್ಗ","प्रकार")},[ds("All groups","ಎಲ್ಲಾ","सभी"),t("nav.ministries"),itemTitle(hubItem("ministries","andrews"))].map((v,i)=>h("option",{value:String(i)},v)));
- const results=h("div",{class:"san-results"}),status=h("p",{role:"status"},"…");
- const box=h("section",{class:"san-finder"},h("h2",null,title),h("div",{class:"toolbar"},query,filter),status,results);
- Promise.all([DB.list("ministries",{filter:{active:true}}),DB.list("cell_groups",{filter:{active:true,is_public:true}})]).then(([ms,cs])=>{
-  const rows=[...ms.filter(m=>m.active).map(m=>[1,m.name,m.description,m.meeting_info]),...cs.filter(c=>c.is_public&&c.active).map(c=>[2,c.name,c.area,[c.meeting_day,c.meeting_time].filter(Boolean).join(" · ")])];
-  function draw(){
-    const found=rows.filter(([kind,...values])=>(!filter.selectedIndex||filter.selectedIndex===kind)&&values.join(" ").toLowerCase().includes(query.value.trim().toLowerCase()));
-    status.textContent=found.length?String(found.length):ds("No matching groups","ಗುಂಪುಗಳಿಲ್ಲ","कोई समूह नहीं");
-    results.replaceChildren(...found.map(([kind,name,desc,when])=>h("article",{class:"card"},h("small",null,filter.options[kind].text),h("h3",null,name),h("p",null,desc||""),h("p",null,when||""),dsButton(ds("Join group","ಗುಂಪಿಗೆ ಸೇರಿ","समूह से जुड़ें"),()=>dsDialog(name,requestForm("ministry",{heading:name,prefix:"Ministry: "+name+"\n"})),"btn primary"))))
-  }
-  query.oninput=filter.onchange=draw;draw()
- }).catch(()=>status.replaceChildren(h("a",{href:"#contact"},"Groups unavailable · "+t("nav.contact"))));
- return box;
-}
 function dsTheater(s){
  const id=youtubeId(s.video_url);
  if(!id||!/^[\w-]{11}$/.test(id))return openVideo(s.title,s.video_url);

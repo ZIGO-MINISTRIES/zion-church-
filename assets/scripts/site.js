@@ -5,7 +5,7 @@ const Site=(()=>{
  let pages={},ready=!local, preview=null;
  const language=()=>I18N.langs.indexOf(lang);
  const localize=(v)=>v?.[language()]||v?.[0]||"";
- const canonical=(r)=>({"":"welcome","home/services":"home",connect:"ministries",watch:"watch/live",pray:"pray/request","gatherings/weekly":"gatherings","contact/forms":"contact","home/wall":"home","events/upcoming":"events","events/calendar":"events","events/gallery":"events","give/online":"give","give/receipts":"give","give/transparency":"give"})[r]||r;
+ const canonical=(r)=>({"":"welcome","home/calendar":"home","home/services":"home",connect:"ministries",watch:"watch/live",pray:"pray/request","gatherings/weekly":"gatherings","contact/locations":"contact","contact/forms":"contact","home/wall":"home","events/upcoming":"events","events/calendar":"events","events/gallery":"events","give/online":"give","give/receipts":"give","give/transparency":"give"})[r]||r;
  function lookup(route){
    const key=canonical(route);
    return Object.keys(pages).find(k=>k!=="settings"&&(k===key || pages[k].content?.slug===route || pages[k].aliases.includes(route)))||key;
@@ -132,6 +132,12 @@ const Site=(()=>{
       inputs.forEach(({node,label,value},i)=>{
         const f=b.fields[i];if(!f||f.label!==label)return;
         const v=localize(f.value);
+        // Preserve explicit editor changes, but let renamed native pages replace their old defaults.
+        if(node.matches("h1")&&(
+          (key==="gatherings"&&["Daily Prayer Programs","ದೈನಂದಿನ ಪ್ರಾರ್ಥನಾ ಕಾರ್ಯಕ್ರಮಗಳು","दैनिक प्रार्थना कार्यक्रम"].includes(v))||
+          (key==="ministries/andrews"&&["Andrews Ministry","Andrews Ministry · Life Groups"].includes(v))||
+          (key.startsWith("pray/")&&v==="Pray with us")
+        ))return;
         if(f.href && !(key==="home" && b.index===0 && f.href==="#visit") && !(key==="home" && b.index===2 && f.href.startsWith("https://www.youtube.com/")))node.setAttribute("href",f.href);
         if(label==="Image"){if(v)node.src=v;if(localize(b.description))node.alt=localize(b.description);return}
         if(!v||v===value||v.replace(/\s+/g," ")===value.replace(/\s+/g," "))return;

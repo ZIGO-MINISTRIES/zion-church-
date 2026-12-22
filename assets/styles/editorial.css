@@ -1,3 +1,7 @@
+@font-face{font-family:Poppins;font-style:normal;font-weight:400;font-display:swap;src:url('../fonts/poppins-400.woff2') format('woff2')}
+@font-face{font-family:Poppins;font-style:normal;font-weight:500;font-display:swap;src:url('../fonts/poppins-500.woff2') format('woff2')}
+@font-face{font-family:Poppins;font-style:normal;font-weight:600;font-display:swap;src:url('../fonts/poppins-600.woff2') format('woff2')}
+@font-face{font-family:Poppins;font-style:normal;font-weight:700;font-display:swap;src:url('../fonts/poppins-700.woff2') format('woff2')}
 /* ZIGO · visual review */
 :root{
  --ivory:#faf8f4;--pine:#172f2b;--forest:#294c43;--sage:#e0ebe3;--gold:#c4a36a;
@@ -368,9 +372,9 @@ html:not(:lang(en)) #main:not([data-page=admin]) :is(h1,h2,h3,.eyebrow,.od-servi
 
 
 /* Digital Sanctuary */
-html[data-theme]{--bg:#faf9f6;--ink:#1a1f2c;--gold:#b8863b;--indigo:#4f6fe8;--cyan:#0284c7;--muted:#5a6478;--accent-ink:#835816;--glass:#ffffffd9;--edge:#1a254326;--action:#334fae;--on-action:white;--display:"Cormorant Garamond",Georgia,serif;--serif:var(--display);--ivory:var(--bg);--grove:var(--ink);--clay:var(--accent-ink);--pine:var(--ink);--shadow:0 16px 52px #1429550d,inset 0 1px #ffffff33;color-scheme:light}
+html[data-theme]{--bg:#faf9f6;--ink:#1a1f2c;--gold:#b8863b;--indigo:#4f6fe8;--cyan:#0284c7;--muted:#5a6478;--accent-ink:#835816;--glass:#ffffffd9;--edge:#1a254326;--action:#334fae;--on-action:white;--display:"Poppins",Georgia,serif;--serif:var(--display);--ivory:var(--bg);--grove:var(--ink);--clay:var(--accent-ink);--pine:var(--ink);--shadow:0 16px 52px #1429550d,inset 0 1px #ffffff33;color-scheme:light}
 html[data-theme=night]{--bg:#0b0e14;--ink:#f4f6f9;--gold:#e5b869;--indigo:#5b7fff;--cyan:#38bdf8;--muted:#a7b6cd;--accent-ink:var(--gold);--glass:#151c2de6;--edge:#a9c1ff36;--action:#e5b869;--on-action:#101622;--sage:#16253a;--lav:#201f39;--sky:#142840;--lilac:#201f39;--apricot:#302125;--plum:var(--ink);--forest:#273555;color-scheme:dark}
-html[data-theme] body{background:var(--bg)!important;color:var(--ink)!important;font-family:"Plus Jakarta Sans","Noto Sans Kannada","Noto Sans Devanagari",sans-serif;isolation:isolate}
+html[data-theme] body{background:var(--bg)!important;color:var(--ink)!important;font-family:"Poppins","Noto Sans Kannada","Noto Sans Devanagari",sans-serif;isolation:isolate}
 .aurora{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:-1;background:radial-gradient(circle 280px at var(--x,-500px) var(--y,0),#818dff17,transparent)}
 .aurora:before,.aurora:after{content:"";width:85vw;height:85vh;position:absolute;top:-24%;left:-21%;background:radial-gradient(ellipse,#677cff29,transparent 68%);filter:blur(24px)}
 .aurora:after{top:25%;left:38%;background:radial-gradient(ellipse,#23bdff20,transparent 65%)}
@@ -531,3 +535,186 @@ html[data-theme=night] #main :is(.cal-cell.sel,.cal-cell:hover,.side-nav a[aria-
 html[data-theme=night] #main .cal-cell.today{border-color:#edc47a}
 html[data-theme=night] #main .od-care .od-links .btn{background:#192a44!important;color:white!important}
 html[data-theme=night] .san-dialog.drawer :is(.form-success,.success,.note,.alert,.help){background:#192a44!important;color:#f6f8ff!important}
+
+/* Evening glass. Keep a dark base behind content, especially over the aurora. */
+:root{--pane:linear-gradient(122deg,rgba(101,146,219,.23),rgba(22,38,65,.06) 58%,rgba(62,155,179,.14)),rgba(16,26,46,.46);--glint:inset 0 1px 0 #ffffff16,0 12px 38px #0002}
+#site-header.site-header{background:rgba(14,21,37,.76)!important;backdrop-filter:blur(22px) saturate(140%);box-shadow:var(--glint)}
+#site-header .nav-bar a.brand img{width:clamp(112px,13vw,142px);height:auto;aspect-ratio:1.82;object-fit:cover;background:#000;transition:transform .22s,box-shadow .22s;transform-origin:left center}
+#site-header .brand{position:relative}
+@media(hover:hover) and (pointer:fine){
+ #site-header .nav-bar a.brand:is(:hover,:focus-visible) img{position:relative;transform:translateY(4px) scale(1.17);box-shadow:0 9px 30px #000a,0 0 0 1px #e5b86988}
+ #site-header .brand .name{transition:transform .22s}
+ #site-header .brand:is(:hover,:focus-visible) .name{transform:translateX(22px)}
+}
+#main .home-story .od-opening .gather-photo img{height:clamp(446px,50vw,780px);object-fit:cover;object-position:50% 52%}
+@media(min-width:761px){
+ #main .home-story .od-opening{grid-template-columns:minmax(0,45fr) minmax(0,55fr);column-gap:3vw;padding-inline:4vw}
+ #main .home-story .od-opening>div,#main .home-story .od-opening>.gather-photo{grid-column:auto;margin:0}
+}
+@media(max-width:760px){
+ #main .home-story .od-opening .gather-photo img{height:min(95vw,620px)}
+ #site-header .nav-bar a.brand img{width:clamp(86px,25vw,130px)}
+}
+@media(max-width:380px){
+ #site-header .nav-bar a.brand img{width:78px}
+}
+html[data-theme=night] #main .home-story :is(.od-story,.od-times,.od-life,.od-care,.od-invite,.od-events,.od-reading),html[data-theme=night] #main .container.section :is(.page-head,.card:not(.primary)),#main .home-story .san-paths>a,#main .home-story .next-card,#main .home-story .od-invite>.card{
+ background:var(--pane)!important;box-shadow:var(--glint);border-color:#b1d3ff35!important
+}
+#main .home-story :is(.san-paths>a,.next-card),#main .container.section .page-head{backdrop-filter:blur(12px)}
+html[data-theme=night] #main .container.section a.card:is(:hover,:focus-visible),#main .home-story .san-paths>a:is(:hover,:focus-visible){background:#263e66cb!important;border-color:#e5b869b8!important}
+#main .home-story .od-invite>.card{grid-column:1/-1}
+#main .home-story .od-invite .list-card{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:1rem;margin-top:1rem}
+#main .home-story .od-invite .list-row{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:1rem;padding:1rem 0;border:0;border-top:1px solid #b1d3ff40}
+#main .home-story .od-invite .list-row .accent{color:#f0c782!important}
+#main .combined-programs .program-list{margin-block:clamp(24px,4vw,56px);scroll-margin-top:140px}
+#main .combined-programs #weekly .card{padding:1.35rem;border-radius:18px}
+#main .container.section.ministry-detail>.content-col{margin-inline:auto;width:min(100%,880px)}
+@media(prefers-reduced-motion:reduce){#site-header .nav-bar a.brand:is(:hover,:focus-visible) :is(img,.name){transform:none;transition:none}}
+
+#main .chips button.chip-btn.on{background:#f0c782!important;color:#111928!important}
+#main .home-story .od-paths>a:after{content:none}
+#main .od-opening .cta-row a{min-height:44px}
+
+html[data-theme=night] #main :is(.ministry-detail>.content-col,.container.section .pager,.od-invite .list-card,.od-invite .list-row){background:transparent!important}
+html[data-theme=night] #main :is(.combined-programs #weekly,.ministry-detail .pager a,.container.section .contact-desk){background:var(--pane)!important;box-shadow:var(--glint);border-radius:18px}
+html[data-theme=night] #main .home-story .od-care{background:linear-gradient(115deg,#39294ea1,#542c408f)!important}
+html[data-theme=night] #main .home-story .od-invite .list-row .accent{color:#f0c782!important}
+#main .home-story .od-opening .cta-row{align-items:center}
+#main .home-story .od-opening .cta-row a{display:inline-flex;align-items:center}
+@media(max-width:640px){
+ #site-header .nav-bar a.brand img{width:clamp(84px,30vw,132px)}
+ #main .home-story .od-opening .cta-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px}
+ #main .home-story .od-opening .cta-row button{grid-column:1/-1;width:100%}
+}
+
+#main .combined-programs .od-service small{display:block}
+#main .combined-programs .od-service a{overflow-wrap:anywhere}
+#main .combined-programs .od-days button:not([aria-pressed=true]){background:#15253b;color:var(--ink)}
+#main .prayer-navigation.cta-row{display:flex;flex-wrap:wrap;gap:12px;margin-block:1.2rem}
+#main #home-wall .lazy{margin-top:1.5rem}
+.san-dialog .wall-request .form-grid{grid-template-columns:minmax(0,1fr)}
+.san-dialog .wall-request .check{display:flex;align-items:flex-start;gap:.75rem;min-height:44px;cursor:pointer}
+.san-dialog .wall-request input[type=checkbox]{appearance:auto;width:22px;height:22px;min-height:22px;flex:none;accent-color:var(--gold)}
+.san-dialog .wall-request .invalid{outline:2px solid #ffbcb9;outline-offset:3px}
+.san-dialog .wall-request .note:empty{display:none}
+.san-dialog .wall-request .row{position:sticky;bottom:0;background:#161f32;padding-block:.65rem;z-index:1}
+.san-dialog .wall-request :is(input,textarea,select){scroll-margin-block:90px}
+
+/* One type scale for static, CMS and form content. */
+html[data-theme]{
+ --type:Poppins,"Noto Sans Kannada","Noto Sans Devanagari",sans-serif;
+ --display:var(--type);--body:var(--type);
+ --headline:clamp(2rem,3.65vw,3.65rem);--section:clamp(1.5rem,2.25vw,2.25rem);
+ --subtitle:clamp(1.125rem,1.4vw,1.375rem);--copy:1rem;--caption:.875rem;
+}
+html[data-theme] body :is(h1,h2,h3,h4,h5,h6,p,small,a,span,label,input,textarea,button,select,summary,strong,b,li,blockquote,em,td,th){font-family:var(--type)!important}
+html[data-theme] body #main:not([data-page=admin]) :is(h1,h2,h3,h4){line-height:1.26!important;font-weight:600!important;letter-spacing:-.025em!important;overflow-wrap:anywhere}
+html[data-theme] #main h1{font-size:var(--headline)!important}
+html[data-theme] #main .home-story .od-opening h1{font-size:clamp(2rem,4.1vw,4.7rem)!important;line-height:1.15!important}
+html[data-theme] #main h2{font-size:var(--section)!important}
+html[data-theme] #main :is(h3,h4,.od-service strong,.od-paths>a){font-size:var(--subtitle)!important}
+html[data-theme] #main :is(p,li,input,textarea,select,.btn,.od-days button,.contact-number){font-size:var(--copy)!important;line-height:1.65!important}
+html[data-theme] #main p.lead{font-size:clamp(1.05rem,1.3vw,1.22rem)!important}
+html[data-theme] #main :is(small,.eyebrow,.help){font-size:var(--caption)!important}
+html[data-theme] #main [hidden]{display:none!important}
+html[data-theme] #main .contact-desk{background:transparent!important;box-shadow:none;gap:clamp(18px,3vw,48px)}
+html[data-theme] #main .contact-direct{background:radial-gradient(ellipse at 0 0,#27567477,transparent 85%),var(--pane)!important;box-shadow:var(--glint)}
+#main .contact-compose{min-width:0}
+#main .contact-switch{display:flex;gap:6px;margin:0 0 1rem;padding:5px;background:#090f1e85;border-radius:18px}
+#main .contact-switch button{flex:1;min-width:0;padding-inline:8px;white-space:normal}
+html[data-theme=night] body #main .contact-switch button[aria-pressed=true]{background:var(--gold)!important;color:#111626!important}
+#main #church-locations,#main #prayer-calendar,#main #church-forms{scroll-margin-top:135px}
+#main #church-locations .card{display:flex;flex-direction:column;align-items:flex-start;gap:.7rem}
+#main #church-locations .card a{margin-top:auto}
+#main .combined-programs .study-links{margin-top:1rem}
+#main #prayer-calendar{max-width:1100px}
+#main #prayer-calendar .cal{margin-top:1rem}
+#site-header .brand .name{font-size:clamp(16px,1.2vw,21px);letter-spacing:.01em}
+#site-header .brand small{font-size:11px}
+@media(min-width:1360px){#site-header #main-nav:not(.open)>ul{gap:clamp(2px,.5vw,12px)}#site-header #main-nav:not(.open)>ul>li>:is(button,a){font-size:14px;padding-inline:5px}}
+@media(max-width:760px){#main .contact-desk{grid-template-columns:minmax(0,1fr)}#main .contact-switch{flex-wrap:wrap}}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+ #main :is(.btn,a.card,.social-link,.san-paths a,.contact-number,.od-service a),#main-nav a{transition:transform .22s,box-shadow .22s,color .2s,background-color .2s}
+ #main :is(.btn,a.card,.social-link,.san-paths a):hover{transform:translateY(-3px);box-shadow:0 10px 34px #517dd22b,inset 0 0 0 1px #f5ca8270}
+ #main :is(.contact-number,.od-service a):hover{transform:translateX(4px);color:#ffd996!important}
+ #main .home-story .gather-photo img{transition:filter .3s}
+ #main .home-story .gather-photo:hover img{filter:brightness(1.075) saturate(1.1)}
+}
+#main[data-page=contact] .contact-page .page-head{padding-block:clamp(24px,3vw,48px);margin-bottom:clamp(20px,2.5vw,36px)}
+#main[data-page=contact] .contact-page .page-head h1{max-width:24ch;font-size:clamp(1.9rem,3vw,3.15rem)!important}
+#main .contact-direct{border-radius:22px}
+#main[data-page=visit] .prose .cta-row{margin-bottom:1.75rem}
+#main[data-page=pray] #panel-meeting .split{align-items:start}
+#main .contact-compose .form-card{margin:0}
+@media(max-width:480px){
+ #main .contact-switch button{flex:1 1 100%}
+ #main #prayer-calendar .cal-grid{gap:3px}
+ #main #prayer-calendar .cal-cell{min-width:0;padding:3px}
+}
+
+/* Destination links: one set of dimensions and a palette for each sanctuary surface. */
+html[data-theme=night]{--bg:#080b12;--glass:rgba(13,20,34,.84)}
+.way-grid{
+ --way-fg:#1a2540;--way-dim:#455369;--way-gold:#825616;--way-violet:#454ca5;--way-blue:#096581;
+ --way-pane:rgba(255,255,255,.8);--way-edge:#27395936;--way-light:#fff;--way-shadow:#1b294011;
+ --way-hover:#fff;--way-focus:#3153ab
+}
+html[data-theme=night] .way-grid{
+ --way-fg:#f3f5fc;--way-dim:#b8c3d9;--way-gold:#edc781;--way-violet:#acaeff;--way-blue:#73d7ec;
+ --way-pane:rgba(13,21,37,.82);--way-edge:#a1bbef32;--way-light:#ffffff0d;--way-shadow:#0003;
+ --way-hover:#15223a;--way-focus:#ffda94
+}
+html[data-theme] #main .way-grid{
+ display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:stretch;
+ width:100%;max-width:100%;min-width:0;grid-auto-rows:auto
+}
+html[data-theme] #main .way-grid:is(.od-paths,.pager){grid-template-columns:repeat(2,minmax(0,1fr))}
+html[data-theme] #main .way-grid.od-paths{grid-template-columns:minmax(0,1fr)}
+html[data-theme] #main .way-grid.pager{margin-block:28px 0;padding:0}
+html[data-theme] #main .way-grid.san-paths{padding-block:12px 32px}
+html[data-theme] #main .hub-h{margin:28px 0 12px;font-size:clamp(1.18rem,1.65vw,1.5rem)!important}
+html[data-theme] body #main[data-page] .way-grid>a.way-card{
+ --tint:var(--way-gold);
+ position:relative;display:grid;grid-template-columns:34px minmax(0,1fr) 20px;align-items:center;align-content:center;
+ grid-column:auto;grid-row:auto;gap:13px;width:100%;min-width:0;min-height:68px;height:auto;
+ margin:0;padding:12px 17px;box-sizing:border-box;text-decoration:none;text-align:left;
+ border:1px solid var(--way-edge)!important;border-radius:15px;outline-offset:3px;
+ background:linear-gradient(118deg,#91a4ec0d,transparent 68%),var(--way-pane)!important;
+ background:linear-gradient(110deg,color-mix(in srgb,var(--tint) 7%,transparent),transparent 61%),var(--way-pane)!important;
+ backdrop-filter:blur(12px);box-shadow:inset 0 1px var(--way-light),0 5px 16px var(--way-shadow);
+ color:var(--way-fg)!important;font:500 clamp(1rem,1.18vw,1.1rem)/1.35 var(--type);
+ transition:transform .22s,box-shadow .22s,border-color .22s,background-color .22s
+}
+html[data-theme] body #main[data-page] .way-grid>a.way-card:nth-child(3n+2){--tint:var(--way-violet)}
+html[data-theme] body #main[data-page] .way-grid>a.way-card:nth-child(3n){--tint:var(--way-blue)}
+#main .way-card::before,#main .way-card::after{display:none}
+#main .way-card .way-copy{min-width:0;overflow-wrap:anywhere;text-wrap:pretty}
+html[data-theme] body #main .way-card .way-copy :is(h3,b,strong){display:block;font:500 clamp(1rem,1.18vw,1.1rem)/1.35 var(--type)!important;color:var(--way-fg)!important;letter-spacing:0!important;margin:0}
+html[data-theme] body #main .way-card .way-copy :is(p,span,small){display:block;font:400 .875rem/1.45 var(--type)!important;color:var(--way-dim)!important;margin:3px 0 0;text-decoration:none}
+html[data-theme] body #main .way-card .way-copy .accent{font-weight:500!important;color:var(--tint)!important}
+html[data-theme] body #main .way-card .ico{display:grid;place-items:center;color:var(--tint)!important}
+#main .way-card .ico svg{color:inherit;stroke-width:1.65}
+#main .way-card .way-mark{width:34px;height:34px;border-radius:11px;background:color-mix(in srgb,var(--tint) 10%,transparent)}
+#main .way-card .way-arrow{transition:transform .22s;justify-self:end}
+#main .way-card.pg-prev .way-arrow{rotate:180deg}
+html[data-theme] body #main[data-page] .way-grid>a.way-card:is(:hover,:focus-visible){
+ background:linear-gradient(105deg,color-mix(in srgb,var(--tint) 10%,transparent),transparent 72%),var(--way-hover)!important;
+ border-color:color-mix(in srgb,var(--tint) 55%,transparent)!important;box-shadow:inset 0 1px var(--way-light),0 8px 22px var(--way-shadow)
+}
+#main a.way-card:focus-visible{outline:3px solid var(--way-focus)!important}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+ #main .way-grid>a.way-card:hover{transform:translateY(-2px)}
+ #main .way-card:hover .way-arrow{transform:translateX(3px)}
+ #main .way-card[target=_blank]:hover .way-arrow{transform:translate(2px,-2px)}
+}
+@media(max-width:1023px){
+ html[data-theme] #main .way-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:640px){
+ html[data-theme] #main .way-grid,html[data-theme] #main .way-grid.pager{grid-template-columns:minmax(0,1fr);gap:12px}
+ html[data-theme] body #main[data-page] .way-grid>a.way-card{padding:11px 13px;gap:10px;min-height:64px}
+}
+@media(prefers-reduced-motion:reduce){
+ #main .way-grid>a.way-card,#main .way-card .way-arrow{transform:none!important;transition:none!important}
+}

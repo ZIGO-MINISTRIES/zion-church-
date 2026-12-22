@@ -70,7 +70,7 @@ function nextGatheringCard() {
       name.textContent = t(g.s.nameKey);
       meta.textContent = t("day." + g.s.day) + " · " + fmtTime(g.s) + " · " + (g.s.online ? t("online") : D.locations[g.s.loc].place);
       clear(act);
-      act.append(g.s.online ? ctaBtn({ label: "Join online", href: g.s.join || "#pray/room", kind: "soft" }) : ctaBtn({ label: t("next.dirs"), href: D.locations[g.s.loc].map, kind: "soft" }), ctaBtn({ label: "Watch live", href: "#watch/live", kind: "ghost", icon: "video" }));
+      act.append(g.s.online ? ctaBtn({ label: "Join online", href: g.s.join || "#pray/meeting", kind: "soft" }) : ctaBtn({ label: t("next.dirs"), href: D.locations[g.s.loc].map, kind: "soft" }), ctaBtn({ label: "Watch live", href: "#watch/live", kind: "ghost", icon: "video" }));
     }
     cd.hidden = g.live; liveBox.hidden = !g.live;
     if (!g.live) {
@@ -153,7 +153,7 @@ function homePage() {
     const evs = await safeList("events", { filter: { is_public: true }, order: ["starts_at", true] });
     evs.filter((e) => new Date(e.starts_at) > new Date()).slice(0, 4).forEach((e) => items.push({ text: fmtDateTime(e.starts_at) + " · " + e.title, href: "#events", ann: true }));
     const now = Date.now();
-    D.schedule.map((s) => ({ s, start: occurrence(s, now) })).sort((a, b) => a.start - b.start).forEach(({ s }) => items.push({ text: t("day." + s.day) + " " + fmtTime(s) + " · " + t(s.nameKey) + " · " + (s.online ? t("online") : D.locations[s.loc].place), href: s.online ? "#pray/room" : "#visit/plan-visit" }));
+    D.schedule.map((s) => ({ s, start: occurrence(s, now) })).sort((a, b) => a.start - b.start).forEach(({ s }) => items.push({ text: t("day." + s.day) + " " + fmtTime(s) + " · " + t(s.nameKey) + " · " + (s.online ? t("online") : D.locations[s.loc].place), href: s.online ? "#pray/meeting" : "#visit/plan-visit" }));
     const group = (hidden) => h("div", { class: "ticker-group", "aria-hidden": hidden ? "true" : null }, items.map((it) => h("a", { class: "ticker-item" + (it.ann ? " ann" : ""), href: it.href, tabindex: hidden ? "-1" : null }, it.text)));
     tickerTrack.append(...items.filter(it=>it.ann).map(it=>h("a",{href:it.href},it.text)));
     tickerTrack.style.animationDuration = Math.max(28, Math.round(items.reduce((n, i) => n + i.text.length, 0) * 0.22)) + "s";
@@ -185,9 +185,7 @@ function homePage() {
     h("section", { class: "section tight" }, h("div", { class: "container" }, nextGatheringCard())),
     h("section", { class: "section tight" }, h("div", { class: "container" }, h("div", { class: "tb card pastel-peach" }, h("span", { class: "eyebrow" }, t("nav.testimonies")), h("h2", null, t("tb.h2")), tb,
       h("div", { class: "cta-row center" }, h("a", { class: "btn primary", href: "#pray/testimonies" }, t("testi.form"), icon("arrow", 16)), h("a", { class: "btn ghost", href: "#pray/testimonies" }, t("tb.all")))))),
-    banner, h("section",{class:"container section tight",id:"home-wall"},
-      h("h2",null,L(Q("Prayer wall","ಪ್ರಾರ್ಥನಾ ಗೋಡೆ","प्रार्थना दीवार"))), prayerWall("approved"),
-      h("a",{class:"btn soft",href:"#pray/request"},"Send a prayer request")), social);
+    banner, h("section",{id:"home-wall"}), social);
 }
 
 /* ---------- Watch ---------- */
@@ -281,12 +279,12 @@ function watchPage(sub) {
 /* ---------- Pray ---------- */
 function prayerRequestForm() {
   return publicForm({
-    confidential:true, heading: "Send a prayer request", intro: "Share what you are carrying. Our prayer team reads every request.", table: "prayer_requests", submit: "Send prayer request",
-    fields: [f("name", "Your name (optional)", "text"), f("topic","Prayer category","select",{options:["General","Family","Health","Work","Studies","Guidance","Thanksgiving"],def:"General"}), f("request", "Prayer request", "textarea", { req: 1, rows:5 }), f("is_public", "Show this on the public prayer wall (after approval, first name only)", "bool")],
-    consent: "I agree that the prayer team may read this request.",
+    confidential:true, heading: null, intro: ds("Private by default. Sharing on the wall is optional and requires approval.","ನಿಮ್ಮ ವಿನಂತಿ ಖಾಸಗಿಯಾಗಿದೆ. ಅನುಮೋದನೆಯ ನಂತರ ಮಾತ್ರ ಹಂಚಲಾಗುತ್ತದೆ.","आपका अनुरोध निजी है। साझा करने के लिए स्वीकृति ज़रूरी है।"), table: "prayer_requests", submit: sendPrayerLabel(),
+    fields: [f("name", ds("Your name (optional)","ಹೆಸರು (ಐಚ್ಛಿಕ)","नाम (वैकल्पिक)"), "text"), f("topic",ds("Prayer category","ಪ್ರಾರ್ಥನೆಯ ವಿಭಾಗ","प्रार्थना श्रेणी"),"select",{options:["General","Family","Health","Work","Studies","Guidance","Thanksgiving"],def:"General"}), f("request", ds("Prayer request","ಪ್ರಾರ್ಥನಾ ವಿನಂತಿ","प्रार्थना अनुरोध"), "textarea", { req: 1, rows:5 }), f("is_public", ds("Optional — share on the wall after review, with my first name only","ಐಚ್ಛಿಕ — ಪರಿಶೀಲನೆಯ ನಂತರ ನನ್ನ ಮೊದಲ ಹೆಸರಿನೊಂದಿಗೆ ಹಂಚಿ","वैकल्पिक — समीक्षा के बाद केवल मेरे पहले नाम के साथ साझा करें"), "bool")],
+    consent: ds("Required — I agree that the prayer team may read my request.","ಅಗತ್ಯ — ಪ್ರಾರ್ಥನಾ ತಂಡ ನನ್ನ ವಿನಂತಿಯನ್ನು ಓದಲು ಒಪ್ಪುತ್ತೇನೆ.","आवश्यक — मैं प्रार्थना टीम को अपना अनुरोध पढ़ने की अनुमति देता हूँ।"),
     row: (v) => { const nm = v.name || (DB.profile ? DB.profile.full_name : ""); return { name: v.is_public ? nm.split(/\s+/)[0] : nm, request: (v.topic&&v.topic!=="General"?"["+v.topic+"] ":"")+v.request, is_public: !!v.is_public, status: "pending", answered_note: "", profile_id: DB.user ? DB.user.id : null }; },
     wa: (v) => "Prayer request — " + (v.name || "Anonymous") + "\n\n" + v.request,
-    successTitle: "We are praying with you", success: "Your request was received. It stays private unless you chose to share it and the prayer team approves it."
+    successTitle: ds("We are praying with you","ನಾವು ನಿಮ್ಮೊಂದಿಗೆ ಪ್ರಾರ್ಥಿಸುತ್ತೇವೆ","हम आपके साथ प्रार्थना कर रहे हैं"), success: ds("Your request was received. It stays private unless you chose to share it and the prayer team approves it.","ನಿಮ್ಮ ವಿನಂತಿ ಸ್ವೀಕರಿಸಲಾಗಿದೆ. ನಿಮ್ಮ ಒಪ್ಪಿಗೆ ಮತ್ತು ತಂಡದ ಅನುಮೋದನೆಯ ನಂತರ ಮಾತ್ರ ಹಂಚಲಾಗುತ್ತದೆ.","आपका अनुरोध मिल गया है। आपकी अनुमति और टीम की स्वीकृति के बाद ही साझा किया जाएगा।")
   });
 }
 function testimonyForm() {
@@ -312,45 +310,49 @@ function prayerWall(kind) {
 function prayTabs() {
   const prayerOnly = (x) => x.type === "schedule" ? x.s.id === "yp" : (x.e.ministry === "prayer" || /prayer/i.test(x.e.title));
   return [
-    { id: "request", label: "Prayer request", render: () => h("div", { class: "split two" }, prayerRequestForm(), h("div", { class: "stack" }, h("div", { class: "card pastel-rose" }, h("h3", null, "You don't have to pray alone"), h("p", null, "Our prayer team reads every request. Requests are never made public unless you ask us to.")), h("div", { class: "card" }, h("h3", null, "Need to talk?"), h("div", { class: "cta-row" }, h("a", { class: "btn soft sm", href: "#pray/pastor" }, "Talk to a pastor"), h("a", { class: "btn soft sm", href: "#pray/counselling" }, "Counselling"))))) },
-    { id: "testimonies", label: "Answered prayers and testimonies", render: () => h("div", { class: "stack" }, testimonyForm(), prayerWall("answered"), testimoniesList(30)) },
-    { id: "pastor", label: "Pastoral care and counselling", render: () => h("div", { class: "split two" }, requestForm("pastor", { heading: "Talk to a pastor or request counselling", intro: "A pastor will contact you. Choose how you would like to be reached.", fields: [f("care","How can we help?","select",{options:["Talk to a pastor","Spiritual counselling"],req:1}), f("how", "How should we reach you?", "select", { options: ["Phone call", "WhatsApp", "Visit me", "Meet at church"] })], messageLabel: "What would you like to talk about?" }), h("div", { class: "card pastel-lav" }, h("h3", null, "A listening ear"), h("p", null, "Whatever you are facing, you are welcome to reach out. What you share is treated with care and respect."))) },
-    { id: "resources", label: "Bible study resources", render: () => h("div", { class: "grid g3" }, [
-      ["This week's Bible Study", "Join our online Bible study every Wednesday night.", "#gatherings/bible-study", "pastel-lav"],
+    { id:"request",label:wallLabel(),render:()=>h("section",{id:"home-wall",class:"section tight"},
+      dsButton(sendPrayerLabel(),()=>dsDialog(sendPrayerLabel(),prayerRequestForm()),"btn primary"),
+      prayerWall("approved")) },
+    { id: "testimonies", label: ds("Answered prayers and testimonies","ಉತ್ತರಿಸಲ್ಪಟ್ಟ ಪ್ರಾರ್ಥನೆಗಳು ಮತ್ತು ಸಾಕ್ಷ್ಯಗಳು","प्रार्थनाओं के उत्तर और गवाहियाँ"), render: () => h("div", { class: "stack" }, testimonyForm(), prayerWall("answered"), testimoniesList(30)) },
+    { id: "pastor", label: ds("Pastoral care and counselling","ಪಾಸ್ಟರ್ ಆರೈಕೆ ಮತ್ತು ಸಮಾಲೋಚನೆ","पास्टरीय देखभाल और परामर्श"), render: () => h("div", { class: "split two" }, requestForm("pastor", { heading: "Talk to a pastor or request counselling", intro: "A pastor will contact you. Choose how you would like to be reached.", fields: [f("care","How can we help?","select",{options:["Talk to a pastor","Spiritual counselling"],req:1}), f("how", "How should we reach you?", "select", { options: ["Phone call", "WhatsApp", "Visit me", "Meet at church"] })], messageLabel: "What would you like to talk about?" }), h("div", { class: "card pastel-lav" }, h("h3", null, "A listening ear"), h("p", null, "Whatever you are facing, you are welcome to reach out. What you share is treated with care and respect."))) },
+    { id: "resources", label: ds("Bible study resources","ಬೈಬಲ್ ಅಧ್ಯಯನ ಸಂಪನ್ಮೂಲಗಳು","बाइबल अध्ययन सामग्री"), render: () => h("div", { class: "grid g3" }, [
+      
       ["Sermon notes", "Download notes from recent messages to study at home.", "#watch/notes", "pastel-sky"],
       ["Bible reading plans", "Free daily reading plans from YouVersion.", "https://www.bible.com/reading-plans", "pastel-mint"],
       ["Read the Bible online", "Search and read Scripture in many languages and versions.", "https://www.biblegateway.com", "pastel-butter"],
       ["Discipleship", "How we grow together through the Word, prayer and serving.", "#about/discipleship", "pastel-peach"],
-      ["Life Groups", "Study the Bible with friends in a small group.", "#connect/life-groups", "pastel-rose"]
+  
     ].map(([ti, de, href, tone]) => h("a", { class: "card link " + tone, href, target: /^http/.test(href) ? "_blank" : null, rel: /^http/.test(href) ? "noopener noreferrer" : null }, h("h3", null, ti), h("p", null, de), h("span", { class: "go" }, icon(/^http/.test(href) ? "ext" : "arrow", 16))))) },
-    { id:"weekly", label:t("weekly.title"), render:()=>h("a",{href:"#gatherings/weekly"},t("weekly.title")) },
-    { id: "calendar", label: "Prayer calendar", render: () => h("div", { class: "stack" }, h("p", { class: "muted" }, "Weekly prayer and special prayer events. Select a day to see details."), calendarWidget(prayerOnly)) },
-    { id: "meeting", label: "Online Registration", render: () => h("div", { class: "split two" }, requestForm("prayer_meeting", { heading: "Register for an online prayer meeting", fields: [f("meeting", "Which meeting?", "select", { options: [...D.schedule.filter(s=>s.online).map(s=>t(s.nameKey)+" ("+t("day."+s.day)+", "+fmtTime(s)+")"), "Any prayer meeting"] }), f("remind", "Send me a reminder by", "select", { options: ["WhatsApp", "Phone call", "Email"] })], messageLabel: "Notes (optional)", success: "You are registered. We will send you the meeting details and a reminder." }), prayerRoomCard()) },
-    { id: "room", label: "Live prayer room", render: () => h("div", { class: "split two" }, prayerRoomCard(true), h("div", { class: "card" }, h("h3", null, "Prayer room guidelines"), h("ul", { class: "blk-list" }, ["Join a few minutes early and test your sound.", "Keep your microphone muted unless you are leading or sharing.", "Keep requests respectful and confidential.", "Use your real name so we can pray with you."].map((x) => h("li", null, x))), h("a", { class: "btn soft sm", href: "#pray/meeting" }, "Register for reminders"))) }
+    { id: "calendar", label: ds("Prayer calendar","ಪ್ರಾರ್ಥನಾ ಕ್ಯಾಲೆಂಡರ್","प्रार्थना कैलेंडर"), render: () => h("div", { class: "stack" }, h("p", { class: "muted" }, "Weekly prayer and special prayer events. Select a day to see details."), calendarWidget(prayerOnly)) },
+    { id: "meeting", label: ds("Live prayer room & registration","ನೇರ ಪ್ರಾರ್ಥನಾ ಕೊಠಡಿ ಮತ್ತು ನೋಂದಣಿ","लाइव प्रार्थना कक्ष और पंजीकरण"), render: () => h("div", { class: "split two" }, requestForm("prayer_meeting", { heading: "Register for an online prayer meeting", fields: [f("meeting", "Which meeting?", "select", { options: [...D.schedule.filter(s=>s.online).map(s=>t(s.nameKey)+" ("+t("day."+s.day)+", "+fmtTime(s)+")"), "Any prayer meeting"] }), f("remind", "Send me a reminder by", "select", { options: ["WhatsApp", "Phone call", "Email"] })], messageLabel: "Notes (optional)", success: "You are registered. We will send you the meeting details and a reminder." }), h("aside",{class:"stack"},Site.available("pray/room")?prayerRoomCard():null, h("div", { class: "card" }, h("h3", null, "Prayer room guidelines"), h("ul", { class: "blk-list" }, ["Join a few minutes early and test your sound.", "Keep your microphone muted unless you are leading or sharing.", "Keep requests respectful and confidential.", "Use your real name so we can pray with you."].map((x) => h("li", null, x)))))) }
   ];
 }
-function prayerRoomCard(full) {
+function prayerRoomCard() {
   const z = CONFIG.zoom;
   return h("div", { class: "card pastel-sky room-card" }, h("span", { class: "eyebrow" }, "Zoom"), h("h3", null, "Live prayer room"), h("p", null, z.schedule),
     z.url ? h("div", null, h("div", { class: "cta-row" }, h("a", { class: "btn primary lg", href: z.url, target: "_blank", rel: "noopener noreferrer" }, icon("video", 18), "Join the prayer room")),
       z.meetingId ? h("p", { class: "muted" }, "Meeting ID: ", h("b", null, z.meetingId), z.passcode ? [" · Passcode: ", h("b", null, z.passcode)] : null) : null)
-      : h("div", { class: "note-card" }, h("p", null, "The prayer room link will be shared here soon. Register for a prayer meeting and we will send you the link."), h("a", { class: "link", href: "#pray/meeting" }, "Register now")));
+      : h("div", { class: "note-card" }, h("p", null, "The prayer room link will be shared here soon. Register for a prayer meeting and we will send you the link.")));
 }
-function prayerNavigation(tabs, active) {
-  const groups = [
-    [Q("Prayer and testimonies", "ಪ್ರಾರ್ಥನೆ ಮತ್ತು ಸಾಕ್ಷ್ಯಗಳು", "प्रार्थना और गवाहियाँ"), ["request", "testimonies"]],
-    [Q("Pastoral care", "ಪಾಸ್ಟರ್ ಆರೈಕೆ", "पास्टरीय देखभाल"), ["pastor"]],
-    [Q("Gatherings and study", "ಕೂಟಗಳು ಮತ್ತು ಅಧ್ಯಯನ", "सभाएँ और अध्ययन"), ["weekly", "calendar", "meeting", "room", "resources"]]
-  ];
-  return h("nav",{class:"prayer-navigation","aria-label":t("nav.prayer")},
-    h("details",{class:"prayer-menu"},
-      h("summary",null,icon("menu",20),tabs.find(x=>x.id===active).label),
-      h("div",{class:"prayer-groups"},groups.map(([title,ids])=>h("div",null,h("h3",null,L(title)),
-        ids.filter(id=>tabs.some(x=>x.id===id)).map(id=>h("a",{href:id==="weekly"?"#gatherings/weekly":"#pray/"+id,"aria-current":active===id?"page":null},tabs.find(x=>x.id===id).label)),
-        ids.includes("weekly") ? h("a",{href:"#gatherings"},"Daily Prayer Programs") : null)))));
+function wallLabel(){return ds("Prayer wall & requests","ಪ್ರಾರ್ಥನಾ ಗೋಡೆ ಮತ್ತು ವಿನಂತಿಗಳು","प्रार्थना दीवार और अनुरोध")}
+function sendPrayerLabel(){return ds("Send prayer request","ಪ್ರಾರ್ಥನಾ ವಿನಂತಿ ಕಳುಹಿಸಿ","प्रार्थना अनुरोध भेजें")}
+const studyIds=["calendar","meeting","room","resources"];
+function studyLinks(){
+  const meeting=prayTabs().find(x=>x.id==="meeting");
+  const links=[];
+  if(Site.available("pray/meeting"))links.push(h("a",{class:"btn ghost",href:"#pray/meeting"},meeting.label));
+  if(Site.available("ministries/bible"))links.push(h("a",{class:"btn ghost",href:"#ministries/bible"},ds("Bible study & resources","ಬೈಬಲ್ ಅಧ್ಯಯನ ಮತ್ತು ಸಂಪನ್ಮೂಲಗಳು","बाइबल अध्ययन और सामग्री")));
+  return links.length?h("nav",{class:"cta-row study-links","aria-label":serviceTitle()},links):null;
+}
+function prayerNavigation(tabs,active){
+  if(studyIds.includes(active))return h("a",{class:"crumb",href:"#gatherings"},"← "+serviceTitle());
+  return h("nav",{class:"cta-row prayer-navigation","aria-label":t("nav.prayer")},
+    tabs.filter(x=>!studyIds.includes(x.id)&&x.id!==active).map(x=>h("a",{class:"btn ghost",href:"#pray/"+x.id},x.label)));
 }
 function prayPage(sub) {
-  return tabbed("pray", sub, prayTabs(), { eyebrow: t("nav.prayer"), title: "Pray with us", navigation: prayerNavigation, lead: "Ask for prayer, pray for others and celebrate answered prayers." });
+  const tabs=prayTabs();
+  const current=tabs.find(x=>x.id===sub)||tabs[0];
+  return tabbed("pray", sub, tabs,{eyebrow:studyIds.includes(current.id)?serviceTitle():t("nav.prayer"),title:current.label,navigation:prayerNavigation,lead:""});
 }
 
 /* ---------- Events ---------- */
@@ -430,15 +432,12 @@ function givePage(sub) {
 
 /* ---------- Contact ---------- */
 function contactPage() {
-  const forms = h("section",{class:"stack",id:"church-forms"});
-  for (const section of contactSections) {
-    forms.append(h("h2",null,itemTitle(section)));
-    renderBlocks(forms,section.blocks.filter(b=>b.req?.kind!=="contact"),{});
-  }
-  const cards = Object.entries(D.locations).map(([id, l]) => {
-    const svc = D.schedule.filter((s) => s.loc === id).map((s) => h("li", null, t(s.nameKey) + " · " + t("day." + s.day) + " " + fmtTime(s)));
-    return h("article", { class: "card" }, h("span", { class: "eyebrow" }, l.place), h("h3", null, l.name), h("p", { class: "muted" }, l.city), svc.length ? h("ul", { class: "blk-list" }, svc) : null, ctaBtn({ label: t("contact.dirs").replace(" ↗", ""), href: l.map, kind: "soft", icon: "map" }));
-  });
+  const forms=h("section",{id:"church-forms",tabindex:"-1"});
+  const section=contactSections.find(x=>x.slug==="church-forms");
+  renderBlocks(forms,section.blocks.filter(b=>b.req),{});
+  const cards=Object.values(D.locations).map(l=>h("article",{class:"card"},
+    h("h3",null,l.name),h("p",{class:"muted"},l.city),
+    ctaBtn({label:t("contact.dirs").replace(" ↗",""),href:l.map,kind:"soft",icon:"map"})));
   const tr=(en,kn,hi)=>L(Q(en,kn,hi));
   const channels=h("aside",{class:"contact-direct"},
     h("h2",null,tr("Call the church","ಚರ್ಚ್‌ಗೆ ಕರೆ ಮಾಡಿ","चर्च को फ़ोन करें")),
@@ -446,12 +445,19 @@ function contactPage() {
     CONFIG.email?h("a",{class:"contact-mail",href:"mailto:"+CONFIG.email},CONFIG.email):null,
     ctaBtn({label:tr("Message on WhatsApp","WhatsApp ಸಂದೇಶ","WhatsApp पर संदेश भेजें"),href:"https://wa.me/"+CONFIG.whatsapp,kind:"primary",icon:"chat"}),
     h("h3",null,tr("Follow us","ನಮ್ಮನ್ನು ಅನುಸರಿಸಿ","हमसे जुड़ें")),socialLinks());
+  channels.querySelectorAll('a[href*="wa.me"]').forEach((a,i)=>{if(i)a.remove()});
+  const message=requestForm("contact",{heading:tr("Send us a message","ನಮಗೆ ಸಂದೇಶ ಕಳುಹಿಸಿ","हमें संदेश भेजें"),messageLabel:tr("Message","ಸಂದೇಶ","संदेश")});
+  const controls=h("div",{class:"cta-row contact-switch"});
+  const desk=h("div",{class:"contact-compose"},controls,message,forms);
+  const options=[tr("Message","ಸಂದೇಶ","संदेश"),tr("Church forms","ಸಭೆಯ ಅರ್ಜಿಗಳು","चर्च फ़ॉर्म")];
+  function choose(index){
+    message.hidden=index!==0;forms.hidden=index!==1;
+    [...controls.children].forEach((button,i)=>button.setAttribute("aria-pressed",String(i===index)));
+  }
+  options.forEach((label,i)=>controls.append(h("button",{type:"button",class:"btn ghost",onclick:()=>choose(i)},label)));
+  choose(currentRoute.sub==="forms"?1:0);
   return h("div",{class:"container section contact-page"},
     pageHead(t("nav.contact"),tr("We would love to hear from you","ನಿಮ್ಮೊಂದಿಗೆ ಮಾತನಾಡಲು ಬಯಸುತ್ತೇವೆ","हमें आपसे बात करके खुशी होगी"),t("contact.p")),
-    h("nav",{class:"contact-jumps","aria-label":t("nav.contact")},
-      h("a",{href:"#contact/forms"},tr("Church forms","ಸಭೆಯ ಅರ್ಜಿಗಳು","चर्च फ़ॉर्म"),icon("arrow",16)),
-      h("button",{type:"button",onclick:()=>{const dest=document.querySelector("#church-locations");dest.focus();dest.scrollIntoView();}},tr("Church locations","ಸಭೆಯ ಸ್ಥಳಗಳು","चर्च के स्थान"),icon("map",16))),
-    h("div",{class:"contact-desk"},channels,
-      requestForm("contact",{heading:tr("Send us a message","ನಮಗೆ ಸಂದೇಶ ಕಳುಹಿಸಿ","हमें संदेश भेजें"),messageLabel:tr("Message","ಸಂದೇಶ","संदेश")})),
-    h("section",{id:"church-locations",tabindex:"-1"},h("h2",null,tr("Church locations","ಸಭೆಯ ಸ್ಥಳಗಳು","चर्च के स्थान")),h("div",{class:"grid g3"},cards)),forms);
+    h("div",{class:"contact-desk"},channels,desk),
+    h("section",{id:"church-locations",tabindex:"-1"},h("h2",null,tr("Church locations","ಸಭೆಯ ಸ್ಥಳಗಳು","चर्च के स्थान")),h("div",{class:"grid g3"},cards)));
 }
