@@ -63,7 +63,7 @@ function nextGatheringCard() {
   const liveBox = h("div", { class: "live-now", hidden: true }, h("span", { class: "pulse" }), "Happening now — join us");
   let key = "";
   function tick() {
-    if (!name.isConnected || !D.schedule.length) return;
+    if (!D.schedule.length){card.hidden=true;return} if(!name.isConnected)return;
     const now = Date.now(), g = pickNext(now), k = g.s.id + g.start + g.live;
     if (k !== key) {
       key = k;
@@ -202,7 +202,7 @@ function sermonCard(s) {
   const th = sermonThumb(s);
   const meta = [s.preached_on ? fmtDate(s.preached_on) : "", s.speaker, s.category].filter(Boolean).join(" · ");
   return h("article", { class: "card media-card" },
-    h("button", { class: "thumb", type: "button", "aria-label": "Play " + s.title, onclick: () => openVideo(s.title, s.video_url, s.description ? h("p", { class: "muted" }, s.description) : null) }, th ? h("img", { src: th, alt: "", loading: "lazy", width: 480, height: 360 }) : null, h("span", { class: "play-ico" }, icon("play", 22))),
+    h("button", { class: "thumb", type: "button", "aria-label": "Play " + s.title, onclick: () => dsTheater(s) }, th ? h("img", { src: th, alt: "", loading: "lazy", width: 480, height: 360 }) : null, h("span", { class: "play-ico" }, icon("play", 22))),
     h("div", { class: "media-body" }, h("h3", null, s.title), meta ? h("p", { class: "muted small" }, meta) : null,
       s.notes_url ? h("a", { class: "link", href: s.notes_url, target: "_blank", rel: "noopener noreferrer", download: true }, icon("download", 14), " Sermon notes") : null));
 }
@@ -210,14 +210,15 @@ function sermonLibrary() {
   let rows = [], q = "", cat = "All", sort = "new", shown = 9;
   const root = h("div");
   const search = h("input", { type: "search", id: "sermon-search", placeholder: "Search by title, speaker, topic or date…", "aria-label": "Search sermons", oninput: debounce((e) => { q = e.target.value.trim().toLowerCase(); shown = 9; draw(); }, 150) });
+  const speakers=h("select",{"aria-label":"Speaker",onchange:()=>{shown=9;draw()}},h("option",{value:""},"All speakers"));
   const catBox = h("div", { class: "chips" });
   const sortSel = h("select", { "aria-label": "Sort sermons", onchange: (e) => { sort = e.target.value; draw(); } }, h("option", { value: "new" }, "Newest first"), h("option", { value: "old" }, "Oldest first"), h("option", { value: "title" }, "Title A–Z"));
   const results = h("div"), more = h("div", { class: "cta-row center" }), count = h("p", { class: "muted small", role: "status" });
-  root.append(h("div", { class: "toolbar" }, h("div", { class: "search-box grow" }, icon("search", 16), search), sortSel), catBox, count, results, more);
+  root.append(h("div", { class: "toolbar" }, h("div", { class: "search-box grow" }, icon("search", 16), search), speakers, sortSel), catBox, count, results, more);
   function draw() {
     const cats = ["All"].concat([...new Set(rows.map((r) => r.category).filter(Boolean))]);
     clear(catBox); cats.forEach((c) => catBox.append(h("button", { class: "chip-btn" + (c === cat ? " on" : ""), type: "button", "aria-pressed": c === cat ? "true" : "false", onclick: () => { cat = c; shown = 9; draw(); } }, c)));
-    let list = rows.filter((r) => (cat === "All" || r.category === cat) && (!q || [r.title, r.speaker, r.tags, r.description, r.category, r.preached_on, r.preached_on ? fmtDate(r.preached_on) : ""].some((v) => String(v || "").toLowerCase().includes(q))));
+    let list = rows.filter((r) => (!speakers.value || speakers.value===r.speaker) && (cat === "All" || r.category === cat) && (!q || [r.title, r.speaker, r.tags, r.description, r.category, r.preached_on, r.preached_on ? fmtDate(r.preached_on) : ""].some((v) => String(v || "").toLowerCase().includes(q))));
     list.sort((a, b) => sort === "title" ? String(a.title).localeCompare(b.title) : ((String(a.preached_on || "") < String(b.preached_on || "")) ? -1 : 1) * (sort === "new" ? -1 : 1));
     count.textContent = list.length + (list.length === 1 ? " sermon" : " sermons") + (q ? ' matching “' + q + '”' : "");
     clear(results); clear(more);
@@ -225,7 +226,7 @@ function sermonLibrary() {
     results.append(h("div", { class: "grid g3" }, list.slice(0, shown).map(sermonCard)));
     if (list.length > shown) more.append(h("button", { class: "btn ghost", type: "button", onclick: () => { shown += 9; draw(); } }, "Show more"));
   }
-  safeList("sermons", { filter: { is_published: true }, order: ["preached_on", false] }).then((r) => { rows = r; draw(); });
+  safeList("sermons", { filter: { is_published: true }, order: ["preached_on", false] }).then((r) => { rows = r; for(const name of new Set(r.map(x=>x.speaker).filter(Boolean)))speakers.append(h("option",{value:name},name));draw(); });
   return root;
 }
 function mediaGrid(kinds, emptyText, channelPath) {
@@ -281,11 +282,11 @@ function watchPage(sub) {
 function prayerRequestForm() {
   return publicForm({
     confidential:true, heading: "Send a prayer request", intro: "Share what you are carrying. Our prayer team reads every request.", table: "prayer_requests", submit: "Send prayer request",
-    fields: [f("name", "Your name (optional)", "text"), f("request", "Prayer request", "textarea", { req: 1 }), f("is_public", "Show this on the public prayer wall (after approval, first name only)", "bool")],
+    fields: [f("name", "Your name (optional)", "text"), f("topic","Prayer category","select",{options:["General","Family","Health","Work","Studies","Guidance","Thanksgiving"],def:"General"}), f("request", "Prayer request", "textarea", { req: 1, rows:5 }), f("is_public", "Show this on the public prayer wall (after approval, first name only)", "bool")],
     consent: "I agree that the prayer team may read this request.",
-    row: (v) => { const nm = v.name || (DB.profile ? DB.profile.full_name : ""); return { name: v.is_public ? nm.split(/\s+/)[0] : nm, request: v.request, is_public: !!v.is_public, status: "pending", answered_note: "", profile_id: DB.user ? DB.user.id : null }; },
+    row: (v) => { const nm = v.name || (DB.profile ? DB.profile.full_name : ""); return { name: v.is_public ? nm.split(/\s+/)[0] : nm, request: (v.topic&&v.topic!=="General"?"["+v.topic+"] ":"")+v.request, is_public: !!v.is_public, status: "pending", answered_note: "", profile_id: DB.user ? DB.user.id : null }; },
     wa: (v) => "Prayer request — " + (v.name || "Anonymous") + "\n\n" + v.request,
-    successTitle: "We are praying with you", success: "Your request has been received. Our prayer team will pray over it."
+    successTitle: "We are praying with you", success: "Your request was received. It stays private unless you chose to share it and the prayer team approves it."
   });
 }
 function testimonyForm() {
@@ -300,7 +301,8 @@ function testimonyForm() {
 }
 function prayerWall(kind) {
   return lazy(async () => {
-    const rows = await safeList("prayer_requests", { filter: { status: kind === "answered" ? "answered" : "approved", is_public: true }, order: ["created_at", false], limit: 60 });
+    const rows = await DB.list("prayer_requests", { filter: { status: kind === "answered" ? "answered" : "approved", is_public: true }, order: ["created_at", false], limit: 60 });
+    if(kind==="approved")return dsWall(rows.filter(r=>r.id&&r.request&&r.is_public===true&&r.status==="approved"));
     if (!rows.length) return emptyState(kind === "answered" ? "Answered prayers will appear here" : "No public requests yet", kind === "answered" ? "When God answers, we celebrate together." : "Approved prayer requests are shown here so we can pray together.");
     return h("div", { class: "grid g2" }, rows.map((r) => h("article", { class: "card " + (kind === "answered" ? "pastel-mint" : "") },
       h("span", { class: "eyebrow" }, (r.name || "A church member").split(" ")[0] + " · " + fmtDate(r.created_at)), h("p", null, r.request),

@@ -39,7 +39,13 @@ function applicationsView(){
 }
 function programSchedule(){
   return lazy(async()=>{
-    const rows=await DB.list("prayer_programs",{filter:{status:"published"},order:["starts_at",true]});
+    const load=()=>DB.list("prayer_programs",{filter:{status:"published"},order:["starts_at",true]});
+    let rows;
+    try{rows=await load()}catch(error){
+      if(error.code!=="57014"&&error.code!=="PGRST003"&&!/timeout|failed to fetch/i.test(error.message||""))throw error;
+      await new Promise(resolve=>setTimeout(resolve,650));
+      rows=await load();
+    }
     const upcoming=rows.filter(r=>Date.parse(r.ends_at)>Date.now());
     if(!upcoming.length)return emptyState(t("daily.empty"),"");
     return h("div",{class:"grid g2"},upcoming.map(r=>h("article",{class:"card stack"},
