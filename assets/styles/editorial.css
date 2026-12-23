@@ -796,3 +796,19 @@ html[data-theme=day] .album-pop a{color:#304e9d}
 @keyframes albumIn{from{opacity:0;transform:scale(.97)}}
 html[data-theme=night] :is(.album-pop,.album-large,.album-all) .icon-btn{background:#20314c!important;color:#fff!important;border:1px solid #63799a;font-size:1.25rem;min-width:44px;min-height:44px}
 .album-pop .icon-btn:hover,.album-controls .icon-btn:hover{box-shadow:0 0 0 2px #e5b869}
+
+/* Only opt-in published tokens override the original Sanctuary palette. */
+html[data-theme] body [data-style-bg]{background:var(--color-bg)!important;--bg:var(--color-bg)}
+html[data-theme] body :is(#main,#site-header,#site-footer,section,div,article,details)[data-style-bg] :is(.od-band,.card,.cms-piece,.nav-bar):not([data-style-bg]){background:color-mix(in srgb,var(--color-bg) 94%,white)!important}
+html[data-theme] body :is(#main,#site-header,#site-footer,section,div,article,details)[data-style-text],html[data-theme] body :is(#main,#site-header,#site-footer,section,div,article,details)[data-style-text] :is(h1,h2,h3,h4,p,li,blockquote,small,label,a:not(.btn)){color:var(--color-text)!important;--ink:var(--color-text)}
+html[data-theme] body :is(#main,#site-header,#site-footer,section,div,article,details)[data-style-primary] :is(.btn.primary,.san-primary){background:var(--color-primary)!important;color:var(--button-ink)!important}
+html[data-theme] body :is(#main,#site-header,#site-footer,section,div,article,details)[data-style-heading] :is(h1,h2,h3,h4,h5,h6,h1 em,h2 em){font-family:var(--font-heading),sans-serif!important}
+html[data-theme] body :is(#main,#site-header,#site-footer,section,div,article,details)[data-style-body],html[data-theme] body :is(#main,#site-header,#site-footer,section,div,article,details)[data-style-body] :is(p,li,a,button,input,textarea,select,label){font-family:var(--font-body),sans-serif!important}
+html[data-theme] body :is(#main,#site-header,#site-footer,section,div,article,details)[data-style-size],html[data-theme] body :is(#main,#site-header,#site-footer,section,div,article,details)[data-style-size] :is(p,p.lead,li,a.btn,label,input,textarea,select){font-size:var(--font-scale)!important}
+html[data-theme] body :is(#main,#site-header,#site-footer,section,div,article,details)[data-style-space] :is(.cms-piece,.od-band,.section),section[data-style-space]{padding-block:calc(var(--section-gap) * 2)!important}
+
+
+@media (hover:hover) and (prefers-reduced-motion:no-preference){
+ .ve-lift{transition:translate .2s ease}
+ .ve-lift:hover{translate:0 -3px}
+}

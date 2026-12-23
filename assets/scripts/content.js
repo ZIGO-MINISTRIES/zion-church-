@@ -441,7 +441,7 @@ function dailyProgramsPage(){
         const loc=D.locations[s.loc];
         const href=s.online?s.join||"#pray/meeting":loc?.map;
         const label=s.online?t("online"):loc?.place;
-        return h("div",{class:"od-service"},h("div",null,h("small",null,t("day."+s.day)),h("b",null,fmtTime(s))),
+        return h("div",{class:"od-service",...(Site.frame?{"data-service":s.id}:{})},h("div",null,h("small",null,t("day."+s.day)),h("b",null,fmtTime(s))),
           h("strong",null,t(s.nameKey)),href?h("a",{href},label," ↗"):h("span",null,label));
       }));
     }},t("day."+day));

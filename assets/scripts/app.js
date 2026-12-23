@@ -30,7 +30,7 @@ function buildNav() {
     { id: "contact", label: t("nav.contact"), href: "#contact" }
   ];
   nav.forEach((n) => { if (n.items) n.items = n.items.filter(Boolean); });
-  return doorNav(Site.nav(nav).filter(n=>n.href!=="#about/mandate"));
+  return Site.menu(doorNav(Site.nav(nav).filter(n=>n.href!=="#about/mandate")));
 }
 const NAV_OF = { home: "home", about: "about", visit: "visit", watch: "watch", pray: "pray", ministries: "ministries", gatherings: "gatherings", connect: "ministries", events: "events", give: "give", contact: "contact" };
 
@@ -118,9 +118,9 @@ const ALIAS = {
   churches: ["contact", ""], youth: ["ministries", "youth"], welcome: ["", ""], index: ["home", ""], visitor: ["visit", "first-time"], donate: ["give", "online"], giving: ["give", "online"],
   "prayer-room": ["pray", "room"], prayerroom: ["pray", "room"], dashboard: ["admin", ""]
 };
-function parseHash() {
+function parseHash(hash=location.hash) {
   let decoded;
-  try { decoded = decodeURIComponent(location.hash.replace(/^#\/?/, "")); } catch { decoded = "invalid-route"; }
+  try { decoded = decodeURIComponent(hash.replace(/^#\/?/, "")); } catch { decoded = "invalid-route"; }
   let [page, sub, ...rest] = decoded.split("/");
   page = (page || "").toLowerCase(); sub = (sub || "").toLowerCase();
   if (Object.hasOwn(ALIAS, page)) { const [p, s] = ALIAS[page]; page = p; sub = sub || s; }
@@ -135,6 +135,7 @@ function parseHash() {
   if (moved) [page, sub=""] = moved.split("/");
   return { page, sub, rest };
 }
+if(Site.frame)window.visualRoute=hash=>Site.route(parseHash(hash));
 function notFound() {
   return h("div", { class: "container section" }, h("div", { class: "card center-card" }, h("h1", null, "Page not found"), h("p", null, "That page does not exist, but you can find what you need from here."), h("div", { class: "cta-row" }, h("a", { class: "btn primary", href: "#home" }, "Go to the homepage"), h("a", { class: "btn ghost", href: "#contact" }, "Contact us"))));
 }
@@ -501,7 +502,7 @@ function landingPage(root){
   const services=D.schedule.filter(s=>!s.online&&D.locations[s.loc]).sort((a,b)=>a.day-b.day);
   const snapshot=h("div",{class:"entry-times"},services.map(s=>{
     const loc=D.locations[s.loc];
-    return h("a",{href:loc.map,target:"_blank",rel:"noopener noreferrer"},h("b",null,t("day."+s.day)+" · "+fmtTime(s)),h("span",null,t(s.nameKey)),h("small",null,loc.place," ↗"))
+    return h("a",{...(Site.frame?{"data-service":s.id}:{}),href:loc.map,target:"_blank",rel:"noopener noreferrer"},h("b",null,t("day."+s.day)+" · "+fmtTime(s)),h("span",null,t(s.nameKey)),h("small",null,loc.place," ↗"))
   }));
   const contact=details.querySelector(".welcome-contact");
   contact.querySelectorAll("a").forEach(a=>a.className="entry-channel");

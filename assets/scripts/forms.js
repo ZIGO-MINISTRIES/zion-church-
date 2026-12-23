@@ -278,6 +278,7 @@ function crud(key, o) {
       } catch (ex) { console.error(ex); err.textContent = ex.message || "Could not save"; } finally { saving = false; save.disabled = false; }
     } }, form.el, err, h("div", { class: "row end" }, h("button", { class: "btn ghost", type: "button", onclick: () => m.close() }, "Cancel"), save)) });
   }
+  let selectedRecord=false;
   async function load() {
     clear(wrap); wrap.append(h("div", { class: "empty" }, h("p", null, "Loading…")));
     try {
@@ -286,6 +287,11 @@ function crud(key, o) {
       const refs = [...new Set(cols.filter((c) => c.t === "ref").map((c) => c.ref))];
       for (const r of refs) { refMap[r] = Object.fromEntries(await refOptions(r)); }
       draw();
+      const {page,sub,rest}=parseHash();
+      if(!selectedRecord&&page==="admin"&&(rest[0]==="edit"||key==="events"&&rest[0]==="album")&&({events:"events",sermons:"sermons",media:"media_items",announcements:"announcements"})[sub]===key&&DB.isAdmin()){
+        const record=rows.find(r=>r.id===rest[1]);selectedRecord=true;
+        if(record&&canEdit(record)&&root.isConnected){if(rest[0]==="album")await editEventAlbum(record);else openForm(record);}else toast("This record is unavailable.","bad");
+      }
     } catch (e) { console.error(e); clear(wrap); wrap.append(h("div", { class: "empty" }, h("p", { class: "bad-text" }, "Could not load this list. " + (e.message || "")))); }
   }
   if(canAdd&&parseHash().page==="admin"&&parseHash().rest[0]==="new"&&["announcements","events","membership_records"].includes(key))queueMicrotask(()=>{if(root.isConnected)openForm(null)});

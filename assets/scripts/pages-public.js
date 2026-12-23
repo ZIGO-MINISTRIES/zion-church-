@@ -67,6 +67,7 @@ function nextGatheringCard() {
     const now = Date.now(), g = pickNext(now), k = g.s.id + g.start + g.live;
     if (k !== key) {
       key = k;
+      if(Site.frame)card.dataset.service=g.s.id;
       name.textContent = t(g.s.nameKey);
       meta.textContent = t("day." + g.s.day) + " · " + fmtTime(g.s) + " · " + (g.s.online ? t("online") : D.locations[g.s.loc].place);
       clear(act);
@@ -157,6 +158,14 @@ function homePage() {
     const upcoming=rows.filter(e=>Date.parse(e.starts_at)>Date.now()).slice(0,4);
     tickerTrack.replaceChildren(...[...new Set(titles),...upcoming.map(e=>fmtDateTime(e.starts_at)+" · "+e.title)]
       .map(text=>h("a",{href:"#events"},text)));
+    if(Site.frame){
+      const noticesByTitle=(await notices).filter(x=>x.audience==="public");
+      for(const a of tickerTrack.children){
+        const announcement=noticesByTitle.find(x=>x.title===a.textContent);
+        const rec=announcement||upcoming.find(e=>fmtDateTime(e.starts_at)+" · "+e.title===a.textContent);
+        if(rec){a.dataset.managed=announcement?"announcements":"events";a.dataset.record=rec.id}
+      }
+    }
   };
   events.then(ticker.refreshFeed);
 
@@ -200,7 +209,7 @@ function openVideo(title, url, extra) {
 function sermonCard(s) {
   const th = sermonThumb(s);
   const meta = [s.preached_on ? fmtDate(s.preached_on) : "", s.speaker, s.category].filter(Boolean).join(" · ");
-  return h("article", { class: "card media-card" },
+  return h("article", { class: "card media-card",...(Site.frame?{"data-managed":"sermons","data-record":s.id}:{}) },
     h("button", { class: "thumb", type: "button", "aria-label": "Play " + s.title, onclick: () => dsTheater(s) }, th ? h("img", { src: th, alt: "", loading: "lazy", width: 480, height: 360 }) : null, h("span", { class: "play-ico" }, icon("play", 22))),
     h("div", { class: "media-body" }, h("h3", null, s.title), meta ? h("p", { class: "muted small" }, meta) : null,
       s.notes_url ? h("a", { class: "link", href: s.notes_url, target: "_blank", rel: "noopener noreferrer", download: true }, icon("download", 14), " Sermon notes") : null));
@@ -234,7 +243,7 @@ function mediaGrid(kinds, emptyText, channelPath) {
     if (!rows.length) return emptyState(emptyText, "In the meantime, you can find everything on our YouTube channel.", ctaBtn({ label: "Open YouTube", href: CONFIG.social.youtube + (channelPath || ""), kind: "ghost", icon: "ext" }));
     return h("div", { class: "grid g3" }, rows.map((m) => {
       const id = youtubeId(m.url), th = id ? "https://img.youtube.com/vi/" + id + "/hqdefault.jpg" : "";
-      return h("article", { class: "card media-card" }, h("button", { class: "thumb", type: "button", "aria-label": "Open " + m.title, onclick: () => (id || youtubeList(m.url)) ? openVideo(m.title, m.url, m.description ? h("p", { class: "muted" }, m.description) : null) : window.open(m.url, "_blank", "noopener") }, th ? h("img", { src: th, alt: "", loading: "lazy", width: 480, height: 360 }) : null, h("span", { class: "play-ico" }, icon("play", 22))), h("div", { class: "media-body" }, h("h3", null, m.title), m.description ? h("p", { class: "muted small" }, m.description) : null));
+      return h("article", { class: "card media-card",...(Site.frame?{"data-managed":"media","data-record":m.id}:{}) }, h("button", { class: "thumb", type: "button", "aria-label": "Open " + m.title, onclick: () => (id || youtubeList(m.url)) ? openVideo(m.title, m.url, m.description ? h("p", { class: "muted" }, m.description) : null) : window.open(m.url, "_blank", "noopener") }, th ? h("img", { src: th, alt: "", loading: "lazy", width: 480, height: 360 }) : null, h("span", { class: "play-ico" }, icon("play", 22))), h("div", { class: "media-body" }, h("h3", null, m.title), m.description ? h("p", { class: "muted small" }, m.description) : null));
     }));
   });
 }
@@ -243,7 +252,7 @@ function notesList() {
     const rows = (await safeList("sermons", { filter: { is_published: true }, order: ["preached_on", false] })).filter((s) => s.notes_url || s.notes_text);
     if (!rows.length) return emptyState("Sermon notes are coming", "Downloadable notes will appear here after each message.");
     return h("div",{class:"stack"},rows.map(s=>{
-      const body=h("article",{class:"card stack"},h("h3",null,s.title),
+      const body=h("article",{class:"card stack",...(Site.frame?{"data-managed":"sermons","data-record":s.id}:{})},h("h3",null,s.title),
         h("small",null,[s.speaker,s.preached_on?fmtDate(s.preached_on):""].filter(Boolean).join(" · ")),
         s.notes_text?h("p",{style:{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}},s.notes_text):null);
       if(s.notes_url?.startsWith("notes/"))body.append(h("button",{type:"button",class:"btn soft",onclick:async()=>{
@@ -371,10 +380,10 @@ function eventsPage(sub) {
     const evs = (await events).filter((e) => new Date(e.starts_at) > new Date(Date.now() - 36e5));
     const wrap = h("div", { class: "stack" });
     const ann = (await loadAnnouncements()).filter((a) => a.audience === "public");
-    if (ann.length) wrap.append(h("div", { class: "card pastel-butter" }, h("h3", null, "Announcements"), ann.map((a) => h("div", { class: "list-row" }, h("div", null, h("b", null, a.title), a.body ? h("small", null, a.body) : null)))));
+    if (ann.length) wrap.append(h("div", { class: "card pastel-butter" }, h("h3", null, "Announcements"), ann.map((a) => h("div", { class: "list-row",...(Site.frame?{"data-managed":"announcements","data-record":a.id}:{}) }, h("div", null, h("b", null, a.title), a.body ? h("small", null, a.body) : null)))));
     wrap.append(h("h3", { class: "hub-h" }, "Upcoming events"));
     if (!evs.length) wrap.append(emptyState("No special events scheduled right now", "Check back soon. Our weekly services and online gatherings continue as usual."));
-    else wrap.append(h("div", { class: "grid g2" }, evs.map((e) => h("article", { class: "card" }, h("span", { class: "eyebrow" }, fmtDateTime(e.starts_at)), h("h3", null, h("button",{type:"button",class:"event-title",onclick:ev=>calendar.preview(e,ev.currentTarget)},e.title)), e.location ? h("p", { class: "muted" }, e.location) : null, e.description ? h("p", null, e.description) : null,
+    else wrap.append(h("div", { class: "grid g2" }, evs.map((e) => h("article", { class: "card",...(Site.frame?{"data-managed":"events","data-record":e.id}:{}) }, h("span", { class: "eyebrow" }, fmtDateTime(e.starts_at)), h("h3", null, h("button",{type:"button",class:"event-title",onclick:ev=>calendar.preview(e,ev.currentTarget)},e.title)), e.location ? h("p", { class: "muted" }, e.location) : null, e.description ? h("p", null, e.description) : null,
       h("div", { class: "cta-row" }, h("a", { class: "btn primary sm", href:registration(e) }, "Register"))))));
     return wrap;
   });

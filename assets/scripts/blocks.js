@@ -106,9 +106,9 @@ async function galleryIndex(){
 function eventPhotos(events,media){
  const norm=v=>String(v||"").trim().toLowerCase();
  const photos=[];
- function add(src,caption,event){
+ function add(src,caption,event,mediaId){
   if(!/^(https:\/\/|\/?assets\/)/i.test(src||"")||photos.some(p=>p.src===src&&p.event?.id===event?.id))return;
-  photos.push({src,caption,event});
+  photos.push({src,caption,event,mediaId});
  }
  for(const m of media){
   const album=m.url?.includes("#events/gallery/");
@@ -117,7 +117,7 @@ function eventPhotos(events,media){
   const event=matches.length===1?matches[0]:null;
   if(id&&!event)continue;
   if(album)photos.unshift({album:m.id,url:m.url,event});
-  else add(m.url,m.title,event);
+  else add(m.url,m.title,event,m.id);
  }
  for(const e of events)add(e.poster_url,e.title,e);
  for(const pic of D.gallery){
@@ -133,7 +133,7 @@ async function expandPhotos(items){
   const [row]=await DB.list("media_items",{filter:{...galleryFilter,id:item.album}});
   if(!row?.is_published||row.url!==item.url)continue;
   const photos=JSON.parse(row.description);
-  for(const pic of photos)if([pic.src,pic.thumb].every(s=>/^data:image\/webp;base64,UklGR/.test(s)))result.push({...pic,event:item.event});
+  for(const pic of photos)if([pic.src,pic.thumb].every(s=>/^data:image\/webp;base64,UklGR/.test(s)))result.push({...pic,event:item.event,album:item.album});
  }
  return result;
 }
@@ -145,7 +145,7 @@ function fullGallery(items,title){
   if(!dlg.open)return;
   clear(body);
   if(!list.length)body.textContent=ds("No photos yet","ಚಿತ್ರಗಳಿಲ್ಲ","अभी तस्वीरें नहीं हैं");
-  list.forEach((p,i)=>body.append(h("button",{type:"button",onclick:()=>photoViewer(list,i)},
+  list.forEach((p,i)=>body.append(h("button",{type:"button",...(Site.frame&&p.event?.id&&p.album?{"data-managed":"album","data-record":p.event.id}:Site.frame&&p.mediaId?{"data-managed":"media","data-record":p.mediaId}:Site.frame&&p.event?{"data-managed":"events","data-record":p.event.id}:{}),onclick:()=>photoViewer(list,i)},
    h("img",{src:p.thumb||p.src,alt:p.caption||p.event?.title||title,loading:"lazy"}),h("span",null,p.event?.title||p.caption))));
  }).catch(()=>body.textContent=photoError());
 }
@@ -271,6 +271,7 @@ function calendarWidget(filterFn,publicEvents,onRefresh) {
         const dayEvents=events.filter(e=>its.some(x=>x.kind==="event"&&x.id===e.id));
         if(dayEvents.length)openDay(dayEvents,box.querySelector(".cal-cell.sel"));
       } }, h("span", { class: "cal-num" }, d), h("span", { class: "dots" }, its.slice(0, 4).map((x) => h("i", { class: "dot " + x.kind }))));
+      if(Site.frame&&its.some(x=>x.kind==="event"))cell.dataset.eventIds=JSON.stringify(events.filter(e=>its.some(x=>x.kind==="event"&&x.id===e.id)).map(({id,title})=>({id,title})));
       if(isToday)cell.setAttribute("aria-current","date");
       if(its.some(x=>x.kind==="event")){
         cell.classList.add(new Date(Date.UTC(year,month,d+1))<=wall?"memory":"forthcoming");
