@@ -168,7 +168,7 @@ function photoViewer(list,index,container){
   }
   if(/^https:\/\/(?:(?:www\.)?youtube\.com\/watch\?v=|youtu\.be\/)[\w-]{11}$/.test(p.video||""))pane.append(h("a",{href:p.video,target:"_blank",rel:"noopener noreferrer"},ds("Watch event video","ಕಾರ್ಯಕ್ರಮದ ವೀಡಿಯೊ ನೋಡಿ","कार्यक्रम का वीडियो देखें")));
   if(container&&e?.description)pane.append(h("p",null,e.description.slice(0,180)));
-  if(container&&e&&Date.parse(e.starts_at)>Date.now()-3600000)pane.append(h("a",{href:"#events/register/"+encodeURIComponent(e.id)},ds("Register","ನೋಂದಾಯಿಸಿ","पंजीकरण")));
+  if(container&&e&&!e.prayerProgram&&Date.parse(e.starts_at)>Date.now()-3600000)pane.append(h("a",{href:"#events/register/"+encodeURIComponent(e.id)},ds("Register","ನೋಂದಾಯಿಸಿ","पंजीकरण")));
  }
  draw();
  if(list.length<2)return;
@@ -185,7 +185,8 @@ function eventPopover(day,anchor,photos,full){
  const controller=new AbortController(),signal=controller.signal;
  const content=h("div",null,"…"),close=dsButton("×",()=>dismiss(true),"icon-btn");
  close.setAttribute("aria-label",t("close"));
- const panel=h("div",{class:"album-pop",role:"dialog","aria-label":day[0].title},close,content,dsButton(full,()=>{dismiss(true);fullGallery(photos,full)}));
+ const datePhotos=photos.filter(p=>day.some(e=>e.id===p.event?.id));
+ const panel=h("div",{class:"album-pop",role:"dialog","aria-label":day[0].title},close,content,dsButton(full,()=>{dismiss(true);fullGallery(datePhotos,full)}));
  document.body.append(panel);
  let timer;
  function dismiss(focus=false){
@@ -234,11 +235,13 @@ function calendarWidget(filterFn,publicEvents,onRefresh,{openGallery=false}={}) 
     if(refreshing)return;
     refreshing=true;
     try{
-      const [rows,media]=await Promise.all([initial&&publicEvents?publicEvents:calendarEvents(),galleryIndex()]);
+      const [eventRows,media,programs]=await Promise.all([initial&&publicEvents?publicEvents:calendarEvents(),galleryIndex(),
+        safeList("prayer_programs",{filter:{status:"published"},order:["starts_at",true]})]);
+      const rows=[...eventRows,...programs.filter(p=>p.status==="published").map(p=>({...p,ministry:"prayer",prayerProgram:true,description:p.details}))];
       const next=eventPhotos(rows,media);
       if(!initial&&JSON.stringify(rows)===JSON.stringify(events)&&JSON.stringify(next)===JSON.stringify(photos))return;
       events=rows;photos=next;
-      if(!initial&&onRefresh)onRefresh(rows);
+      if(!initial&&onRefresh)onRefresh(eventRows);
       const focused=box.contains(document.activeElement)?document.activeElement.getAttribute("aria-label"):null;
       draw();
       if(initial&&openGallery&&box.isConnected&&parseHash().page==="events"&&parseHash().sub==="gallery")fullGallery(photos,full);
@@ -272,9 +275,9 @@ function calendarWidget(filterFn,publicEvents,onRefresh,{openGallery=false}={}) 
         selected=d;draw();
         box.querySelector(".cal-cell.sel")?.focus({preventScroll:true});
         const dayEvents=events.filter(e=>its.some(x=>x.kind==="event"&&x.id===e.id));
-        if(dayEvents.length)openDay(dayEvents,box.querySelector(".cal-cell.sel"));
+        if(dayEvents.some(e=>photos.some(p=>p.event?.id===e.id)))openDay(dayEvents,box.querySelector(".cal-cell.sel"));
       } }, h("span", { class: "cal-num" }, d), h("span", { class: "dots" }, its.slice(0, 4).map((x) => h("i", { class: "dot " + x.kind }))));
-      if(Site.frame&&its.some(x=>x.kind==="event"))cell.dataset.eventIds=JSON.stringify(events.filter(e=>its.some(x=>x.kind==="event"&&x.id===e.id)).map(({id,title})=>({id,title})));
+      if(Site.frame&&its.some(x=>x.kind==="event"))cell.dataset.eventIds=JSON.stringify(events.filter(e=>its.some(x=>x.kind==="event"&&x.id===e.id)).map(({id,title,prayerProgram})=>({id,title,prayerProgram})));
       if(isToday)cell.setAttribute("aria-current","date");
       if(its.some(x=>x.kind==="event")){
         cell.classList.add(new Date(Date.UTC(year,month,d+1))<=wall?"memory":"forthcoming");

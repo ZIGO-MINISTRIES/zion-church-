@@ -288,9 +288,9 @@ function crud(key, o) {
       for (const r of refs) { refMap[r] = Object.fromEntries(await refOptions(r)); }
       draw();
       const {page,sub,rest}=parseHash();
-      if(!selectedRecord&&page==="admin"&&(rest[0]==="edit"||key==="events"&&rest[0]==="album")&&({events:"events",sermons:"sermons",media:"media_items",announcements:"announcements"})[sub]===key&&DB.isAdmin()){
+      if(!selectedRecord&&page==="admin"&&(rest[0]==="edit"||["events","prayer_programs"].includes(key)&&rest[0]==="album")&&({events:"events",programs:"prayer_programs",sermons:"sermons",media:"media_items",announcements:"announcements"})[sub]===key&&DB.isAdmin()){
         const record=rows.find(r=>r.id===rest[1]);selectedRecord=true;
-        if(record&&canEdit(record)&&root.isConnected){if(rest[0]==="album")await editEventAlbum(record);else openForm(record);}else toast("This record is unavailable.","bad");
+        if(record&&canEdit(record)&&root.isConnected){if(rest[0]==="album")await editEventAlbum({...record,prayerProgram:key==="prayer_programs"});else openForm(record);}else toast("This record is unavailable.","bad");
       }
     } catch (e) { console.error(e); clear(wrap); wrap.append(h("div", { class: "empty" }, h("p", { class: "bad-text" }, "Could not load this list. " + (e.message || "")))); }
   }
