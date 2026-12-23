@@ -387,7 +387,7 @@ function eventsPage(sub) {
       h("div", { class: "cta-row" }, h("a", { class: "btn primary sm", href:registration(e) }, "Register"))))));
     return wrap;
   });
-  const calendar=calendarWidget(x=>x.type!=="schedule",events);
+  const calendar=calendarWidget(x=>x.type!=="schedule",events,undefined,{openGallery:true});
   return h("div",{class:"container section stack"},pageHead(t("nav.events"),"Events and Programs",ds("Select a date to explore events and photos.","ಕಾರ್ಯಕ್ರಮಗಳು ಮತ್ತು ಚಿತ್ರಗಳಿಗೆ ದಿನಾಂಕ ಆರಿಸಿ.","कार्यक्रम और तस्वीरें देखने के लिए तारीख चुनें।")),
     h("section",{id:"events-calendar"},h("h2",null,ds("Calendar & gallery","ಕ್ಯಾಲೆಂಡರ್ ಮತ್ತು ಚಿತ್ರಗಳು","कैलेंडर और तस्वीरें")),calendar),upcoming());
 }

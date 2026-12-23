@@ -132,8 +132,10 @@ async function expandPhotos(items){
   if(!item.album){result.push(item);continue}
   const [row]=await DB.list("media_items",{filter:{...galleryFilter,id:item.album}});
   if(!row?.is_published||row.url!==item.url)continue;
-  const photos=JSON.parse(row.description);
-  for(const pic of photos)if([pic.src,pic.thumb].every(s=>/^data:image\/webp;base64,UklGR/.test(s)))result.push({...pic,event:item.event,album:item.album});
+  let photos;
+  try{photos=JSON.parse(row.description)}catch{continue}
+  if(!Array.isArray(photos))continue;
+  for(const pic of photos)if(pic&&[pic.src,pic.thumb].every(s=>/^data:image\/webp;base64,UklGR/.test(s)))result.push({...pic,event:item.event,album:item.album});
  }
  return result;
 }
@@ -214,12 +216,13 @@ function eventPopover(day,anchor,photos,full){
  return dismiss;
 }
 
-function calendarWidget(filterFn,publicEvents,onRefresh) {
+function calendarWidget(filterFn,publicEvents,onRefresh,{openGallery=false}={}) {
   const wall = istNow();
   let year = wall.getUTCFullYear(), month = wall.getUTCMonth(), selected = null, events = [];
   const box = h("div", { class: "cal" });
   const detail = h("div", { class: "cal-detail card" });
   let refreshing=false,photos=[],active;
+  const locale={en:"en-IN",kn:"kn-IN",hi:"hi-IN"}[lang]||"en-IN";
   const full=ds("View full gallery","ಎಲ್ಲಾ ಚಿತ್ರಗಳು","पूरी गैलरी देखें");
   box.preview=(e,anchor)=>openDay([e],anchor);
   function openDay(day,anchor){
@@ -238,7 +241,7 @@ function calendarWidget(filterFn,publicEvents,onRefresh) {
       if(!initial&&onRefresh)onRefresh(rows);
       const focused=box.contains(document.activeElement)?document.activeElement.getAttribute("aria-label"):null;
       draw();
-      if(initial&&box.isConnected&&parseHash().page==="events"&&parseHash().sub==="gallery")fullGallery(photos,full);
+      if(initial&&openGallery&&box.isConnected&&parseHash().page==="events"&&parseHash().sub==="gallery")fullGallery(photos,full);
       if(focused)[...box.querySelectorAll("button")].find(b=>b.getAttribute("aria-label")===focused)?.focus({preventScroll:true});
     }finally{refreshing=false}
   }
@@ -257,11 +260,11 @@ function calendarWidget(filterFn,publicEvents,onRefresh) {
     active?.();clear(box);
     const first = new Date(Date.UTC(year, month, 1)).getUTCDay(), days = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
     box.append(h("div", { class: "cal-head" },
-      h("button", { class: "icon-btn", type: "button", "aria-label": "Previous month", onclick: () => { month--; if (month < 0) { month = 11; year--; } selected = null; draw(); } }, "←"),
-      h("h3", null, new Date(Date.UTC(year, month, 1)).toLocaleString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" })),
-      h("button", { class: "icon-btn", type: "button", "aria-label": "Next month", onclick: () => { month++; if (month > 11) { month = 0; year++; } selected = null; draw(); } }, "→")));
+      h("button", { class: "icon-btn", type: "button", "aria-label": ds("Previous month","ಹಿಂದಿನ ತಿಂಗಳು","पिछला महीना"), onclick: () => { month--; if (month < 0) { month = 11; year--; } selected = null; draw(); } }, "←"),
+      h("h3", null, new Date(Date.UTC(year, month, 1)).toLocaleString(locale, { month: "long", year: "numeric", timeZone: "UTC" })),
+      h("button", { class: "icon-btn", type: "button", "aria-label": ds("Next month","ಮುಂದಿನ ತಿಂಗಳು","अगला महीना"), onclick: () => { month++; if (month > 11) { month = 0; year++; } selected = null; draw(); } }, "→")));
     const grid = h("div", { class: "cal-grid", role: "grid" });
-    DAYS.forEach((d) => grid.append(h("div", { class: "cal-dow", role: "columnheader" }, d.slice(0, 3))));
+    DAYS.forEach((_,i) => grid.append(h("div", { class: "cal-dow", role: "columnheader" }, new Date(Date.UTC(2026,0,4+i)).toLocaleString(locale,{weekday:"short",timeZone:"UTC"}))));
     for (let i = 0; i < first; i++) grid.append(h("div", { class: "cal-cell blank" }));
     for (let d = 1; d <= days; d++) {
       const its = itemsFor(year, month, d), isToday = year === wall.getUTCFullYear() && month === wall.getUTCMonth() && d === wall.getUTCDate();
