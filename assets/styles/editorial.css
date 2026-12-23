@@ -840,3 +840,5 @@ main [data-copy-align="justify"] :is(.cms-copy,p,blockquote,.lead){margin-inline
 #site-header .san-menu #main-nav .menu a{font-size:1rem;line-height:1.45;white-space:normal;overflow-wrap:anywhere}
 #main .facts[hidden]{display:none!important}
 #main .fact :is(b,span){overflow-wrap:anywhere}
+
+html[data-theme] body #main .year-banner .yb-title{color:var(--color-text,#f4f6f9);overflow-wrap:anywhere}

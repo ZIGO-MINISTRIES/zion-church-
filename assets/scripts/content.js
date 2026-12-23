@@ -397,7 +397,7 @@ const HUB = {
   about: [
     { title: "Our story", page: "about", slugs: ["pastor", "church-testimony", "vision", "mission", "zion-today"] },
     { title: "Faith and leadership", page: "about", slugs: ["statement-of-faith", "team", "accountability"] },
-    { title: "Church life", page: "about", slugs: ["membership", "sunday-services", "community", "discipleship", "evangelism", "giving"] }
+    { title: "Church life", page: "about", slugs: ["membership", "community", "discipleship", "evangelism", "giving"] }
   ],
   visit: [
     { title: "Plan your visit", page: "visit", slugs: ["plan-visit", "what-to-expect", "request-visit"] },

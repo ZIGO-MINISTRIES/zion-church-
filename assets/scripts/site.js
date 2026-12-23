@@ -16,6 +16,7 @@ const Site=(()=>{
    Object.assign(CONFIG,{churchName:d.church,phones:d.phones,email:d.email,whatsapp:d.whatsapp,yearTheme:d.theme});
    Object.assign(CONFIG.social,d.social,{whatsapp:"https://wa.me/"+d.whatsapp,instagram:""});
    CONFIG.live.youtubeChannelId=d.channel;
+   D.verseOptions=d.verseOptions||{};
    D.readings=d.readings?.map(item=>[localize(item.text),localize(item.reference)])||[];
    D.schedule=d.schedule;const order=d.locationOrder||Object.keys(d.locations);
    D.locations=Object.fromEntries(order.filter(k=>d.locations[k]).map(k=>[k,d.locations[k]]));

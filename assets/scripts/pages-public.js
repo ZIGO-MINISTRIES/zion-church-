@@ -109,7 +109,7 @@ function welcomePage() {
 function homePage() {
   const yt = CONFIG.yearTheme;
   /* verse card */
-  const readings=D.readings?.length?D.readings:DAILY_VERSES;
+  const readings=!D.verseOptions?.daily&&D.readings?.length?D.readings:DAILY_VERSES;
   let vi = 0;
   const vt = h("blockquote"), vr = h("figcaption");
   const showVerse = (i) => {
@@ -121,6 +121,14 @@ function homePage() {
   const verse = h("figure", { class: "verse card", "aria-live": "polite" }, h("span", { class: "eyebrow" }, t("verse.kicker")), vt, vr,
     h("div", { class: "verse-nav" }, h("button", { class: "icon-btn", type: "button", "aria-label": "Previous verse", onclick: () => showVerse(vi - 1) }, "←"), h("button", { class: "icon-btn", type: "button", "aria-label": "Next verse", onclick: () => showVerse(vi + 1) }, "→")));
 
+  if(D.verseOptions?.rotate){
+    let paused=false;
+    const toggle=h("button",{type:"button",class:"btn sm ghost",onclick:()=>{paused=!paused;toggle.textContent=paused?"Resume verses":"Pause verses";toggle.setAttribute("aria-pressed",String(paused))}},"Pause verses");
+    toggle.setAttribute("aria-pressed","false");verse.querySelector(".verse-nav").append(toggle);
+    const motion=matchMedia("(prefers-reduced-motion: reduce)");
+    const rotate=setInterval(()=>{if(!paused&&!motion.matches&&!document.hidden&&!verse.matches(":hover,:focus-within")){verse.setAttribute("aria-live","off");showVerse(vi+1);verse.setAttribute("aria-live","polite")}},30000);
+    onLeave(()=>clearInterval(rotate));
+  }
   const hero = h("section", { class: "hero" }, h("div", { class: "container hero-grid" },
     h("div", null, h("span", { class: "eyebrow" }, "ZIGO MINISTRIES · BENGALURU"), h("h1", { html: t("hero.h1") }), h("p", { class: "lead" }, t("hero.p")),
       h("div", { class: "cta-row" }, h("a", { class: "btn primary lg", href: "#visit" }, t("hero.visit"), icon("arrow", 18)), h("a", { class: "btn ghost lg", href: "#watch/live" }, icon("video", 18), t("nav.live")))),
@@ -356,8 +364,7 @@ function studyLinks(){
 }
 function prayerNavigation(tabs,active){
   if(studyIds.includes(active))return h("a",{class:"crumb",href:"#gatherings"},"← "+serviceTitle());
-  return h("nav",{class:"cta-row prayer-navigation","aria-label":t("nav.prayer")},
-    tabs.filter(x=>!studyIds.includes(x.id)&&x.id!==active).map(x=>h("a",{class:"btn ghost",href:"#pray/"+x.id},x.label)));
+  return null;
 }
 function prayPage(sub) {
   const tabs=prayTabs();

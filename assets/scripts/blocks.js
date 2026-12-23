@@ -296,8 +296,13 @@ function calendarWidget(filterFn,publicEvents,onRefresh,{openGallery=false}={}) 
     if (!its.length) detail.append(h("p", { class: "muted" }, "Nothing scheduled."));
     its.forEach((x) => detail.append(h("div", { class: "list-row" }, h("div", null, h("b", null, x.title), h("small", null, x.place)), h("span", { class: "accent" }, x.time))));
     box.append(detail);
-    const browse=dsButton(full,()=>fullGallery(photos,full));
-    browse.id="events-gallery";box.append(browse);
+    const matching=events.filter(e=>its.some(x=>x.kind==="event"&&x.id===e.id));
+    if(matching.some(e=>photos.some(p=>p.event?.id===e.id))){
+      const browse=dsButton(ds("Photos for this date","ಈ ದಿನದ ಚಿತ್ರಗಳು","इस तारीख की तस्वीरें"),()=>openDay(matching,box.querySelector(".cal-cell.sel")||box.querySelector(".cal-cell.today")||browse));
+      browse.id="events-gallery";detail.append(browse);
+    }else if(its.length){
+      detail.append(h("p",{class:"muted"},ds("No photos have been published for this date.","ಈ ದಿನದ ಚಿತ್ರಗಳನ್ನು ಪ್ರಕಟಿಸಲಾಗಿಲ್ಲ.","इस तारीख के लिए तस्वीरें प्रकाशित नहीं हुई हैं।")));
+    }
     box.append(h("div", { class: "legend" }, h("span", null, h("i", { class: "dot service" }), "Service"), h("span", null, h("i", { class: "dot online" }), "Online"), h("span", null, h("i", { class: "dot event" }), "Event")));
   }
   draw(); load(true);

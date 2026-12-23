@@ -11,7 +11,7 @@ function buildNav() {
     { id: "home", label: t("nav.home"), href: "#home", mobileOnly: false },
     { id: "about", label: t("nav.about"), href: "#about", cols:true, items:[
       {href:"#about",label:t("nav.about")},
-      ...HUB.about.flatMap(g=>g.slugs.map(slug=>{
+      ...HUB.about.flatMap(g=>g.slugs.filter(slug=>slug!=="sunday-services").map(slug=>{
         const entry=hubItem(g.page,slug);
         return entry && {href:"#"+g.page+"/"+slug,label:itemTitle(entry)};
       }))
@@ -130,7 +130,7 @@ function parseHash(hash=location.hash) {
     "connect/get-connected":"contact", "connect/church-forms":"contact/forms",
     "connect/life-groups":"ministries/andrews", "visit/membership-enquiry":"about/membership",
     "pray/weekly":"gatherings/weekly", "events/weekly":"gatherings/weekly", "pray/answered":"pray/testimonies", "pray/counselling":"pray/pastor", "pray/wall":"pray/request", "home/services":"gatherings", "home/wall":"pray/request",
-    "about/mandate":"about/mission", "about/governance":"about", "about/build-to-impact":"about"
+    "about/sunday-services":"gatherings", "about/mandate":"about/mission", "about/governance":"about", "about/build-to-impact":"about"
   }[page + "/" + sub];
   if (moved) [page, sub=""] = moved.split("/");
   return { page, sub, rest };
