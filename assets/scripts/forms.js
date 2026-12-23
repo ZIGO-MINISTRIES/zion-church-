@@ -60,8 +60,11 @@ function buildField(d, value, opts) {
     pick.addEventListener("change", async () => {
       if (!pick.files[0]) return;
       btn.disabled = true;
-      try { control.value = await DB.upload(pick.files[0], d.k); toast("File uploaded", "ok"); } catch (e) { toast(e.message || "Upload failed", "bad"); }
-      btn.disabled = false;
+      btn.setAttribute("aria-busy","true");
+      const error=h("small",{role:"alert",class:"bad-text"});
+      btn.parentElement.querySelector("[role=alert]")?.remove();
+      try { control.value = await DB.upload(pick.files[0], d.k); toast("File uploaded", "ok"); } catch (e) { error.textContent=e.message||"Upload failed. Choose a different file.";btn.after(error) }
+      finally{btn.removeAttribute("aria-busy");btn.disabled=false;pick.value=""}
     });
     kids.push(h("div", { class: "upload-row" }, btn, pick));
   }
@@ -82,7 +85,11 @@ function buildForm(fields, values, o) {
       const v = f.get();
       const bad = d.req && (v === "" || v === null || v === undefined || v === false && d.t !== "bool");
       f.wrap.classList.toggle("invalid", !!bad);
-      if (bad) ok = false;
+      if(bad)ok=false;
+      f.control?.setAttribute("aria-invalid",String(Boolean(bad)));
+      const msg=f.wrap.querySelector(".field-error");
+      if(!bad)msg?.remove();
+      else if(!msg)f.wrap.append(h("small",{class:"field-error bad-text",role:"alert"},"Please complete this field."));
     });
     return ok;
   };
@@ -209,13 +216,18 @@ function crud(key, o) {
       cols.some(c=>c.t==="ref"&&String((refMap[c.ref]||{})[r[c.k]]||"").toLowerCase().includes(query))));
     return key==="membership_records"?result.sort((a,b)=>String(a[order.value]||"").localeCompare(String(b[order.value]||""),undefined,{numeric:true})):result;
   };
+  let page=0,previousQuery="";
   function draw() {
     const list = filtered();
+    const signature=query+"|"+statusPick+"|"+order.value;
+    if(signature!==previousQuery)page=0;
+    previousQuery=signature;
+    page=Math.min(page,Math.max(0,Math.ceil(list.length/20)-1));
     count.textContent = list.length + " of " + rows.length;
     clear(wrap);
     if (!list.length) { wrap.append(h("div", { class: "empty" }, h("p", null, rows.length ? "Nothing matches your search." : "Nothing here yet."))); return; }
     const head = h("tr", null, cols.map((c) => h("th", { scope: "col" }, c.l)), h("th", { scope: "col", class: "actions-col" }, "Actions"));
-    const body = list.map((r) => {
+    const body = list.slice(page*20,page*20+20).map((r) => {
       const acts = h("td", { class: "actions-col" });
       (o.actions || []).forEach((a) => { if (!a.show || a.show(r)) acts.append(h("button", { class: "btn soft sm", type: "button", onclick: async () => { try { await a.fn(r, load); } catch (e) { toast(e.message || "Failed", "bad"); } } }, a.label)); });
       if (canEdit(r)) acts.append(h("button", { class: "icon-btn", type: "button", "aria-label": "Edit", title: "Edit", onclick: () => openForm(r) }, icon("edit", 16)));
@@ -223,6 +235,10 @@ function crud(key, o) {
       return h("tr", null, cols.map((c) => h("td", { "data-label": c.l }, cellValue(c, r[c.k], refMap))), acts);
     });
     wrap.append(h("table", { class: "tbl" }, h("thead", null, head), h("tbody", null, body)));
+    if(list.length>20)wrap.append(h("div",{class:"desk-row"},
+      h("button",{type:"button",class:"btn ghost",disabled:page===0,onclick:()=>{page--;draw()}},"Previous"),
+      h("span",{"aria-live":"polite"},"Page "+(page+1)+" of "+Math.ceil(list.length/20)),
+      h("button",{type:"button",class:"btn ghost",disabled:(page+1)*20>=list.length,onclick:()=>{page++;draw()}},"Next")));
   }
     async function del(r) {     if (!canDelete(r)) {       toast("You do not have permission to delete this record.", "bad");       return;     }
     if (!(await confirmBox("Delete this " + res.singular.toLowerCase() + "? This cannot be undone."))) return;
@@ -239,13 +255,18 @@ function crud(key, o) {
     const fields = res.fields.filter((d) => !(o.hideFields || []).includes(d.k) && !(d.hidden && (hiddenDefaults[d.k] !== undefined || row)))
       .filter((d) => !(d.hidden && !row && hiddenDefaults[d.k] === undefined && false))
       .map((d) => Object.assign({}, d, { readonly: d.readonly || (d.adminOnly && DB.role() !== "admin") }));
-    const visible = fields.filter((d) => !d.hidden);
+    const visible = fields.filter((d) => !d.hidden).sort((a,b)=>Number(!!b.req)-Number(!!a.req));
     const form = buildForm(visible, row || hiddenDefaults);
+    const optional=[...form.el.children].filter((el,i)=>!visible[i].req&&!["is_public","is_published","status","starts_at","description","body","location","email","phone","speaker","notes_text","notes_url","preached_on","video_url","capacity","poster_url"].includes(visible[i].k));
+    if(optional.length>=3){
+     const more=h("details",{class:"full",open:!!row},h("summary",null,"Additional details"),h("div",{class:"form-grid"},optional));form.el.append(more)
+    }
     const err = h("p", { class: "note bad-text", role: "alert" });
     const save = h("button", { class: "btn primary", type: "submit" }, row ? "Save changes" : "Add " + res.singular.toLowerCase());
     const m = modal({ canClose: () => !saving, title: (row ? "Edit " : "Add ") + res.singular.toLowerCase(), wide: visible.length > 6, body: h("form", { novalidate: true, onsubmit: async (e) => {
       e.preventDefault(); if (saving) return; err.textContent = "";
       if (DB.user?.id !== actor || !DB.accountAccess?.access_allowed) { err.textContent = "Session changed. Reopen the form."; return; }
+      if(form.el.querySelector(".upload-row [aria-busy=true]")){err.textContent="Wait for the upload to finish.";return}
       if (!form.validate()) { err.textContent = "Please fill in the highlighted fields."; return; }
       const vals = Object.assign({}, hiddenDefaults, form.values());
       if(key==="membership_records")for(const k of ["member_no","dob","anniversary","joined_on"])if(!vals[k])vals[k]=null;
@@ -267,6 +288,7 @@ function crud(key, o) {
       draw();
     } catch (e) { console.error(e); clear(wrap); wrap.append(h("div", { class: "empty" }, h("p", { class: "bad-text" }, "Could not load this list. " + (e.message || "")))); }
   }
+  if(canAdd&&parseHash().page==="admin"&&parseHash().rest[0]==="new"&&["announcements","events","membership_records"].includes(key))queueMicrotask(()=>{if(root.isConnected)openForm(null)});
   root.reload = load;
   load();
   return root;

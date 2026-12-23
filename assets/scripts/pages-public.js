@@ -108,12 +108,13 @@ function welcomePage() {
 function homePage() {
   const yt = CONFIG.yearTheme;
   /* verse card */
+  const readings=D.readings?.length?D.readings:DAILY_VERSES;
   let vi = 0;
   const vt = h("blockquote"), vr = h("figcaption");
   const showVerse = (i) => {
-    vi = (i + DAILY_VERSES.length) % DAILY_VERSES.length;
-    vt.textContent = "“" + DAILY_VERSES[vi][0] + "”";
-    vr.textContent = DAILY_VERSES[vi][1] + " · KJV";
+    vi = (i + readings.length) % readings.length;
+    vt.textContent = "“" + readings[vi][0] + "”";
+    vr.textContent = readings[vi][1] + (readings===DAILY_VERSES?" · KJV":"");
   };
   /* Manual verse navigation avoids unexpected reading interruptions. */
   const verse = h("figure", { class: "verse card", "aria-live": "polite" }, h("span", { class: "eyebrow" }, t("verse.kicker")), vt, vr,
@@ -131,7 +132,7 @@ function homePage() {
     const number = Math.floor((Date.now()+19800000)/86400000);
     if (lastDay === number) return;
     lastDay = number;
-    showVerse(2*number);
+    showVerse((readings===DAILY_VERSES?2:1)*number);
   }
   refreshReading();
   const clock = setInterval(refreshReading,60000);

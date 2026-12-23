@@ -480,6 +480,16 @@ function landingPage(root){
     h("a",{class:"btn primary",href:"#visit/plan-visit"},tr("New here","ಹೊಸಬರೇ","पहली बार आए हैं"),icon("arrow",18)),
     h("a",{class:"btn ghost",href:"#home"},tr("Go to home page","ಮುಖಪುಟಕ್ಕೆ ಹೋಗಿ","होम पेज पर जाएँ"),icon("arrow",18)));
   const guide=h("p",null,tr("Plan your first visit, or explore worship, events and prayer on the home page.","ನಿಮ್ಮ ಮೊದಲ ಭೇಟಿಯನ್ನು ಯೋಜಿಸಿ ಅಥವಾ ಮುಖಪುಟದಲ್ಲಿ ಆರಾಧನೆ, ಕಾರ್ಯಕ್ರಮಗಳು ಮತ್ತು ಪ್ರಾರ್ಥನೆಯನ್ನು ಅನ್ವೇಷಿಸಿ.","अपनी पहली यात्रा की योजना बनाएँ या होम पेज पर आराधना, कार्यक्रम और प्रार्थना देखें।"));
+  const copy=intro?.querySelector("p.lead"),cta=intro?.querySelector(".welcome-actions a");
+  if(copy?.dataset.customIntro)guide.textContent=copy.textContent;
+  if(cta){
+   if(cta.textContent.trim()!==t("welcome.new").trim())choices.firstChild.replaceChildren(cta.textContent,icon("arrow",18));
+   if(cta.getAttribute("href")!=="#home")choices.firstChild.href=cta.href;
+  }
+  if(Site.frame){
+   if(copy?.dataset.editField)guide.dataset.editField=copy.dataset.editField;
+   if(cta?.dataset.editField)choices.firstChild.dataset.editField=cta.dataset.editField;
+  }
   const heading=intro?.querySelector("h1")||h("h1",null,CONFIG.churchName);
   heading.querySelectorAll("br").forEach(br=>br.before(" "));
   const photo=intro?.style.getPropertyValue("--welcome-image");

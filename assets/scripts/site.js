@@ -16,6 +16,7 @@ const Site=(()=>{
    Object.assign(CONFIG,{churchName:d.church,phones:d.phones,email:d.email,whatsapp:d.whatsapp,yearTheme:d.theme});
    Object.assign(CONFIG.social,d.social,{whatsapp:"https://wa.me/"+d.whatsapp,instagram:""});
    CONFIG.live.youtubeChannelId=d.channel;
+   D.readings=d.readings?.map(item=>[localize(item.text),localize(item.reference)])||[];
    D.schedule=d.schedule;const order=d.locationOrder||Object.keys(d.locations);
    D.locations=Object.fromEntries(order.filter(k=>d.locations[k]).map(k=>[k,d.locations[k]]));
    D.churchList=Object.values(D.locations).map(x=>x.place);
@@ -102,7 +103,26 @@ const Site=(()=>{
    if(title)text.append(h(b.type==="Hero"?"h1":"h2",null,title));
    if(["Scripture","Testimonial"].includes(b.type))text.append(h("blockquote",null,body));
    else if(["Columns","Bento","Feature"].includes(b.type))text.append(h("div",{class:"cms-columns"},body.split("\n").filter(Boolean).map(x=>h("article",null,x))));
-   else if(b.type==="Rich")body.split("\n").forEach(s=>text.append(h("p",null,s.split("**").map((x,i)=>i%2?h("strong",null,x):x))));
+   else if(b.type==="Rich"){
+    let group=null;
+    for(let line of body.split("\n")){
+     const list=/^- /.test(line)?"ul":/^\d+\. /.test(line)?"ol":"";
+     const lineNode=h(list?"li":line.startsWith("## ")?"h3":"p");
+     if(list){
+      if(group?.localName!==list){group=h(list);text.append(group)}
+      group.append(lineNode);
+     }else{group=null;text.append(lineNode)}
+     line=line.replace(/^(?:## |- |\d+\. )/,"");
+     for(const word of line.split(/(\*\*[^*]+\*\*|_[^_]+_|~[^~]+~|\[[^\]]+\]\(#[a-z0-9/-]+\))/g)){
+       const link=/^\[([^\]]+)\]\((#[a-z0-9/-]+)\)$/.exec(word);
+       if(link&&!/^#(?:admin|login|portal|register|reset-password)(?:\/|$)/.test(link[2]))lineNode.append(h("a",{href:link[2]},link[1]));
+       else if(/^\*\*[^*]+\*\*$/.test(word))lineNode.append(h("strong",null,word.slice(2,-2)));
+       else if(/^_[^_]+_$/.test(word))lineNode.append(h("em",null,word.slice(1,-1)));
+       else if(/^~[^~]+~$/.test(word))lineNode.append(h("u",null,word.slice(1,-1)));
+       else lineNode.append(word)
+     }
+    }
+   }
    else if(body)text.append(h("p",null,body));
    if(b.type==="Contact")CONFIG.phones.forEach(p=>text.append(h("a",{class:"btn ghost",href:"tel:"+p},p)));
    if(b.type==="Schedule")text.append(h("a",{class:"btn soft",href:"#gatherings/weekly"},t("weekly.title")));
@@ -125,12 +145,14 @@ const Site=(()=>{
     const container=grouped||custom?wrap:main;
     const parts=[];
     for(const b of d.blocks){
-      if(b.type!=="Native"){const el=block(b);if(el)parts.push(el);continue}
+      if(b.type!=="Native"){const el=block(b);if(el){if(frame)el.dataset.piece=d.blocks.indexOf(b);parts.push(el)}continue}
       const el=sections[b.index]?.[1];if(!el)continue;
       if(b.hidden){el.remove();continue}
       const inputs=SiteFields.fields(el,key);
       inputs.forEach(({node,label,value},i)=>{
         const f=b.fields[i];if(!f||f.label!==label)return;
+        if(key==="welcome"&&label==="Paragraph"&&f.value[language()]&&f.value[language()].trim()!==t("welcome.p").trim())node.dataset.customIntro="true";
+        if(frame)node.dataset.editField=d.blocks.indexOf(b)+":"+i;
         const v=localize(f.value);
         // Preserve explicit editor changes, but let renamed native pages replace their old defaults.
         if(node.matches("h1")&&(

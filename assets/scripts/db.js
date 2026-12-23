@@ -85,7 +85,7 @@ autoRefreshToken:!CONFIG.staticPublic&&!Site.frame,detectSessionInUrl:false
    const columns = table === "ministries"
   ? "id,slug,name,description,leader_name,meeting_info,active,created_at,gender_eligibility"
   : table === "cell_groups" ? "id,name,area,landmark,meeting_day,meeting_time,is_public,active,created_at" : "*";
-let q = sb.from(table).select(table==="media_items" && o.albumIndex ? "id,title,url,kind,is_published" : columns); if(table==="media_items" && o.legacyGallery) q=q.not("url","like","%#events/gallery/%"); if(table==="media_items" && o.albumIndex) q=q.like("url","%#events/gallery/%");
+let q = sb.from(table).select(o.summaryOnly&&["requests","testimonies"].includes(table)?"id":table==="media_items" && o.albumIndex ? "id,title,url,kind,is_published" : columns); if(table==="media_items" && o.legacyGallery) q=q.not("url","like","%#events/gallery/%"); if(table==="media_items" && o.albumIndex) q=q.like("url","%#events/gallery/%");
     Object.entries(o.filter || {}).forEach(([k, v]) => { q = Array.isArray(v) ? q.in(k, v) : v === null ? q.is(k, null) : q.eq(k, v); });
     if (o.search && o.search.q) {
       const s = o.search.q.replace(/[,()%*]/g, " ").trim();

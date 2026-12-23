@@ -164,6 +164,7 @@ function photoViewer(list,index,container){
    pane.append(container?h("button",{type:"button",class:"album-zoom",onclick:()=>photoViewer(list.filter(x=>x.src),list.slice(0,index).filter(x=>x.src).length)},image):image);
    if(p.caption&&p.caption!==e?.title)pane.append(h("span",null,p.caption));
   }
+  if(/^https:\/\/(?:(?:www\.)?youtube\.com\/watch\?v=|youtu\.be\/)[\w-]{11}$/.test(p.video||""))pane.append(h("a",{href:p.video,target:"_blank",rel:"noopener noreferrer"},ds("Watch event video","ಕಾರ್ಯಕ್ರಮದ ವೀಡಿಯೊ ನೋಡಿ","कार्यक्रम का वीडियो देखें")));
   if(container&&e?.description)pane.append(h("p",null,e.description.slice(0,180)));
   if(container&&e&&Date.parse(e.starts_at)>Date.now()-3600000)pane.append(h("a",{href:"#events/register/"+encodeURIComponent(e.id)},ds("Register","ನೋಂದಾಯಿಸಿ","पंजीकरण")));
  }
