@@ -325,8 +325,7 @@ function renderBlocks(root, blocks, ctx) {
       card.append(ctaBtn(s.join ? { label: t("g.join"), href: s.join } : { label: t("g.link"), wa: "Hello Zion Miracle Harvest Church, please share the online link for " + I18N.T[s.nameKey][0] + "." }));
       root.append(card);
     } else if (b.zion) {
-      const facts = [[Object.keys(D.locations).length, t("contact.locations")], [onsite().length, t("zt.svc")], [4, t("zt.lang")], [D.ministries.length, t("nav.ministries")], [D.schedule.filter((s) => s.online).length, t("zt.onl")]];
-      root.append(h("div", { class: "facts" }, facts.map(([n, l]) => h("div", { class: "fact" }, h("b", null, n), h("span", null, l)))));
+      root.append(zionSnapshot());
     } else if (b.pastor) {
       const p = PROFILE.pastor;
       if (!p.name && !p.message && !p.testimony) { root.append(pendingNote(Q("Our pastor's message and personal testimony will be shared here soon.", "ನಮ್ಮ ಪಾಸ್ಟರ್ ಅವರ ಸಂದೇಶ ಮತ್ತು ವೈಯಕ್ತಿಕ ಸಾಕ್ಷಿಯನ್ನು ಶೀಘ್ರದಲ್ಲೇ ಇಲ್ಲಿ ಹಂಚಿಕೊಳ್ಳಲಾಗುವುದು.", "எங்கள் போதகரின் செய்தியும் தனிப்பட்ட சாட்சியும் விரைவில் இங்கே பகிரப்படும்.", "ഞങ്ങളുടെ പാസ്റ്ററുടെ സന്ദേശവും വ്യക്തിപരമായ സാക്ഷ്യവും ഉടൻ ഇവിടെ പങ്കുവെക്കും."))); return; }
@@ -380,6 +379,26 @@ function hubPage(key) {
   return root;
 }
 
+function zionDefaults(){
+  return [[Object.keys(D.locations).length,t("contact.locations")],[onsite().length,t("zt.svc")],
+    [4,t("zt.lang")],[D.ministries.length,t("nav.ministries")],[D.schedule.filter(s=>s.online).length,t("zt.onl")]];
+}
+function zionRows(){
+  return zionDefaults().map((_,source)=>({source,number:"",labels:["","",""],hidden:false,size:32}))
+}
+function zionSnapshot(rows=zionRows()){
+  const defaults=zionDefaults(),locale=I18N.langs.indexOf(lang);
+  const box=h("div",{class:"facts","data-zion":""});
+  rows.forEach((r,i)=>{
+    if(r.hidden)return;
+    const [n,label]=defaults[r.source]||["",""];
+    const amount=h("b",null,r.number||String(n));
+    if(r.size!==32&&Number.isInteger(r.size)&&r.size>=16&&r.size<=64)amount.style.setProperty("font-size",r.size+"px","important");
+    const caption=r.labels[locale]||r.labels[0]||label;
+    box.append(h("div",{class:"fact","data-fact":i},amount,h("span",null,caption)));
+  });
+  box.hidden=!box.children.length;return box
+}
 function sectionPage(page, sub) {
   const key = hubKeyOf(page), cfg = CONTENT[page];
   const idx = cfg.items.findIndex((i) => i.slug === sub);

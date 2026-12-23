@@ -2,7 +2,7 @@
 @font-face{font-family:Poppins;font-style:normal;font-weight:500;font-display:swap;src:url('../fonts/poppins-500.woff2') format('woff2')}
 @font-face{font-family:Poppins;font-style:normal;font-weight:600;font-display:swap;src:url('../fonts/poppins-600.woff2') format('woff2')}
 @font-face{font-family:Poppins;font-style:normal;font-weight:700;font-display:swap;src:url('../fonts/poppins-700.woff2') format('woff2')}
-/* ZIGO · visual review */
+/* ZIGO Â· visual review */
 :root{
  --ivory:#faf8f4;--pine:#172f2b;--forest:#294c43;--sage:#e0ebe3;--gold:#c4a36a;
  --bg:var(--ivory);--ink:#263b38;--muted:#485c58;--surface:white;--line:#dadfd8;--line-2:#92a8a0;
@@ -263,7 +263,7 @@ body:has(#main:not([data-page=admin])){background:var(--ivory);color:var(--grove
 #main .od-watch .split> :last-child{border-radius:120px 4px 4px;overflow:hidden}
 #main .home-story .od-life{align-items:start}
 #main .od-life .od-paths>a{display:block;font:400 clamp(24px,2.2vw,42px) var(--display);border-top:1px solid #92a398;padding:20px 0;text-decoration:none;position:relative;padding-right:32px}
-#main .od-paths>a:after{content:"↗";position:absolute;right:0;top:21px}
+#main .od-paths>a:after{content:"â†—";position:absolute;right:0;top:21px}
 #main .od-paths h3{font:inherit;color:inherit;margin:0}
 #main .od-paths p{margin:6px 0 0;color:#485e55;font-family:Arial,sans-serif}
 #main .home-story .od-events{background:var(--plum);color:white}
@@ -812,3 +812,31 @@ html[data-theme] body :is(#main,#site-header,#site-footer,section,div,article,de
  .ve-lift{transition:translate .2s ease}
  .ve-lift:hover{translate:0 -3px}
 }
+
+/* CMS typography and fluid section dimensions */
+@font-face{font-family:Rounded;src:url(../fonts/nunito.woff2) format('woff2');font-weight:200 1000;font-display:swap}
+main .cms-piece :is(p,blockquote,figcaption),main .way-card p{white-space:pre-line;overflow-wrap:anywhere}
+main .cms-rich .cms-copy p:empty{min-height:1em}
+[data-copy-width]{box-sizing:border-box;width:min(var(--copy-width),100%)!important;margin-inline:auto!important}
+[data-copy-height]{min-height:var(--copy-height)!important;height:auto!important}
+@media(max-width:640px){[data-copy-width]{width:100%!important}}
+html body #main [data-copy-bold] :is(h1,h2,h3,h4,h5,h6,p,li,summary,blockquote,figcaption,.lead,.cms-columns article),.style-sample[data-copy-bold]>*{font-weight:700!important}
+html body #main [data-copy-italic] :is(h1,h2,h3,h4,h5,h6,p,li,summary,blockquote,figcaption,.lead,.cms-columns article),.style-sample[data-copy-italic]>*{font-style:italic!important}
+html body #main [data-copy-round] :is(h1,h2,h3,h4,h5,h6,p,li,summary,blockquote,figcaption,.lead,.cms-columns article),.style-sample[data-copy-round]>*{font-family:Rounded,Poppins,sans-serif!important}
+html body #main [data-copy-align="left"] :is(h1,h2,h3,h4,h5,h6,p,li,summary,blockquote,figcaption,.lead,.cms-columns article),.style-sample[data-copy-align="left"]>*{text-align:left!important}
+main [data-copy-align="left"] :is(.cms-copy,p,blockquote,.lead){margin-inline:0 auto!important}
+html body #main [data-copy-align="center"] :is(h1,h2,h3,h4,h5,h6,p,li,summary,blockquote,figcaption,.lead,.cms-columns article),.style-sample[data-copy-align="center"]>*{text-align:center!important}
+main [data-copy-align="center"] :is(.cms-copy,p,blockquote,.lead){margin-inline:auto!important}
+html body #main [data-copy-align="right"] :is(h1,h2,h3,h4,h5,h6,p,li,summary,blockquote,figcaption,.lead,.cms-columns article),.style-sample[data-copy-align="right"]>*{text-align:right!important}
+main [data-copy-align="right"] :is(.cms-copy,p,blockquote,.lead){margin-inline:auto 0!important}
+html body #main [data-copy-align="justify"] :is(h1,h2,h3,h4,h5,h6,p,li,summary,blockquote,figcaption,.lead,.cms-columns article),.style-sample[data-copy-align="justify"]>*{text-align:justify!important}
+main [data-copy-align="justify"] :is(.cms-copy,p,blockquote,.lead){margin-inline:0 auto!important}
+
+/* The dialog owns disclosure, including on hover-capable touch laptops. */
+#site-header #main-nav .has-menu:not(.open)>.menu{display:none!important}
+#site-header .san-menu #main-nav .has-menu.open>.menu{display:grid!important;position:static;inset:auto;min-width:0;max-width:100%;width:100%;margin:0;column-count:auto;box-sizing:border-box;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:4px}
+#site-header .san-menu #main-nav .menu::before{display:none}
+#site-header .san-menu #main-nav .menu li{min-width:0}
+#site-header .san-menu #main-nav .menu a{font-size:1rem;line-height:1.45;white-space:normal;overflow-wrap:anywhere}
+#main .facts[hidden]{display:none!important}
+#main .fact :is(b,span){overflow-wrap:anywhere}
