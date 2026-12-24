@@ -288,12 +288,15 @@ const VisualMap=(()=>{
      if((el.closest(restricted)&&!el.matches(".player-label,.contact-direct h2,.contact-direct h3,.od-story a,.od-invite h2,.od-invite h3"))||el.closest("form")&&!el.matches("label,legend,form h2,form h3")||el.matches("[type=submit],.way-mark,.way-arrow"))continue;
      if(el.closest(".way-card")&&["about","ministries","visit"].includes(key))continue;
      const photo=el.tagName==="IMG";
-     if(photo&&!/^(?:assets\/media\/|\/content\/image\/[a-f0-9]{32}$)/.test(el.getAttribute("src")||""))continue;
+     const imageSource=photo?el.getAttribute("src")||"":"";
+     const nativeImage=photo&&Boolean(el._nativeId);
+     const hydratedNative=nativeImage&&/^(?:data:image\/webp;base64,|blob:)/.test(imageSource);
+     if(photo&&!hydratedNative&&!/^(?:assets\/media\/|\/content\/image\/[a-f0-9]{32}$)/.test(imageSource))continue;
      const text=[...el.childNodes].find(n=>n.nodeType===3&&/[\p{L}\p{N}]/u.test(n.data));
-     const from=photo?el.getAttribute("src"):text?.data.trim();
+     const from=photo?(hydratedNative?el._nativeId:imageSource):text?.data.trim();
      if(!from||from.length>48000)continue;
      if(/^\d+$/.test(from)&&(!el.matches("p,b,strong,span,dd")||el.closest("button,time,.cal,.facts,.countdown,.san-countdown")))continue;
-     if(/^[+\d: ]+$/.test(from)&&!/^[0-9]+$/.test(from))continue;
+     if(!photo&&/^[+\d: ]+$/.test(from)&&!/^[0-9]+$/.test(from))continue;
      const a=el.closest("a"),url=a?.getAttribute("href")||"";
      if(/^(?:mailto|tel):|wa\.me|maps\.|^#(?:admin|login|portal|register|reset-password)/i.test(url))continue;
      const sig=fingerprint(el._nativeId||[el.tagName,el.parentElement.tagName,from,url].join("|"));
