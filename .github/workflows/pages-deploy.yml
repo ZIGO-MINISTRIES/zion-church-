@@ -1,0 +1,48 @@
+name: Deploy verified GitHub Pages release
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: zigo-pages
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 .github/scripts/seo_gate.py --directory .
+      - name: Stage public files
+        run: |
+          mkdir public
+          cp -r assets public/
+          cp index.html robots.txt sitemap.xml .nojekyll CNAME public/
+          python3 .github/scripts/seo_gate.py --directory public
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+  deploy:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - name: Publish validated files
+        id: publish
+        uses: actions/deploy-pages@v4
+  live-check:
+    needs: deploy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 .github/scripts/seo_gate.py
