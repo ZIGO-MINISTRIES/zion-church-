@@ -155,7 +155,7 @@ function photoViewer(list,index,container){
  const pane=h("div",{class:"album-slide","aria-live":"polite"});
  const body=h("div",{class:"album-view"},pane);
  if(container)container.replaceChildren(body);
- const parent=container?.parentElement||dsDialog(ds("Photos","ಚಿತ್ರಗಳು","तस्वीरें"),body,"event-day album-large");
+ const parent=container?.closest("[role=dialog]")||dsDialog(ds("Photos","ಚಿತ್ರಗಳು","तस्वीरें"),body,"event-day album-large");
  function draw(){
   const p=list[index],e=p.event;
   clear(pane);
@@ -171,12 +171,13 @@ function photoViewer(list,index,container){
   if(container&&e&&!e.prayerProgram&&Date.parse(e.starts_at)>Date.now()-3600000)pane.append(h("a",{href:"#events/register/"+encodeURIComponent(e.id)},ds("Register","ನೋಂದಾಯಿಸಿ","पंजीकरण")));
  }
  draw();
+ if(container)container.onkeydown=null;
  if(list.length<2)return;
  const counter=h("span",null,(index+1)+" / "+list.length);
  function step(by){index=(index+by+list.length)%list.length;counter.textContent=(index+1)+" / "+list.length;draw()}
  function arrow(label,by,name){const b=dsButton(label,()=>step(by),"icon-btn");b.setAttribute("aria-label",name);return b}
  body.prepend(h("div",{class:"album-controls"},arrow("←",-1,ds("Previous","ಹಿಂದಿನ","पिछला")),counter,arrow("→",1,ds("Next","ಮುಂದಿನ","अगला"))));
- parent.addEventListener("keydown",ev=>{if(["ArrowLeft","ArrowRight"].includes(ev.key)){ev.preventDefault();step(ev.key==="ArrowLeft"?-1:1)}});
+ (container||parent).onkeydown=ev=>{if(["ArrowLeft","ArrowRight"].includes(ev.key)){ev.preventDefault();step(ev.key==="ArrowLeft"?-1:1)}};
  let start;
  body.ontouchstart=e=>start=e.touches[0];
  body.ontouchend=e=>{if(!start)return;const dx=e.changedTouches[0].clientX-start.clientX;if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(e.changedTouches[0].clientY-start.clientY))step(dx<0?1:-1);start=null};
@@ -205,15 +206,35 @@ function eventPopover(day,anchor,photos,full){
  window.addEventListener("resize",position,{signal});window.addEventListener("scroll",position,{signal,passive:true});
  for(const el of [anchor,panel]){
   el.addEventListener("pointerenter",()=>clearTimeout(timer),{signal});
-  el.addEventListener("pointerleave",e=>{if(e.pointerType==="mouse")timer=setTimeout(()=>{if(!panel.matches(":hover")&&!anchor.matches(":hover")&&!document.querySelector("dialog[open]"))dismiss()},300)},{signal});
+  el.addEventListener("pointerleave",e=>{if(e.pointerType==="mouse")timer=setTimeout(()=>{if(!panel.matches(":hover")&&!anchor.matches(":hover")&&!document.querySelector("dialog[open]"))dismiss(panel.contains(document.activeElement))},300)},{signal});
  }
  document.addEventListener("pointerdown",e=>{if(!panel.contains(e.target)&&!anchor.contains(e.target)&&!e.target.closest("dialog"))dismiss()},{signal});
- panel.onkeydown=e=>{if(e.key==="Escape")dismiss(true);
-  if(e.key==="Tab"){const a=panel.querySelectorAll("button,a");if(e.shiftKey&&e.target===close){e.preventDefault();a[a.length-1].focus()}else if(!e.shiftKey&&e.target===a[a.length-1]){e.preventDefault();close.focus()}}};
+ document.addEventListener("keydown",e=>{
+  if(e.key!=="Escape"||e.defaultPrevented||document.querySelector("dialog[open]"))return;
+  e.preventDefault();dismiss(true);
+ },{signal});
+ panel.onkeydown=e=>{if(e.key==="Tab"){const a=panel.querySelectorAll("button,a[href],select");if(e.shiftKey&&e.target===close){e.preventDefault();a[a.length-1].focus()}else if(!e.shiftKey&&e.target===a[a.length-1]){e.preventDefault();close.focus()}}};
  close.focus({preventScroll:true});
- expandPhotos(photos.filter(p=>day.some(e=>e.id===p.event?.id))).then(list=>{
-  if(signal.aborted)return;photoViewer(day.flatMap(event=>list.some(p=>p.event?.id===event.id)?list.filter(p=>p.event?.id===event.id):[{event}]),0,content);position();
- }).catch(()=>{photoViewer(day.map(event=>({event})),0,content);content.append(photoError())});
+ function renderAlbums(list){
+  if(signal.aborted)return;
+  const albums=new Map(day.map(event=>[event.id,{event,photos:[]}]));
+  for(const photo of list)albums.get(photo.event?.id)?.photos.push(photo);
+  const slides=h("div",{class:"date-album"});
+  function show(id){
+   const album=albums.get(id);
+   if(!album)return;
+   photoViewer(album.photos.length?album.photos:[{event:album.event}],0,slides);
+   position();
+  }
+  const picker=day.length>1?h("label",null,ds("Choose an event","ಕಾರ್ಯಕ್ರಮವನ್ನು ಆಯ್ಕೆಮಾಡಿ","कार्यक्रम चुनें"),
+    h("select",{onchange:e=>show(e.target.value)},day.map(event=>h("option",{value:event.id},event.title)))):null;
+  content.replaceChildren(picker,slides);
+  show(day[0].id);
+ }
+ expandPhotos(datePhotos).then(renderAlbums).catch(()=>{
+  if(signal.aborted)return;
+  renderAlbums([]);content.append(photoError());
+ });
  return dismiss;
 }
 

@@ -842,3 +842,19 @@ main [data-copy-align="justify"] :is(.cms-copy,p,blockquote,.lead){margin-inline
 #main .fact :is(b,span){overflow-wrap:anywhere}
 
 html[data-theme] body #main .year-banner .yb-title{color:var(--color-text,#f4f6f9);overflow-wrap:anywhere}
+
+.album-pop > div:has(> .date-album) > label {
+  display: grid;
+  gap: 6px;
+  padding-inline-end: 52px;
+  margin-block-end: 12px;
+  font-weight: 600;
+}
+.album-pop select {
+  min-width: 0;
+  width: 100%;
+  min-height: 44px;
+}
+.album-pop label + .date-album .album-slide:first-child {
+  padding-top: 0;
+}
