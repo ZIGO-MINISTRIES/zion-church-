@@ -10,7 +10,7 @@ const badge = (v) => h("span", { class: "badge " + toneOf(v) }, cap(v));
 
 function tabsBar(items, active, onPick, label) {
   const bar = h("div", { class: "tabs", role: "tablist", "aria-label": label || "Sections" });
-  items.forEach((it) => bar.append(h("button", { class: "tab", type: "button", role: "tab", "aria-selected": it.id === active ? "true" : "false", onclick: () => onPick(it.id) }, it.label)));
+  items.forEach((it) => bar.append(h("button", { class: "tab", type: "button", role: "tab", ...(Site.frame&&it.href?{"data-editor-tab":it.href}:{}), "aria-selected": it.id === active ? "true" : "false", onclick: () => onPick(it.id) }, it.label)));
   return bar;
 }
 
@@ -83,13 +83,20 @@ function buildForm(fields, values, o) {
     let ok = true;
     built.forEach(({ d, f }) => {
       const v = f.get();
-      const bad = d.req && (v === "" || v === null || v === undefined || v === false && d.t !== "bool");
+      const missing = d.req && (v === "" || v === null || v === undefined || v === false && d.t !== "bool");
+      const invalidEmail=o.publicForm&&d.t==="email"&&f.control.validity.typeMismatch;
+      const bad=missing||invalidEmail;
       f.wrap.classList.toggle("invalid", !!bad);
       if(bad)ok=false;
       f.control?.setAttribute("aria-invalid",String(Boolean(bad)));
       const msg=f.wrap.querySelector(".field-error");
       if(!bad)msg?.remove();
-      else if(!msg)f.wrap.append(h("small",{class:"field-error bad-text",role:"alert"},"Please complete this field."));
+      else {
+        const message=invalidEmail?ds("Enter a valid email address.","ಮಾನ್ಯ ಇಮೇಲ್ ವಿಳಾಸವನ್ನು ನಮೂದಿಸಿ.","मान्य ईमेल पता दर्ज करें।"):
+          o.publicForm?ds("Please complete this field.","ದಯವಿಟ್ಟು ಈ ಮಾಹಿತಿಯನ್ನು ನಮೂದಿಸಿ.","कृपया यह जानकारी भरें।"):"Please complete this field.";
+        if(msg)msg.textContent=message;
+        else f.wrap.append(h("small",{class:"field-error bad-text",role:"alert"},message));
+      }
     });
     return ok;
   };
@@ -104,7 +111,7 @@ function publicForm(cfg) {
   const me = DB.profile;
   const pre = (d) => d.k === "name" && me ? me.full_name : d.k === "phone" && me ? me.phone : d.k === "email" && me ? me.email : "";
   const fields = cfg.fields.map((d) => Object.assign({}, d, { ac: d.k === "name" ? "name" : d.k === "phone" ? "tel" : d.k === "email" ? "email" : "off" }));
-  const form = buildForm(fields, Object.fromEntries(fields.map((d) => [d.k, pre(d)])));
+  const form = buildForm(fields, Object.fromEntries(fields.map((d) => [d.k, pre(d)])), {publicForm:true});
   const status = h("p", { class: "note", role: "status" });
   const consent = cfg.consent ? buildField({ k: "_c", l: cfg.consent, t: "bool" }, false) : null;
   const send = h("button", { class: "btn primary", type: "submit" }, cfg.submit || "Send", icon("arrow", 16));
@@ -132,14 +139,14 @@ function publicForm(cfg) {
     e.preventDefault();
     if(send.disabled)return;
     status.textContent = "";
-    if (!form.validate()) { status.textContent = prayer?ds("Please enter your prayer request.","ದಯವಿಟ್ಟು ನಿಮ್ಮ ಪ್ರಾರ್ಥನಾ ವಿನಂತಿಯನ್ನು ಬರೆಯಿರಿ.","कृपया अपना प्रार्थना अनुरोध लिखें।"):"Please fill in the highlighted fields.";
-      if(prayer)box.querySelector("textarea").focus();
+    if (!form.validate()) { status.textContent = prayer?ds("Please enter your prayer request.","ದಯವಿಟ್ಟು ನಿಮ್ಮ ಪ್ರಾರ್ಥನಾ ವಿನಂತಿಯನ್ನು ಬರೆಯಿರಿ.","कृपया अपना प्रार्थना अनुरोध लिखें।"):ds("Please check the highlighted fields.","ಗುರುತಿಸಿದ ಮಾಹಿತಿಯನ್ನು ಪರಿಶೀಲಿಸಿ.","कृपया चिह्नित जानकारी जाँचें।");
+      box.querySelector("[aria-invalid=true]")?.focus();
       return; }
-    if (consent && !consent.get()) { status.textContent = prayer?ds("Please allow the prayer team to read your request. Public sharing is optional.","ತಂಡಕ್ಕೆ ನಿಮ್ಮ ವಿನಂತಿಯನ್ನು ಓದಲು ಅನುಮತಿಸಿ. ಸಾರ್ವಜನಿಕ ಹಂಚಿಕೆ ಐಚ್ಛಿಕ.","कृपया टीम को अनुरोध पढ़ने की अनुमति दें। सार्वजनिक रूप से साझा करना वैकल्पिक है।"):"Please tick the box to continue.";
+    if (consent && !consent.get()) { status.textContent = prayer?ds("Please allow the prayer team to read your request. Public sharing is optional.","ತಂಡಕ್ಕೆ ನಿಮ್ಮ ವಿನಂತಿಯನ್ನು ಓದಲು ಅನುಮತಿಸಿ. ಸಾರ್ವಜನಿಕ ಹಂಚಿಕೆ ಐಚ್ಛಿಕ.","कृपया टीम को अनुरोध पढ़ने की अनुमति दें। सार्वजनिक रूप से साझा करना वैकल्पिक है।"):ds("Please tick the box to continue.","ಮುಂದುವರಿಯಲು ಪೆಟ್ಟಿಗೆಯನ್ನು ಗುರುತಿಸಿ.","आगे बढ़ने के लिए बॉक्स पर निशान लगाएँ।");
       consent.wrap.classList.add("invalid");consent.control.focus();return; }
     const vals = form.values();
     send.disabled = true;
-    if(prayer)status.textContent=ds("Sending…","ಕಳುಹಿಸಲಾಗುತ್ತಿದೆ…","भेज रहे हैं…");
+    status.textContent=ds("Sending…","ಕಳುಹಿಸಲಾಗುತ್ತಿದೆ…","भेज रहे हैं…");
     try {
       let via = "db";
       try { await DB.insert(cfg.table || "requests", cfg.row(vals)); }
@@ -154,7 +161,9 @@ function publicForm(cfg) {
       if(prayer){
         status.textContent=ds("We could not confirm delivery. Check your connection before trying again. Your request is still here.","ತಲುಪಿರುವುದು ಖಚಿತವಾಗಿಲ್ಲ. ಸಂಪರ್ಕ ಪರಿಶೀಲಿಸಿ. ವಿನಂತಿ ಇಲ್ಲೇ ಇದೆ.","अनुरोध भेजने की पुष्टि नहीं हुई। अपना कनेक्शन जाँचें। आपका अनुरोध यहाँ सुरक्षित है।");
         status.focus();
-      }else status.textContent = err.code==="23505" ? "An application with those details has already been received." : "Could not send your request. Please try again later.";
+      }else status.textContent=err.code==="23505"?
+        ds("An application with those details has already been received.","ಈ ವಿವರಗಳ ಅರ್ಜಿ ಈಗಾಗಲೇ ಸ್ವೀಕರಿಸಲಾಗಿದೆ.","इन विवरणों वाला आवेदन पहले ही मिल चुका है।"):
+        ds("Could not send your request. Please try again later.","ವಿನಂತಿಯನ್ನು ಕಳುಹಿಸಲಾಗಲಿಲ್ಲ. ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.","अनुरोध नहीं भेजा जा सका। कृपया बाद में फिर से प्रयास करें।");
       send.disabled = false;
     }
   });
@@ -164,9 +173,13 @@ function publicForm(cfg) {
 /* Shortcut for the common "contact the church" request (stored in the requests inbox). */
 function requestForm(kind, o) {
   o = o || {};
-  const fields = [f("name", "Your name", "text", { req: 1 }), f("phone", "Phone", "tel", { req: !o.noPhoneRequired }), f("email", o.requireEmail?"Email":"Email (optional)", "email",{req:!!o.requireEmail})].concat(o.fields || [], [f("details", o.messageLabel || "Message", "textarea", { rows: 4 })]);
+  const fields = [
+    f("name", ds("Your name","ನಿಮ್ಮ ಹೆಸರು","आपका नाम"), "text", { req: 1 }),
+    f("phone", ds("Phone","ದೂರವಾಣಿ","फ़ोन"), "tel", { req: !o.noPhoneRequired }),
+    f("email", o.requireEmail?ds("Email","ಇಮೇಲ್","ईमेल"):ds("Email (optional)","ಇಮೇಲ್ (ಐಚ್ಛಿಕ)","ईमेल (वैकल्पिक)"), "email",{req:!!o.requireEmail})
+  ].concat(o.fields || [], [f("details", o.messageLabel||ds("Message","ಸಂದೇಶ","संदेश"), "textarea", { rows: 4 })]);
   return publicForm({
-    confidential:["membership","pastor","counselling","member_care"].includes(kind), heading: o.heading, intro: o.intro, fields, submit: o.submit, consent: o.consent || "I agree that the church team may contact me about this.",
+    confidential:["membership","pastor","counselling","member_care"].includes(kind), heading: o.heading, intro: o.intro, fields, submit: o.submit, consent: o.consent || ds("I agree that the church team may contact me about this.","ಈ ವಿಷಯದ ಕುರಿತು ಚರ್ಚ್ ತಂಡವು ನನ್ನನ್ನು ಸಂಪರ್ಕಿಸಲು ನಾನು ಒಪ್ಪುತ್ತೇನೆ.","मैं सहमत हूँ कि चर्च की टीम इस विषय में मुझसे संपर्क कर सकती है।"),
     row: (v) => { const extra = (o.fields || []).map((d) => d.l + ": " + (v[d.k] || "-")).join("\n"); return { kind, name: v.name, phone: v.phone, email: v.email, details: (o.prefix || "") + (extra ? extra + "\n\n" : "") + (v.details || ""), status: "new", profile_id: DB.user ? DB.user.id : null }; },
     wa: (v) => (o.prefix || "") + (KIND_LABEL[kind] || "Request") + " — " + v.name + "\nPhone: " + v.phone + (v.email ? "\nEmail: " + v.email : "") + "\n" + (o.fields || []).map((d) => d.l + ": " + (v[d.k] || "-")).join("\n") + "\n\n" + (v.details || ""),
     success: o.success, successTitle: o.successTitle, after: o.after
@@ -196,12 +209,17 @@ function crud(key, o) {
   const cols = (o.cols || res.list).map((k) => colDef(res, k));
     const canAdd = o.canAdd !== false;    const canEdit = (row) =>     typeof o.canEdit === "function"       ? o.canEdit(row)       : o.canEdit !== false;    const canDelete = (row) =>     typeof o.canDelete === "function"       ? o.canDelete(row)       : o.canDelete !== false;
   let rows = [], refMap = {}, query = "", statusPick = "all";
+  const batchSize=200;
+  let offset=0,more=false,loading=false,generation=0;
   const statusField = res.fields.find((x) => x.k === "status" && x.t === "select");
   const search = h("input", { type: "search", placeholder: "Search…", "aria-label": "Search " + res.label, oninput: debounce((e) => { query = e.target.value.toLowerCase(); draw(); }, 150) });
   const pick = statusField ? h("select", { "aria-label": "Filter by status", onchange: (e) => { statusPick = e.target.value; draw(); } }, h("option", { value: "all" }, "All statuses"), statusField.options.map((x) => h("option", { value: x }, cap(x)))) : null;
-  const count = h("span", { class: "muted small" });
+  const count = h("span", { class: "muted small", role:"status" });
+  const exportCsv=o.private?null:h("button",{class:"btn soft sm",type:"button",disabled:true,
+    onclick:()=>saveFile(key+".csv",toCSV(filtered(),cols.map(c=>({k:c.k,l:c.l}))),"text/csv")},icon("download",14),"Export CSV");
+  const moreRecords=h("button",{class:"btn ghost sm",type:"button",hidden:true,onclick:()=>loadBatch(false)},"Load more records");
   const tools = h("div", { class: "toolbar" }, h("div", { class: "search-box" }, icon("search", 16), search), pick, count, h("span", { class: "grow" }), o.toolbar || null,
-    o.private ? null : h("button", { class: "btn soft sm", type: "button", onclick: () => saveFile(key + ".csv", toCSV(filtered(), cols.map((c) => ({ k: c.k, l: c.l }))), "text/csv") }, icon("download", 14), "Export CSV"),
+    moreRecords,exportCsv,
     canAdd ? h("button", { class: "btn primary sm", type: "button", onclick: () => openForm(null) }, icon("plus", 14), "Add " + res.singular.toLowerCase()) : null);
   const wrap = h("div", { class: "tbl-wrap" });
   if (o.title) root.append(h("h3", { class: "crud-title" }, o.title));
@@ -223,7 +241,9 @@ function crud(key, o) {
     if(signature!==previousQuery)page=0;
     previousQuery=signature;
     page=Math.min(page,Math.max(0,Math.ceil(list.length/20)-1));
-    count.textContent = list.length + " of " + rows.length;
+    count.textContent=list.length+" of "+rows.length+(more?" loaded · load more to search the remaining records":"");
+    moreRecords.hidden=!more;moreRecords.disabled=loading;
+    if(exportCsv)exportCsv.disabled=loading||more;
     clear(wrap);
     if (!list.length) { wrap.append(h("div", { class: "empty" }, h("p", null, rows.length ? "Nothing matches your search." : "Nothing here yet."))); return; }
     const head = h("tr", null, cols.map((c) => h("th", { scope: "col" }, c.l)), h("th", { scope: "col", class: "actions-col" }, "Actions"));
@@ -279,20 +299,48 @@ function crud(key, o) {
     } }, form.el, err, h("div", { class: "row end" }, h("button", { class: "btn ghost", type: "button", onclick: () => m.close() }, "Cancel"), save)) });
   }
   let selectedRecord=false;
-  async function load() {
-    clear(wrap); wrap.append(h("div", { class: "empty" }, h("p", null, "Loading…")));
+  function load(){return loadBatch(true)}
+  async function loadBatch(reset){
+    if(!reset&&(loading||!more))return;
+    const run=++generation;
+    const start=reset?0:offset;
+    loading=true;moreRecords.disabled=true;
+    if(exportCsv)exportCsv.disabled=true;
+    if(reset){clear(wrap);wrap.append(h("p",{role:"status"},"Loading…"))}
+    else count.textContent="Loading more records…";
     try {
-      rows = await DB.list(key, { legacyGallery:key==="media_items", filter: o.filter, order: o.order || res.order });
-      if(o.include)rows=rows.filter(o.include);
-      const refs = [...new Set(cols.filter((c) => c.t === "ref").map((c) => c.ref))];
-      for (const r of refs) { refMap[r] = Object.fromEntries(await refOptions(r)); }
-      draw();
+      const refs=reset?[...new Set(cols.filter(c=>c.t==="ref").map(c=>c.ref))]:[];
+      const [batch,labels]=await Promise.all([
+        DB.list(key,{legacyGallery:key==="media_items",filter:o.filter,order:o.order||res.order,offset:start,limit:batchSize}),
+        Promise.all(refs.map(async r=>[r,Object.fromEntries(await refOptions(r))]))
+      ]);
+      if(run!==generation||!root.isConnected)return;
+      Object.assign(refMap,Object.fromEntries(labels));
+      const incoming=o.include?batch.filter(o.include):batch;
+      const records=new Map((reset?[]:rows).map(r=>[r.id,r]));
+      incoming.forEach(r=>records.set(r.id,r));
+      rows=[...records.values()];offset=start+batch.length;more=batch.length===batchSize;
+      loading=false;draw();
       const {page,sub,rest}=parseHash();
-      if(!selectedRecord&&page==="admin"&&(rest[0]==="edit"||["events","prayer_programs"].includes(key)&&rest[0]==="album")&&({events:"events",programs:"prayer_programs",sermons:"sermons",media:"media_items",announcements:"announcements"})[sub]===key&&DB.isAdmin()){
-        const record=rows.find(r=>r.id===rest[1]);selectedRecord=true;
+      if(!selectedRecord&&page==="admin"&&(rest[0]==="edit"||["events","prayer_programs"].includes(key)&&rest[0]==="album")&&({events:"events",programs:"prayer_programs",sermons:"sermons",media:"media_items",announcements:"announcements",outreach:"outreach_reports",testimonies:"testimonies",prayers:"prayer_requests"})[sub]===key&&DB.isAdmin()){
+        selectedRecord=true;
+        const id=rest[1];
+        let record=rows.find(r=>r.id===id);
+        if(!record&&typeof id==="string"&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)){
+          const [match]=await DB.list(key,{legacyGallery:key==="media_items",filter:{...o.filter,id},limit:1});
+          if(match&&(!o.include||o.include(match)))record=match;
+        }
         if(record&&canEdit(record)&&root.isConnected){if(rest[0]==="album")await editEventAlbum({...record,prayerProgram:key==="prayer_programs"});else openForm(record);}else toast("This record is unavailable.","bad");
       }
-    } catch (e) { console.error(e); clear(wrap); wrap.append(h("div", { class: "empty" }, h("p", { class: "bad-text" }, "Could not load this list. " + (e.message || "")))); }
+    } catch (e) {
+      if(run!==generation||!root.isConnected)return;
+      loading=false;
+      if(!reset){draw();count.textContent="Could not load more records. Try again.";return}
+      rows=[];more=false;draw();
+      if(exportCsv)exportCsv.disabled=true;
+      wrap.replaceChildren(h("p",{class:"bad-text",role:"alert"},"Could not load this list."),
+        h("button",{type:"button",class:"btn ghost",onclick:load},"Retry"));
+    }
   }
   if(canAdd&&parseHash().page==="admin"&&parseHash().rest[0]==="new"&&["announcements","events","membership_records"].includes(key))queueMicrotask(()=>{if(root.isConnected)openForm(null)});
   root.reload = load;
@@ -303,7 +351,7 @@ function crud(key, o) {
 /* ---------- misc small components ---------- */
 function emptyState(title, text, action) { return h("div", { class: "empty card" }, h("h3", null, title), text ? h("p", null, text) : null, action || null); }
 function ctaBtn(c) {
-  const a = h("a", { class: "btn " + (c.kind || "primary") }, c.label, icon(c.icon || "arrow", 16));
+  const a = h("a", { class: "btn " + (c.kind || "primary"),...Site.sharedField(c.sharedField) }, c.label, icon(c.icon || "arrow", 16));
   if (c.wa) { a.href = waLink(c.wa); a.target = "_blank"; a.rel = "noopener noreferrer"; }
   else { a.href = c.href; if (/^https?:/.test(c.href)) { a.target = "_blank"; a.rel = "noopener noreferrer"; } }
   return a;

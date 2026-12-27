@@ -91,7 +91,7 @@ let q = sb.from(table).select(o.summaryOnly&&["requests","testimonies"].includes
       const s = o.search.q.replace(/[,()%*]/g, " ").trim();
       if (s) q = q.or(o.search.cols.map((c) => c + ".ilike.%" + s + "%").join(","));
     }
-    if (o.order) q = q.order(o.order[0], { ascending: !!o.order[1] });
+    if(table==="events"&&o.startsAfter)q=q.gt("starts_at",o.startsAfter); if (o.order) q = q.order(o.order[0], { ascending: !!o.order[1] });
     if (o.offset!==undefined) q=q.order("id").range(o.offset,o.offset+o.limit-1);
     else if (o.limit) q = q.limit(o.limit);
     const { data, error, status } = await q;

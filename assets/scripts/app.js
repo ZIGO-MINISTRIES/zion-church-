@@ -56,8 +56,8 @@ function renderHeader() {
   const cur = currentRoute.page==="pray" && studyIds.includes(currentRoute.sub) ? "gatherings" : Object.hasOwn(NAV_OF, currentRoute.page) ? NAV_OF[currentRoute.page] : null;
   const ul = h("ul");
   buildNav().forEach((n) => {
-    const li = h("li", { class: (n.items ? "has-menu" : "") + (n.mobileOnly ? " only-mobile" : "") });
-    if (!n.items) { li.append(h("a", { href: n.href, "aria-current": n.id === cur ? "page" : null }, n.label)); }
+    const li = h("li", { class: (n.items ? "has-menu" : "") + (n.mobileOnly ? " only-mobile" : ""), "data-menu-section":n.id });
+    if (!n.items) { li.append(h("a", { href: n.href, ...Site.sharedLinkAttrs(n.sharedLink), "aria-current": n.id === cur ? "page" : null }, n.label)); }
     else {
       const btn = h("button", { class: "nav-top" + (n.id === cur ? " cur" : ""), type: "button", "aria-expanded": "false", onclick: (e) => { e.stopPropagation(); const was = li.classList.contains("open"); closeMenus(); li.classList.toggle("open", !was); btn.setAttribute("aria-expanded", String(!was)); } }, n.label);
       const menu = h("ul", { class: "menu" + (n.cols ? " cols" : "") }, n.items.map((it) => h("li", null, h("a", { href: it.href }, it.sub ? h("span", null, it.label, h("small", null, it.sub)) : it.label))));
@@ -75,7 +75,7 @@ function renderHeader() {
   if(chatButton) actions.append(chatButton);
   if (!landing) actions.append(h("button", { class: "icon-btn menu-toggle", id: "menu-toggle", type: "button", "aria-label": t("menu"), "aria-expanded": "false", "aria-controls": "main-nav", onclick: () => setNavOpen(!nav.classList.contains("open")) }, icon("menu", 22)));
   if(!landing)dsNav(nav,actions); head.replaceChildren(h("div", { class: "container nav-bar" },
-    h("a", { class: "brand", href: "#home", "aria-label": "ZIGO Ministries home" }, h("img", { src: "assets/media/brand/zigo-official.jpg", alt: "", width: 42, height: 42, onerror: (e) => { e.target.style.display = "none"; } }), h("span", { class: "name" }, "ZIGO MINISTRIES", h("small", null, "ZMHC · ZFGC · ZEWC · ZBC · ZHWC"))),
+    h("a", { class: "brand", href: "#home", "aria-label": "ZIGO Ministries home" }, h("img", { ...(Site.frame?{"data-shared-field":"Logo"}:{}), src: "assets/media/brand/zigo-official.jpg", alt: "", width: 42, height: 42, onerror: (e) => { e.target.style.display = "none"; } }), h("span", { class: "name", ...(Site.frame?{"data-shared-field":"Header name"}:{}) }, "ZIGO MINISTRIES", h("small", null, "ZMHC · ZFGC · ZEWC · ZBC · ZHWC"))),
     landing ? null : nav, actions));
   if (landing) document.body.classList.remove("lock");
   setNavOpen(wasOpen);
@@ -202,7 +202,15 @@ function render(force) {
   document.documentElement.lang = lang;
   document.addEventListener("click", (e) => { if (!e.target.closest(".has-menu")) closeMenus(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") { const trigger=$("#main-nav .has-menu.open .nav-top"); if(trigger){closeMenus();trigger.focus();return;} const open = !!$("#main-nav.open"); closeMenus(); setNavOpen(false); if (open) $("#menu-toggle")?.focus(); } });
-  window.addEventListener("hashchange", () => render());
+  let routeUpdate=0;
+  window.addEventListener("hashchange",()=>{
+    const version=++routeUpdate,hash=location.hash;
+    const prepared=Site.prepare(parseHash(hash));
+    if(!prepared){render();return}
+    prepared.then(()=>{
+      if(version===routeUpdate&&location.hash===hash)render()
+    });
+  });
   $("#skip").addEventListener("click", (e) => { e.preventDefault(); $("#main").focus(); $("#main").scrollIntoView({block:"start"}); });
   const mobileQuery = window.matchMedia("(max-width: 1360px)");
   const resetNavigation = () => setNavOpen(false);
@@ -272,7 +280,7 @@ function openDoor(main,key){
     if(live && (live.getAttribute("href")!=="#watch/live" || live.textContent.trim()!==t("nav.live")))links.append(live);
     hero.className="od-band od-opening";
     hero.replaceChildren(copy,art);
-    if(verse){verse.querySelectorAll("button").forEach((b,i)=>b.setAttribute("aria-label",i?tr("Next verse","ಮುಂದಿನ ವಚನ","अगला वचन"):tr("Previous verse","ಹಿಂದಿನ ವಚನ","पिछला वचन")));verse.className="od-reading";hero.after(verse)}
+    if(verse){verse.querySelectorAll(".verse-nav .icon-btn").forEach((b,i)=>b.setAttribute("aria-label",i?tr("Next verse","ಮುಂದಿನ ವಚನ","अगला वचन"):tr("Previous verse","ಹಿಂದಿನ ವಚನ","पिछला वचन")));verse.className="od-reading";hero.after(verse)}
   }
   const ticker=home.querySelector(".ticker");
   const quick=home.querySelector(".b2-section-title")?.closest("section");
@@ -357,9 +365,20 @@ function dsDialog(title,body,mode="drawer"){
  dlg.addEventListener("close",()=>{dlg.remove();if(opener?.isConnected)opener.focus({preventScroll:true})},{once:true});
  document.body.append(dlg);dlg.showModal();close.focus();onLeave(()=>{if(dlg.open)dlg.close()});return dlg;
 }
+function dsFormDrawer(label,form){
+ const titleId="form-drawer-"+crypto.randomUUID();
+ const dialog=h("dialog",{class:"san-dialog drawer","aria-labelledby":titleId,...(Site.frame?{"data-editor-drawer":""}:{})});
+ const opener=h("button",{type:"button",class:"btn primary","aria-haspopup":"dialog",
+   ...(Site.frame?{"data-editor-switch":""}:{}),onclick:()=>dialog.showModal()},label);
+ const close=dsButton("×",()=>dialog.close(),"icon-btn");
+ close.setAttribute("aria-label",t("close"));
+ dialog.append(h("header",null,h("h2",{id:titleId},label),close),form);
+ dialog.addEventListener("close",()=>{if(opener.isConnected)opener.focus({preventScroll:true})});
+ return h("div",{class:"form-drawer"},opener,dialog)
+}
 function dsTheme(){
  document.addEventListener("click",e=>{
-  const btn=e.target.closest(".btn.primary");
+  const btn=e.target.closest("#main:not([data-page=admin]) .btn.primary");
   if(btn&&!matchMedia("(prefers-reduced-motion: reduce)").matches)btn.animate?.([{boxShadow:"0 0 0 0 #e5b86988"},{boxShadow:"0 0 0 14px transparent"}],{duration:280})
  });
  const sky=h("div",{class:"aurora","aria-hidden":"true"});
@@ -368,11 +387,14 @@ function dsTheme(){
  let last,frame;
  const capable=matchMedia("(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) and (min-width:900px)");
  if(navigator.hardwareConcurrency<=2||navigator.connection?.saveData){sky.classList.add("still");return}
+ const clearHover=()=>{if(last)last.style.translate="";last=null};
+ capable.addEventListener("change",clearHover);
+ window.addEventListener("blur",clearHover);
  document.addEventListener("pointermove",e=>{
   if(!capable.matches||frame)return;
   frame=requestAnimationFrame(()=>{
-   frame=0;sky.style.setProperty("--x",e.clientX+"px");sky.style.setProperty("--y",e.clientY+"px");
-   const btn=e.target.closest(".od-opening .btn.primary");
+   frame=0;if(!capable.matches)return;sky.style.setProperty("--x",e.clientX+"px");sky.style.setProperty("--y",e.clientY+"px");
+   const btn=e.target.closest(".entry-actions .btn.primary,.od-opening .btn.primary");
    if(last&&last!==btn)last.style.translate="";
    if(btn){const r=btn.getBoundingClientRect();btn.style.translate=((e.clientX-r.left-r.width/2)*.045)+"px "+((e.clientY-r.top-r.height/2)*.08)+"px"}
    last=btn;
@@ -387,9 +409,13 @@ function dsNav(nav,actions){
  nav.append(preview);
  function update(e){
   const a=e.target.closest("a,button");if(!a)return;
-  const i=[...nav.firstElementChild.children].indexOf(a.closest("#main-nav>ul>li"));
+  const root=a.closest("#main-nav>ul>li");
+  const href=a.getAttribute("href");
+  const section=href?.startsWith("#")?parseHash(href).page:root?.dataset.menuSection;
+  const descriptions={about:"welcome.p",visit:"b2.visit.desc",gatherings:"weekly.title",watch:"b2.watch.desc",ministries:"b2.min.desc",pray:"b2.pray.desc",contact:"nav.contact"};
   preview.firstChild.textContent=a.textContent;
-  preview.lastChild.textContent=[t("welcome.p"),t("b2.visit.desc"),t("weekly.title"),t("b2.watch.desc"),t("b2.min.desc"),t("b2.pray.desc"),t("nav.contact")][i]||"";
+  preview.lastChild.textContent=Object.hasOwn(descriptions,section)?t(descriptions[section]):"";
+  const i=[...nav.firstElementChild.children].indexOf(root);
   preview.style.setProperty("--halo",["#e5b86944","#38bdf844","#5b7fff66"][i%3]||"transparent")
  }
  nav.addEventListener("focusin",update);nav.addEventListener("pointerover",update);
@@ -449,12 +475,25 @@ function dsWall(rows){
    if(store.get(key))done();
    dsDialog(label,h("article",{class:"prayer-detail"},h("small",null,kind+" · "+fmtDate(r.created_at)),h("p",null,text),button,feedback))
   },"star");
+  for(const [attr,value] of Object.entries(managedRecord("prayers",r.id)))node.setAttribute(attr,value);
   node.append(h("small",null,kind+" · "+fmtDate(r.created_at)),h("span",{class:"star-copy"},text),check);
   sky.append(node)
  }
  return wall
 }
 
+function sermonAudio(source){
+ if(!source)return null;
+ let url;
+ try{url=new URL(source)}catch{return null}
+ if(url.protocol!=="https:"||url.username||url.password)return null;
+ const label=ds("Listen to audio","ಆಡಿಯೊ ಕೇಳಿ","ऑडियो सुनें");
+ if(url.origin===new URL(CONFIG.supabase.url).origin&&url.pathname.startsWith("/storage/v1/object/public/"))
+   return h("audio",{controls:true,preload:"none",src:url.href,"aria-label":label});
+ if(["https://www.youtube.com","https://youtube.com","https://youtu.be"].includes(url.origin)&&youtubeId(url.href))
+   return h("a",{class:"btn soft",href:url.href,target:"_blank",rel:"noopener noreferrer"},label);
+ return null
+}
 function dsTheater(s){
  const id=youtubeId(s.video_url);
  if(!id||!/^[\w-]{11}$/.test(id))return openVideo(s.title,s.video_url);
@@ -463,8 +502,10 @@ function dsTheater(s){
  play(0);
  const body=h("div",{class:"san-screen"},player,h("aside",null,h("p",null,[s.speaker,s.preached_on,s.duration,s.scripture].filter(Boolean).join(" · ")),h("p",null,s.description||""),h("a",{href:"#watch/notes"},"Sermon notes"),h("a",{href:"https://www.youtube.com/watch?v="+id,target:"_blank",rel:"noopener noreferrer"},"YouTube ↗")));
  if(s.notes_text)body.lastChild.append(h("p",null,s.notes_text));
- if(s.audio_url&&/^https:\/\/[^/]+\.supabase\.co\/storage\/v1\/object\/public\//.test(s.audio_url)&&new URL(s.audio_url).origin===CONFIG.supabase.url)body.lastChild.append(h("audio",{controls:true,preload:"none",src:s.audio_url}));
- if(s.audio_url&&/^https:\/\/www\.youtube\.com\//.test(s.audio_url))body.lastChild.append(h("a",{href:s.audio_url},"Audio"));
+ const notes=sermonNotesAction(s.notes_url);
+ if(notes)body.lastChild.append(notes);
+ const audio=sermonAudio(s.audio_url);
+ if(audio)body.lastChild.append(audio);
  for(const m of (s.description||"").matchAll(/^((?:\d+:)?\d{1,2}:[0-5]\d)\s+(.+)$/gm)){
    const sec=m[1].split(":").reduce((n,x)=>n*60+Number(x),0);
    body.lastChild.append(dsButton(m[0],()=>play(sec)))
@@ -497,6 +538,9 @@ function landingPage(root){
   const top=h("section",{class:"entry-top"},h("div",null,h("span",{class:"eyebrow"},"ZIGO MINISTRIES"),heading,guide,choices),
     h("div",{class:"entry-photo","aria-hidden":"true"}));
   if(photo)top.lastChild.style.backgroundImage=photo;
+  if(intro)for(const attr of intro.attributes){
+    if(attr.name==="style"||attr.name.startsWith("data-"))top.setAttribute(attr.name,attr.value);
+  }
   if(intro)intro.replaceWith(top);else root.prepend(top);
   if(!details)return;
   const services=D.schedule.filter(s=>!s.online&&D.locations[s.loc]).sort((a,b)=>a.day-b.day);

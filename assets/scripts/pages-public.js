@@ -7,7 +7,10 @@ function pageHead(eyebrow, title, lead) {
   return h("header", { class: "page-head" }, eyebrow ? h("span", { class: "eyebrow" }, eyebrow) : null, h("h1", { class: "page-title" }, title), lead ? h("p", { class: "lead" }, lead) : null);
 }
 function tabbed(page, sub, tabs, head) {
-  tabs=tabs.filter(tab=>Site.available(page+"/"+tab.id));
+  tabs=tabs.filter(tab=>Site.available(page+"/"+tab.id)).map(tab=>{
+    const route=page+"/"+tab.id;
+    return {...tab,href:"#"+route,label:Site.pageLabel(route,tab.label)};
+  });
   if(!tabs.length)return notFound();
   const cur = tabs.find((x) => x.id === sub) || tabs[0];
   const panel = h("div", { class: "tab-panel", role: "tabpanel", id: "panel-" + cur.id });
@@ -21,8 +24,9 @@ function tabbed(page, sub, tabs, head) {
 function socialLinks(cls) {
   const names = { youtube: "YouTube", facebook: "Facebook", instagram: "Instagram", whatsapp: "WhatsApp", telegram: "Telegram", x: "X" };
   const wrap = h("div", { class: "social " + (cls || "") });
-  Object.keys(names).forEach((k) => { const url = CONFIG.social[k]; if (url) wrap.append(h("a", { class: "social-link " + k, href: url, target: "_blank", rel: "noopener noreferrer", "aria-label": names[k] }, h("span", { class: "s-dot" }, names[k].slice(0, 1)), names[k])); });
-  if(!CONFIG.social.facebook) wrap.append(h("span",{class:"social-link facebook","aria-disabled":"true",title:"Official page pending"},h("span",{class:"s-dot"},"F"),"Facebook · Coming soon"));
+  const fields={facebook:"Facebook",youtube:"YouTube",whatsapp:"WhatsApp digits"};
+  Object.keys(names).forEach((k) => { const url = CONFIG.social[k]; if (url) wrap.append(h("a", { class: "social-link " + k,...Site.sharedField(fields[k]), href: url, target: "_blank", rel: "noopener noreferrer", "aria-label": names[k] }, h("span", { class: "s-dot" }, names[k].slice(0, 1)), names[k])); });
+  if(!CONFIG.social.facebook) wrap.append(h("span",{class:"social-link facebook",...Site.sharedField("Facebook"),"aria-disabled":"true",title:"Official page pending"},h("span",{class:"s-dot"},"F"),"Facebook · Coming soon"));
   return wrap;
 }
 
@@ -58,9 +62,9 @@ function pickNext(now) {
 function nextGatheringCard() {
   const name = h("h3", null), meta = h("p", { class: "muted" }), act = h("div", { class: "cta-row" });
   const nums = ["d", "h", "m", "s"].map((k) => h("b", { id: "cd-" + k }, "0"));
-  const labels = ["Days", "Hours", "Minutes", "Seconds"];
-  const cd = h("div", { class: "countdown", role: "timer", "aria-label": "Time until the next gathering" }, nums.map((n, i) => h("div", { class: "cd" }, n, h("span", null, labels[i]))));
-  const liveBox = h("div", { class: "live-now", hidden: true }, h("span", { class: "pulse" }), "Happening now — join us");
+  const labels=ds(["Days","Hours","Minutes","Seconds"],["ದಿನಗಳು","ಗಂಟೆಗಳು","ನಿಮಿಷಗಳು","ಸೆಕೆಂಡುಗಳು"],["दिन","घंटे","मिनट","सेकंड"]);
+  const cd = h("div", { class: "countdown", role: "timer", "aria-label":ds("Time until the next gathering","ಮುಂದಿನ ಕೂಟಕ್ಕೆ ಉಳಿದ ಸಮಯ","अगली सभा तक का समय") }, nums.map((n, i) => h("div", { class: "cd" }, n, h("span", null, labels[i]))));
+  const liveBox = h("div", { class: "live-now", hidden: true }, h("span", { class: "pulse" }), ds("Happening now — join us","ಈಗ ನಡೆಯುತ್ತಿದೆ — ನಮ್ಮೊಂದಿಗೆ ಸೇರಿ","अभी चल रहा है — जुड़ें"));
   let key = "";
   function tick() {
     if (!D.schedule.length){card.hidden=true;return} if(!name.isConnected)return;
@@ -71,7 +75,7 @@ function nextGatheringCard() {
       name.textContent = t(g.s.nameKey);
       meta.textContent = t("day." + g.s.day) + " · " + fmtTime(g.s) + " · " + (g.s.online ? t("online") : D.locations[g.s.loc].place);
       clear(act);
-      act.append(g.s.online ? ctaBtn({ label: "Join online", href: g.s.join || "#pray/meeting", kind: "soft" }) : ctaBtn({ label: t("next.dirs"), href: D.locations[g.s.loc].map, kind: "soft" }), ctaBtn({ label: "Watch live", href: "#watch/live", kind: "ghost", icon: "video" }));
+      act.append(g.s.online ? ctaBtn({ label:ds("Join online","ಆನ್‌ಲೈನ್‌ನಲ್ಲಿ ಸೇರಿ","ऑनलाइन जुड़ें"), href: g.s.join || "#pray/meeting", kind: "soft" }) : ctaBtn({ label: t("next.dirs"), href: D.locations[g.s.loc].map, kind: "soft" }), ctaBtn({ label:t("nav.live"), href: "#watch/live", kind: "ghost", icon: "video" }));
     }
     cd.hidden = g.live; liveBox.hidden = !g.live;
     if (!g.live) {
@@ -109,7 +113,8 @@ function welcomePage() {
 function homePage() {
   const yt = CONFIG.yearTheme;
   /* verse card */
-  const readings=!D.verseOptions?.daily&&D.readings?.length?D.readings:DAILY_VERSES;
+  const configuredReadings=Site.readings();
+  const readings=!D.verseOptions?.daily&&configuredReadings.length?configuredReadings:DAILY_VERSES;
   let vi = 0;
   const vt = h("blockquote"), vr = h("figcaption");
   const showVerse = (i) => {
@@ -123,7 +128,11 @@ function homePage() {
 
   if(D.verseOptions?.rotate){
     let paused=false;
-    const toggle=h("button",{type:"button",class:"btn sm ghost",onclick:()=>{paused=!paused;toggle.textContent=paused?"Resume verses":"Pause verses";toggle.setAttribute("aria-pressed",String(paused))}},"Pause verses");
+    const pauseLabel=ds("Pause verses","ವಚನಗಳ ಸರದಿಯನ್ನು ವಿರಾಮಗೊಳಿಸಿ","वचनों का क्रम रोकें");
+    const resumeLabel=ds("Resume verses","ವಚನಗಳ ಸರದಿಯನ್ನು ಮುಂದುವರಿಸಿ","वचनों का क्रम फिर शुरू करें");
+    const toggle=h("button",{type:"button",class:"btn sm ghost",onclick:()=>{
+      paused=!paused;toggle.textContent=paused?resumeLabel:pauseLabel;toggle.setAttribute("aria-pressed",String(paused))
+    }},pauseLabel);
     toggle.setAttribute("aria-pressed","false");verse.querySelector(".verse-nav").append(toggle);
     const motion=matchMedia("(prefers-reduced-motion: reduce)");
     const rotate=setInterval(()=>{if(!paused&&!motion.matches&&!document.hidden&&!verse.matches(":hover,:focus-within")){verse.setAttribute("aria-live","off");showVerse(vi+1);verse.setAttribute("aria-live","polite")}},30000);
@@ -152,7 +161,7 @@ function homePage() {
   });
   // Keep the original CMS index reserved for the optional annual theme.
   const banner = yt.title ? h("section",{class:"year-banner"},
-    h("div",{class:"container yb-text"},yt.lead,h("span",{class:"yb-title"},yt.title),yt.year)) : h("template");
+    h("div",{class:"container yb-text"},yt.lead?h("span",Site.sharedField("Annual introduction"),yt.lead):null,h("span",{class:"yb-title",...Site.sharedField("Annual theme")},yt.title),yt.year?h("span",Site.sharedField("Year"),yt.year):null)) : h("template");
   
   /* ticker */
   const tickerTrack = h("div", { class: "ticker-track" });
@@ -214,35 +223,64 @@ function openVideo(title, url, extra) {
   const body = h("div", null, (id || list) ? h("div", { class: "player" }, h("iframe", { src, title, allow: "autoplay; encrypted-media; picture-in-picture; fullscreen", allowFullscreen: true, referrerPolicy: "strict-origin-when-cross-origin" })) : h("p", null, "This video cannot be shown here."), extra || null, h("div", { class: "cta-row" }, ctaBtn({ label: "Open on YouTube", href: url, kind: "ghost", icon: "ext" })));
   modal({ title, body, wide: true });
 }
+function sermonNotesAction(path,kind="btn soft"){
+  if(/^https:\/\//i.test(path||""))return h("a",{class:kind,href:path,rel:"noopener noreferrer",target:"_blank"},
+    ds("Open notes","ಟಿಪ್ಪಣಿಗಳನ್ನು ತೆರೆಯಿರಿ","नोट्स खोलें"));
+  if(!/^notes\/[a-f0-9-]{36}\.(pdf|txt|jpg|png|webp)$/.test(path||""))return null;
+  const button=h("button",{type:"button",class:kind,onclick:async()=>{
+    if(button.disabled)return;
+    button.disabled=true;
+    try{
+      const blob=await DB.downloadNotes(path);
+      const url=URL.createObjectURL(blob);
+      h("a",{href:url,download:"sermon-notes."+path.split(".").pop()}).click();
+      setTimeout(()=>URL.revokeObjectURL(url),30000);
+    }catch{
+      toast(ds("Could not download these notes.","ಈ ಟಿಪ್ಪಣಿಗಳನ್ನು ಡೌನ್‌ಲೋಡ್ ಮಾಡಲಾಗಲಿಲ್ಲ.","ये नोट्स डाउनलोड नहीं हो सके।"),"bad");
+    }finally{button.disabled=false}
+  }},ds("Download notes","ಟಿಪ್ಪಣಿಗಳನ್ನು ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ","नोट्स डाउनलोड करें"));
+  return button
+}
 function sermonCard(s) {
   const th = sermonThumb(s);
   const meta = [s.preached_on ? fmtDate(s.preached_on) : "", s.speaker, s.category].filter(Boolean).join(" · ");
   return h("article", { class: "card media-card",...(Site.frame?{"data-managed":"sermons","data-record":s.id}:{}) },
-    h("button", { class: "thumb", type: "button", "aria-label": "Play " + s.title, onclick: () => dsTheater(s) }, th ? h("img", { src: th, alt: "", loading: "lazy", width: 480, height: 360 }) : null, h("span", { class: "play-ico" }, icon("play", 22))),
+    s.video_url ? h("button", { class: "thumb", type: "button", "aria-label": "Play " + s.title, onclick: () => dsTheater(s) }, th ? h("img", { src: th, alt: "", loading: "lazy", width: 480, height: 360 }) : null, h("span", { class: "play-ico" }, icon("play", 22))) : null,
     h("div", { class: "media-body" }, h("h3", null, s.title), meta ? h("p", { class: "muted small" }, meta) : null,
-      s.notes_url ? h("a", { class: "link", href: s.notes_url, target: "_blank", rel: "noopener noreferrer", download: true }, icon("download", 14), " Sermon notes") : null));
+      s.video_url ? null : sermonAudio(s.audio_url), sermonNotesAction(s.notes_url,"btn ghost sm")));
 }
 function sermonLibrary() {
   let rows = [], q = "", cat = "All", sort = "new", shown = 9;
   const root = h("div");
-  const search = h("input", { type: "search", id: "sermon-search", placeholder: "Search by title, speaker, topic or date…", "aria-label": "Search sermons", oninput: debounce((e) => { q = e.target.value.trim().toLowerCase(); shown = 9; draw(); }, 150) });
-  const speakers=h("select",{"aria-label":"Speaker",onchange:()=>{shown=9;draw()}},h("option",{value:""},"All speakers"));
+  const search = h("input", { type: "search", id: "sermon-search", placeholder:ds("Search by title, speaker, topic or date…","ಶೀರ್ಷಿಕೆ, ವಕ್ತಾರ, ವಿಷಯ ಅಥವಾ ದಿನಾಂಕದಿಂದ ಹುಡುಕಿ…","शीर्षक, वक्ता, विषय या तारीख से खोजें…"), "aria-label":ds("Search sermons","ಪ್ರಸಂಗಗಳನ್ನು ಹುಡುಕಿ","उपदेश खोजें"), oninput: debounce((e) => { q = e.target.value.trim().toLowerCase(); shown = 9; draw(); }, 150) });
+  const speakers=h("select",{"aria-label":ds("Speaker","ವಕ್ತಾರ","वक्ता"),onchange:()=>{shown=9;draw()}},h("option",{value:""},ds("All speakers","ಎಲ್ಲ ವಕ್ತಾರರು","सभी वक्ता")));
   const catBox = h("div", { class: "chips" });
-  const sortSel = h("select", { "aria-label": "Sort sermons", onchange: (e) => { sort = e.target.value; draw(); } }, h("option", { value: "new" }, "Newest first"), h("option", { value: "old" }, "Oldest first"), h("option", { value: "title" }, "Title A–Z"));
+  const sortSel = h("select", { "aria-label":ds("Sort sermons","ಪ್ರಸಂಗಗಳ ಕ್ರಮ","उपदेशों का क्रम"), onchange: (e) => { sort = e.target.value; draw(); } }, h("option", { value: "new" }, ds("Newest first","ಹೊಸವು ಮೊದಲು","नए पहले")), h("option", { value: "old" }, ds("Oldest first","ಹಳೆಯವು ಮೊದಲು","पुराने पहले")), h("option", { value: "title" }, ds("Title A–Z","ಶೀರ್ಷಿಕೆಯ ಕ್ರಮ","शीर्षक के अनुसार")));
   const results = h("div"), more = h("div", { class: "cta-row center" }), count = h("p", { class: "muted small", role: "status" });
   root.append(h("div", { class: "toolbar" }, h("div", { class: "search-box grow" }, icon("search", 16), search), speakers, sortSel), catBox, count, results, more);
   function draw() {
-    const cats = ["All"].concat([...new Set(rows.map((r) => r.category).filter(Boolean))]);
-    clear(catBox); cats.forEach((c) => catBox.append(h("button", { class: "chip-btn" + (c === cat ? " on" : ""), type: "button", "aria-pressed": c === cat ? "true" : "false", onclick: () => { cat = c; shown = 9; draw(); } }, c)));
+    for(const button of catBox.children){
+      const active=button.dataset.topic===cat;
+      button.classList.toggle("on",active);
+      button.setAttribute("aria-pressed",String(active))
+    }
     let list = rows.filter((r) => (!speakers.value || speakers.value===r.speaker) && (cat === "All" || r.category === cat) && (!q || [r.title, r.speaker, r.tags, r.description, r.category, r.preached_on, r.preached_on ? fmtDate(r.preached_on) : ""].some((v) => String(v || "").toLowerCase().includes(q))));
     list.sort((a, b) => sort === "title" ? String(a.title).localeCompare(b.title) : ((String(a.preached_on || "") < String(b.preached_on || "")) ? -1 : 1) * (sort === "new" ? -1 : 1));
-    count.textContent = list.length + (list.length === 1 ? " sermon" : " sermons") + (q ? ' matching “' + q + '”' : "");
+    count.textContent=ds(list.length+(list.length===1?" sermon":" sermons"),list.length+" ಪ್ರಸಂಗಗಳು",list.length+" उपदेश");
     clear(results); clear(more);
-    if (!list.length) { results.append(emptyState("No sermons found", "Try a different word, or clear the search.")); return; }
+    if (!list.length) { results.append(emptyState(ds("No sermons found","ಯಾವುದೇ ಪ್ರಸಂಗಗಳು ಸಿಗಲಿಲ್ಲ","कोई उपदेश नहीं मिला"),ds("Try a different word, or clear the search.","ಬೇರೆ ಪದ ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ಹುಡುಕಾಟವನ್ನು ತೆರವುಗೊಳಿಸಿ.","दूसरा शब्द आज़माएँ या खोज साफ़ करें।"))); return; }
     results.append(h("div", { class: "grid g3" }, list.slice(0, shown).map(sermonCard)));
-    if (list.length > shown) more.append(h("button", { class: "btn ghost", type: "button", onclick: () => { shown += 9; draw(); } }, "Show more"));
+    if (list.length > shown) more.append(h("button", { class: "btn ghost", type: "button", onclick: () => { shown += 9; draw(); } }, ds("Show more","ಇನ್ನಷ್ಟು ತೋರಿಸಿ","और दिखाएँ")));
   }
-  safeList("sermons", { filter: { is_published: true }, order: ["preached_on", false] }).then((r) => { rows = r; for(const name of new Set(r.map(x=>x.speaker).filter(Boolean)))speakers.append(h("option",{value:name},name));draw(); });
+  safeList("sermons", { filter: { is_published: true }, order: ["preached_on", false] }).then((r) => {
+    rows=r;
+    for(const name of new Set(r.map(x=>x.speaker).filter(Boolean)))speakers.append(h("option",{value:name},name));
+    for(const topic of new Set(["All",...r.map(x=>x.category).filter(Boolean)])){
+      catBox.append(h("button",{class:"chip-btn",type:"button","data-topic":topic,
+        onclick:()=>{cat=topic;shown=9;draw()}},topic==="All"?ds("All","ಎಲ್ಲ","सभी"):topic))
+    }
+    draw()
+  });
   return root;
 }
 function mediaGrid(kinds, emptyText, channelPath) {
@@ -263,15 +301,8 @@ function notesList() {
       const body=h("article",{class:"card stack",...(Site.frame?{"data-managed":"sermons","data-record":s.id}:{})},h("h3",null,s.title),
         h("small",null,[s.speaker,s.preached_on?fmtDate(s.preached_on):""].filter(Boolean).join(" · ")),
         s.notes_text?h("p",{style:{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}},s.notes_text):null);
-      if(s.notes_url?.startsWith("notes/"))body.append(h("button",{type:"button",class:"btn soft",onclick:async()=>{
-        try{
-          const blob=await DB.downloadNotes(s.notes_url);
-          const url=URL.createObjectURL(blob);
-          const link=h("a",{href:url,download:"sermon-notes."+s.notes_url.split(".").pop()});
-          link.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
-        }catch{toast("Could not download these notes.","bad");}
-      }},"Download notes"));
-      else if(/^https:\/\//i.test(s.notes_url))body.append(h("a",{class:"btn soft",href:s.notes_url,rel:"noopener noreferrer",target:"_blank"},"Open notes"));
+      const notes=sermonNotesAction(s.notes_url);
+      if(notes)body.append(notes);
       return body;
     }));
   });
@@ -279,12 +310,12 @@ function notesList() {
 function liveTab() {
   const yt = h("div", { class: "card" }, h("span", { class: "eyebrow" }, "YouTube Live"), h("h3", null, "Watch on YouTube"), createPlayer(null, { label: "Play live service", title: "Zion YouTube live", channel: true }),
     h("p", {class:"muted"}, t("watch.offline")),
-    h("div", { class: "cta-row" }, ctaBtn({ label: "YouTube", href: CONFIG.social.youtube, kind: "ghost", icon: "ext" })));
+    h("div", { class: "cta-row" }, ctaBtn({ label: "YouTube", href: CONFIG.social.youtube, sharedField:"YouTube", kind: "ghost", icon: "ext" })));
   const fbUrl = CONFIG.live.facebookUrl;
   const fb = h("div", { class: "card" }, h("span", { class: "eyebrow" }, "Facebook Live"), h("h3", null, "Watch on Facebook"),
     fbUrl ? h("div", { class: "player" }, h("iframe", { src: "https://www.facebook.com/plugins/video.php?href=" + encodeURIComponent(fbUrl) + "&show_text=false&width=560", title: "Zion Facebook live", loading: "lazy", allow: "autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share; fullscreen", allowFullscreen: true }))
       : h("div", { class: "note-card" }, h("p", null, CONFIG.social.facebook ? "Join us live on our Facebook page." : "Our Facebook Live will appear here once the church adds its Facebook page.")),
-    CONFIG.social.facebook ? h("div", { class: "cta-row" }, ctaBtn({ label: "Open Facebook", href: CONFIG.social.facebook, kind: "ghost", icon: "ext" })) : null);
+    CONFIG.social.facebook ? h("div", { class: "cta-row" }, ctaBtn({ label: "Open Facebook", href: CONFIG.social.facebook, sharedField:"Facebook", kind: "ghost", icon: "ext" })) : null);
   const sched = h("div", { class: "card" }, h("h3", null, "When we go live"), serviceRows(onsite()), h("p", { class: "muted small" }, "Services are streamed live when possible. Recordings are added to the Sermons tab."));
   return h("div", { class: "stack" }, h("div", { class: "grid g2" }, yt, fb), sched);
 }
@@ -329,7 +360,7 @@ function prayTabs() {
   const prayerOnly = (x) => x.type === "schedule" ? x.s.id === "yp" : (x.e.ministry === "prayer" || /prayer/i.test(x.e.title));
   return [
     { id:"request",label:wallLabel(),render:()=>h("section",{id:"home-wall",class:"section tight"},
-      dsButton(sendPrayerLabel(),()=>dsDialog(sendPrayerLabel(),prayerRequestForm()),"btn primary"),
+      dsFormDrawer(sendPrayerLabel(),prayerRequestForm()),
       prayerWall("approved")) },
     { id: "testimonies", label: ds("Answered prayers and testimonies","ಉತ್ತರಿಸಲ್ಪಟ್ಟ ಪ್ರಾರ್ಥನೆಗಳು ಮತ್ತು ಸಾಕ್ಷ್ಯಗಳು","प्रार्थनाओं के उत्तर और गवाहियाँ"), render: () => h("div", { class: "stack" }, testimonyForm(), prayerWall("answered"), testimoniesList(30)) },
     { id: "pastor", label: ds("Pastoral care and counselling","ಪಾಸ್ಟರ್ ಆರೈಕೆ ಮತ್ತು ಸಮಾಲೋಚನೆ","पास्टरीय देखभाल और परामर्श"), render: () => h("div", { class: "split two" }, requestForm("pastor", { heading: "Talk to a pastor or request counselling", intro: "A pastor will contact you. Choose how you would like to be reached.", fields: [f("care","How can we help?","select",{options:["Talk to a pastor","Spiritual counselling"],req:1}), f("how", "How should we reach you?", "select", { options: ["Phone call", "WhatsApp", "Visit me", "Meet at church"] })], messageLabel: "What would you like to talk about?" }), h("div", { class: "card pastel-lav" }, h("h3", null, "A listening ear"), h("p", null, "Whatever you are facing, you are welcome to reach out. What you share is treated with care and respect."))) },
@@ -400,19 +431,26 @@ function eventsPage(sub) {
 }
 function registerForEvent(e) {
   const me = DB.profile;
-  const form = buildForm([f("name", "Your name", "text", { req: 1 }), f("phone", "Phone", "tel", { req: 1 })], { name: me ? me.full_name : "", phone: me ? me.phone : "" });
+  const form=buildForm([
+    f("name",ds("Your name","ನಿಮ್ಮ ಹೆಸರು","आपका नाम"),"text",{req:1}),
+    f("phone",ds("Phone","ದೂರವಾಣಿ","फ़ोन"),"tel",{req:1})
+  ],{name:me?.full_name||"",phone:me?.phone||""},{publicForm:true});
   const err = h("p", { class: "note bad-text", role: "alert" });
-  const submit=h("button",{class:"btn primary",type:"submit"},"Register");
-  const root=h("div",{class:"card stack"},h("h1",null,"Register for "+e.title),h("form", { novalidate: true, onsubmit: async (ev) => {
+  const submit=h("button",{class:"btn primary",type:"submit"},ds("Register","ನೋಂದಾಯಿಸಿ","पंजीकरण करें"));
+  const root=h("div",{class:"card stack"},h("h1",null,ds("Register for "+e.title,e.title+" ಕಾರ್ಯಕ್ರಮಕ್ಕೆ ನೋಂದಾಯಿಸಿ",e.title+" के लिए पंजीकरण करें")),h("form", { novalidate: true, onsubmit: async (ev) => {
     ev.preventDefault(); err.textContent = "";
-    if (!form.validate()) { err.textContent = "Please fill in your name and phone."; return; }
+    if(!form.validate()){
+      err.textContent=ds("Please fill in your name and phone.","ನಿಮ್ಮ ಹೆಸರು ಮತ್ತು ದೂರವಾಣಿ ಸಂಖ್ಯೆಯನ್ನು ನಮೂದಿಸಿ.","अपना नाम और फ़ोन नंबर दर्ज करें।");
+      form.el.querySelector("[aria-invalid=true]")?.focus();
+      return;
+    }
     if(submit.disabled)return;
     submit.disabled=true;
     const v = form.values();
     try {
       await DB.insert("event_registrations", { event_id:e.id,profile_id:DB.user?.id||null,name:v.name,phone:v.phone });
-      root.replaceChildren(h("p",{role:"status"},"You are registered for "+e.title+"."));
-    } catch (_) {err.textContent="Registration unavailable. Check for a previous registration or a full event.";submit.disabled=false;}
+      root.replaceChildren(h("p",{role:"status"},ds("You are registered for "+e.title+".",e.title+" ಕಾರ್ಯಕ್ರಮಕ್ಕೆ ನಿಮ್ಮ ನೋಂದಣಿ ಪೂರ್ಣಗೊಂಡಿದೆ।",e.title+" के लिए आपका पंजीकरण हो गया है।")));
+    } catch (_) {err.textContent=ds("Registration unavailable. Check for a previous registration or a full event.","ನೋಂದಣಿ ಲಭ್ಯವಿಲ್ಲ. ನೀವು ಈಗಾಗಲೇ ನೋಂದಾಯಿಸಿದ್ದೀರಾ ಅಥವಾ ಸ್ಥಳಗಳು ಭರ್ತಿಯಾಗಿವೆಯೇ ಎಂದು ಪರಿಶೀಲಿಸಿ.","पंजीकरण उपलब्ध नहीं है। जाँचें कि आपने पहले पंजीकरण किया है या सभी स्थान भर गए हैं।");submit.disabled=false;}
   } }, h("p", { class: "muted" }, fmtDateTime(e.starts_at) + (e.location ? " · " + e.location : "")), form.el, err, h("div", { class: "row end" }, submit)));
   return root;
 }
@@ -435,15 +473,15 @@ function contactPage() {
   const forms=h("section",{id:"church-forms",tabindex:"-1"});
   const section=contactSections.find(x=>x.slug==="church-forms");
   renderBlocks(forms,section.blocks.filter(b=>b.req),{});
-  const cards=Object.values(D.locations).map(l=>h("article",{class:"card"},
+  const cards=Object.entries(D.locations).map(([id,l])=>h("article",{class:"card",...(Site.frame?{"data-location":id}:{})},
     h("h3",null,l.name),h("p",{class:"muted"},l.city),
     ctaBtn({label:t("contact.dirs").replace(" ↗",""),href:l.map,kind:"soft",icon:"map"})));
   const tr=(en,kn,hi)=>L(Q(en,kn,hi));
   const channels=h("aside",{class:"contact-direct"},
     h("h2",null,tr("Call the church","ಚರ್ಚ್‌ಗೆ ಕರೆ ಮಾಡಿ","चर्च को फ़ोन करें")),
-    CONFIG.phones.map(p=>h("a",{class:"contact-number",href:"tel:"+p},p.replace("+91","+91 "))),
-    CONFIG.email?h("a",{class:"contact-mail",href:"mailto:"+CONFIG.email},CONFIG.email):null,
-    ctaBtn({label:tr("Message on WhatsApp","WhatsApp ಸಂದೇಶ","WhatsApp पर संदेश भेजें"),href:"https://wa.me/"+CONFIG.whatsapp,kind:"primary",icon:"chat"}),
+    CONFIG.phones.map((p,i)=>h("a",{class:"contact-number",...(Site.frame&&i<2?{"data-shared-field":i===0?"Primary phone":"Second phone"}:{}),href:"tel:"+p},p.replace("+91","+91 "))),
+    CONFIG.email?h("a",{class:"contact-mail",...(Site.frame?{"data-shared-field":"Email"}:{}),href:"mailto:"+CONFIG.email},CONFIG.email):null,
+    ctaBtn({label:tr("Message on WhatsApp","WhatsApp ಸಂದೇಶ","WhatsApp पर संदेश भेजें"),href:"https://wa.me/"+CONFIG.whatsapp,sharedField:"WhatsApp digits",kind:"primary",icon:"chat"}),
     h("h3",null,tr("Follow us","ನಮ್ಮನ್ನು ಅನುಸರಿಸಿ","हमसे जुड़ें")),socialLinks());
   channels.querySelectorAll('a[href*="wa.me"]').forEach((a,i)=>{if(i)a.remove()});
   const message=requestForm("contact",{heading:tr("Send us a message","ನಮಗೆ ಸಂದೇಶ ಕಳುಹಿಸಿ","हमें संदेश भेजें"),messageLabel:tr("Message","ಸಂದೇಶ","संदेश")});
@@ -454,7 +492,7 @@ function contactPage() {
     message.hidden=index!==0;forms.hidden=index!==1;
     [...controls.children].forEach((button,i)=>button.setAttribute("aria-pressed",String(i===index)));
   }
-  options.forEach((label,i)=>controls.append(h("button",{type:"button",class:"btn ghost",onclick:()=>choose(i)},label)));
+  options.forEach((label,i)=>controls.append(h("button",{type:"button",class:"btn ghost",...(Site.frame?{"data-editor-switch":""}:{}),onclick:()=>choose(i)},label)));
   choose(currentRoute.sub==="forms"?1:0);
   return h("div",{class:"container section contact-page"},
     pageHead(t("nav.contact"),tr("We would love to hear from you","ನಿಮ್ಮೊಂದಿಗೆ ಮಾತನಾಡಲು ಬಯಸುತ್ತೇವೆ","हमें आपसे बात करके खुशी होगी"),t("contact.p")),

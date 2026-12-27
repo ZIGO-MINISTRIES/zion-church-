@@ -2,7 +2,7 @@
 const Site=(()=>{
  const local=(location.origin==="https://www.zigoministries.org"&&CONFIG.environment==="production"&&CONFIG.supabase.url==="https://hzrjqdiqghmvhrewwvlf.supabase.co");
  const frame=window.parent!==window && new URLSearchParams(location.search).has("content-preview");
- let pages={},ready=!local, preview=null;
+ let pages={},ready=!local,preview=null,pictures=new Map();
  const language=()=>I18N.langs.indexOf(lang);
  const localize=(v)=>v?.[language()]||v?.[0]||"";
  const canonical=(r)=>({"":"welcome","home/calendar":"home","home/services":"home",connect:"ministries",watch:"watch/live",pray:"pray/request","gatherings/weekly":"gatherings","contact/locations":"contact","contact/forms":"contact","home/wall":"home","events/upcoming":"events","events/calendar":"events","events/gallery":"events","give/online":"give","give/receipts":"give","give/transparency":"give"})[r]||r;
@@ -17,34 +17,47 @@ const Site=(()=>{
    Object.assign(CONFIG.social,d.social,{whatsapp:"https://wa.me/"+d.whatsapp,instagram:""});
    CONFIG.live.youtubeChannelId=d.channel;
    D.verseOptions=d.verseOptions||{};
-   D.readings=d.readings?.map(item=>[localize(item.text),localize(item.reference)])||[];
+
    D.schedule=d.schedule;const order=d.locationOrder||Object.keys(d.locations);
    D.locations=Object.fromEntries(order.filter(k=>d.locations[k]).map(k=>[k,d.locations[k]]));
    D.churchList=Object.values(D.locations).map(x=>x.place);
    Object.assign(I18N.T,d.names,{"footer.tag":d.footer});
  }
+ async function rpc(name,body){
+   const result=await fetch(CONFIG.supabase.url+"/rest/v1/rpc/"+name,{
+     method:"POST",headers:{apikey:CONFIG.supabase.anonKey,"Content-Type":"application/json"},
+     body:JSON.stringify(body),signal:AbortSignal.timeout(5000),redirect:"error"});
+   if(!result.ok)throw Error("Unavailable");
+   return result.json();
+ }
+ function prepare(r){
+   if(!local||!(CONFIG.staticPublic||CONFIG.edgeDesk))return null;
+   const key=route({...r}),cache=pictures;
+   const docs=[pages.settings,pages[key],key==="home"?pages.welcome:null].filter(Boolean);
+   const visits=[];
+   function scan(node){
+     if(!node||typeof node!=="object")return;
+     for(const field of Object.keys(node)){
+       const value=node[field];
+       if(typeof value==="string"&&/^\/content\/image\/[a-f0-9]{32}$/.test(value)){
+         if(!cache.has(value))cache.set(value,rpc("public_picture",{asset:value})
+           .then(data=>data?"data:image/webp;base64,"+data:"").catch(()=> ""));
+         visits.push(cache.get(value).then(image=>{
+           if(node[field]===value)node[field]=image;
+         }));
+       }else scan(value);
+     }
+   }
+   docs.forEach(scan);
+   return visits.length?Promise.all(visits):null;
+ }
  async function init(){
    if(!local)return;
    try{
-     async function rpc(name,body){
-       const result=await fetch(CONFIG.supabase.url+"/rest/v1/rpc/"+name,{
-         method:"POST",headers:{apikey:CONFIG.supabase.anonKey,"Content-Type":"application/json"},
-         body:JSON.stringify(body),signal:AbortSignal.timeout(5000),redirect:"error"});
-       if(!result.ok)throw Error("Unavailable");
-       return result.json();
-     }
      if(CONFIG.staticPublic||CONFIG.edgeDesk){
        pages=await rpc("public_edition",{});
-       const pictures=new Map();
-       function resolve(value){
-         if(typeof value==="string" && /^\/content\/image\/[a-f0-9]{32}$/.test(value)){
-           if(!pictures.has(value))pictures.set(value,rpc("public_picture",{asset:value}).then(data=>data?"data:image/webp;base64,"+data:"").catch(()=>""));
-           return pictures.get(value);
-         }
-         if(value&&typeof value==="object")return Promise.all(Object.keys(value).map(async key=>{value[key]=await resolve(value[key])})).then(()=>value);
-         return value;
-       }
-       await resolve(pages);
+       pictures=new Map();
+       await prepare(parseHash());
      }
      if(!pages.settings)throw Error();
      settings();ready=true;
@@ -73,12 +86,17 @@ const Site=(()=>{
     }
     return id;
  }
+ const sharedField=label=>frame&&label?{"data-shared-field":label}:{};
+ function sharedLinkAttrs(link){
+   return frame&&link?{"data-shared-link":JSON.stringify(link)}:{};
+ }
  function menu(links){
    const rows=pages.settings?.content?.header;
    if(!rows)return links;
-   return rows.filter(x=>!x.hidden&&availableLink(x.href)).map((x,i)=>{
+   return rows.flatMap((x,i)=>{
+      if(x.hidden||!availableLink(x.href))return [];
       const ref=links.find(l=>l.href===x.href);
-      return {...ref,id:ref?.id||"nav-"+i,href:x.href,label:localize(x.text)}
+      return {...ref,id:ref?.id||"nav-"+i,href:x.href,label:localize(x.text),sharedLink:frame?["header",i,x.href]:null}
    })
  }
  function nav(links){
@@ -101,7 +119,7 @@ const Site=(()=>{
     });
  }
  function availableLink(href){return !href.startsWith("#")||pages[lookup(href.slice(1))]?.content!==null}
- function paint(el,s={}){
+ function paint(el,s={},nativeMedia=false){
    const tokens={text:"color-text",bg:"color-bg",primary:"color-primary",heading:"font-heading",body:"font-body",size:"font-scale",space:"section-gap"};
    for(const [k,name] of Object.entries(tokens)){
      const v=s[k],p="--"+name;
@@ -118,14 +136,26 @@ const Site=(()=>{
      el.toggleAttribute("data-copy-"+k,valid);
      if(valid)el.style.setProperty("--copy-"+k,s[k]+unit);else el.style.removeProperty("--copy-"+k)
    }
+   const hasMedia=nativeMedia||el.classList.contains("cms-piece")&&el.querySelector(":scope > .cms-gallery");
+   if(hasMedia&&["stack","split"].includes(s.layout))el.dataset.cmsLayout=s.layout;
+   else delete el.dataset.cmsLayout;
+   for(const [k,prop,min,max,unit] of [["lineHeight","--cms-line-height",130,200,"%"],["paragraphGap","--cms-paragraph-gap",0,48,"px"]]){
+     if(Number.isInteger(s[k])&&s[k]>=min&&s[k]<=max)el.style.setProperty(prop,s[k]+unit);
+     else el.style.removeProperty(prop)
+   }
    el.style.removeProperty("--button-ink");
    if(/^#[0-9a-f]{6}$/i.test(s.primary)){
      const [r,g,b]=s.primary.slice(1).match(/../g).map(v=>parseInt(v,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);
      el.style.setProperty("--button-ink",.2126*r+.7152*g+.0722*b>.179?"#000":"#fff")
    }
  }
- function cards(el,items){
-   el.replaceChildren(...items.filter(c=>!c.hidden&&availableLink(c.href)).map(c=>h("a",{class:"card link",href:c.href},h("h3",null,localize(c.title)),localize(c.body)?h("p",null,localize(c.body)):null)))
+ function cards(el,items,group=0){
+   el.replaceChildren(...items.flatMap((c,i)=>{
+     if(c.hidden||!availableLink(c.href))return [];
+     const attrs={class:"card link",href:c.href};
+     if(frame){attrs["data-edit-card"]=i;attrs["data-edit-card-group"]=group}
+     return [h("a",attrs,h("h3",null,localize(c.title)),localize(c.body)?h("p",null,localize(c.body)):null)]
+   }))
  }
  function block(b){
    if(b.hidden)return null;
@@ -168,7 +198,7 @@ const Site=(()=>{
    else if(b.href)text.append(link());
    section.append(text);
    if(b.media?.length)section.append(h("div",{class:"cms-gallery"},b.media.map(src=>h("figure",null,h("img",{src,loading:"lazy",alt:localize(b.alt)})))));
-   if(cap&&!b.href)section.append(h("small",null,cap));
+   if(cap&&(!b.href||b.type==="Video"))section.append(h("small",{class:"cms-caption"},cap));
    return section;
  }
  function show(main,key){
@@ -187,9 +217,9 @@ const Site=(()=>{
       const el=sections[b.index]?.[1];if(!el)continue;
       if(b.hidden){el.remove();continue}
       if(key==="about/zion-today"&&b.facts)el.querySelector("[data-zion]")?.replaceWith(zionSnapshot(b.facts));
-      if(b.cards)el.querySelectorAll(":scope>.grid").forEach((grid,i)=>{if(b.cards[i])cards(grid,b.cards[i])});
+      if(b.cards)el.querySelectorAll(":scope>.grid").forEach((grid,i)=>{if(b.cards[i])cards(grid,b.cards[i],i)});
       if(frame)el.dataset.nativeSection=d.blocks.indexOf(b);
-      paint(el,b.design);const inputs=SiteFields.fields(el,key);
+      paint(el,b.design,SiteFields.nativeMediaLayout(key,b.index));const inputs=SiteFields.fields(el,key);
       inputs.forEach(({node,label,value},i)=>{
         const f=b.fields[i];if(!f||f.label!==label)return;
         if(key==="welcome"&&label==="Paragraph"&&f.value[language()]&&f.value[language()].trim()!==t("welcome.p").trim())node.dataset.customIntro="true";
@@ -233,21 +263,27 @@ const Site=(()=>{
    const brand=document.querySelector("#site-header .brand");
    if(brand){
      brand.querySelector("img").src=global.logo;
-     brand.querySelector(".name").replaceChildren(global.brand,h("small",null,global.abbr));
+     brand.querySelector(".name").replaceChildren(global.brand,h("small",frame?{"data-shared-field":"Abbreviations"}:null,global.abbr));
      brand.setAttribute("aria-label",global.brand+" home");
    }
-   const fb=document.querySelector(".foot-brand .brand");if(fb)fb.textContent=global.church;
+   const fb=document.querySelector(".foot-brand .brand");
+   if(fb){fb.textContent=global.church;if(frame)fb.dataset.sharedField="Church name";}
+   const footerMessage=document.querySelector(".foot-brand p");
+   if(frame&&footerMessage)footerMessage.dataset.sharedField="Footer message";
    const explore=document.querySelector(".foot-grid>div:nth-child(2) ul");
-   if(explore&&global.explore)explore.replaceChildren(...global.explore.filter(x=>!x.hidden&&availableLink(x.href)).map(x=>h("li",null,h("a",{href:x.href},localize(x.text)))));
+   if(explore&&global.explore)explore.replaceChildren(...global.explore.filter(x=>!x.hidden&&availableLink(x.href)).map(x=>h("li",null,h("a",{href:x.href,...sharedLinkAttrs(["explore",global.explore.indexOf(x),x.href])},localize(x.text)))));
    const links=document.querySelector(".foot-grid>div:last-child ul");
    links?.querySelectorAll(".shared-extra").forEach(x=>x.remove());
-   for(const it of global.footlinks||[])if(!it.hidden&&availableLink(it.href)&&![...document.querySelectorAll(".foot-grid a")].some(a=>a.getAttribute("href")===it.href))links?.append(h("li",{class:"shared-extra"},h("a",{href:it.href},localize(it.text))));
+   for(const it of global.footlinks||[])if(!it.hidden&&availableLink(it.href)&&![...document.querySelectorAll(".foot-grid a")].some(a=>a.getAttribute("href")===it.href))links?.append(h("li",{class:"shared-extra"},h("a",{href:it.href,...sharedLinkAttrs(["footlinks",global.footlinks.indexOf(it),it.href])},localize(it.text))));
    const copyright=document.querySelector(".foot-bottom span")||document.querySelector(".foot-bottom");
-   if(copyright)copyright.textContent="© "+new Date().getFullYear()+" "+global.copyright;
+   if(copyright){
+     copyright.textContent="© "+new Date().getFullYear()+" "+global.copyright;
+     if(frame)copyright.dataset.sharedField="Copyright";
+   }
    main.querySelector(".cms-notice")?.remove();
    if(d&&localize(global.notice))main.prepend(h("p",{class:"cms-notice"},localize(global.notice)));
    if(key==="welcome" && global.church!== "Zion Miracle Harvest Church"){
-      const title=main.querySelector(".welcome-photo h1 em");
+      const title=main.querySelector(".entry-top h1 em,.welcome-photo h1 em");
       if(title&&title.textContent.includes("Zion Miracle Harvest Church"))title.textContent=global.church;
    }
    if(d&&isPublic)VisualMap.apply(main,key,d,lang,frame);
@@ -268,7 +304,7 @@ const Site=(()=>{
    if(pages[key]&&!d)document.querySelector('meta[name="robots"]')?.setAttribute("content","noindex, nofollow");
  }
  function reading(k){const b=pages[k]?.content?.blocks.find(x=>x.type==="Native"&&!x.hidden);return b?.fields?.map(f=>localize(f.value))||[]}
- return {signIn:()=>localize(pages.settings?.content?.loginMessage)||"Authorized administrators only.",menu,paint,reading,init,nav,route,show,finish,block,local,frame,available:r=>pages[lookup(r)]?.content!==null,hidden:k=>local&&(!ready||pages[k]?.content===null)&&!["login","register","reset-password","portal","admin"].includes(k),
+ return {signIn:()=>localize(pages.settings?.content?.loginMessage)||"Authorized administrators only.",menu,sharedLinkAttrs,sharedField,prepare,readings:()=>pages.settings?.content?.readings?.map(item=>[localize(item.text),localize(item.reference)])||[],pageLabel:(route,fallback)=>localize(pages[lookup(route)]?.content?.label)||fallback,paint,reading,init,nav,route,show,finish,block,local,frame,available:r=>pages[lookup(r)]?.content!==null,hidden:k=>local&&(!ready||pages[k]?.content===null)&&!["login","register","reset-password","portal","admin"].includes(k),
  custom:k=>k.startsWith("page-")&&!!pages[k]?.content};
 })();
 
@@ -285,7 +321,7 @@ const VisualMap=(()=>{
    const found=[],counts=new Map();
    if(!root||["admin","portal","login","reset-password","register","give"].includes(key))return found;
    for(const el of root.querySelectorAll(selector)){
-     if((el.closest(restricted)&&!el.matches(".player-label,.contact-direct h2,.contact-direct h3,.od-story a,.od-invite h2,.od-invite h3"))||el.closest("form")&&!el.matches("label,legend,form h2,form h3")||el.matches("[type=submit],.way-mark,.way-arrow"))continue;
+     if((el.closest(restricted)&&!el.matches(".player-label,.contact-direct h2,.contact-direct h3,.od-story a,.od-invite h2,.od-invite h3"))||el.closest("form")&&!el.matches("label,legend,form h2,form h3,.form-card p.muted,button[type=submit]")||el.matches(".way-mark,.way-arrow"))continue;
      if(el.closest(".way-card")&&["about","ministries","visit"].includes(key))continue;
      const photo=el.tagName==="IMG";
      const imageSource=photo?el.getAttribute("src")||"":"";
@@ -341,6 +377,10 @@ const VisualMap=(()=>{
      if(["Georgia","Arial","Poppins","Verdana","Rounded"].includes(rule.font))style("font-family",rule.font+",sans-serif");
      if(rule.bold)style("font-weight","700");
      if(rule.italic)style("font-style","italic");
+     if(!photo&&rule.underline)style("text-decoration-line","underline");
+     if(!photo&&Number.isInteger(rule.lineHeight)&&rule.lineHeight>=130&&rule.lineHeight<=200)style("line-height",rule.lineHeight+"%");
+     if(photo&&["contain","cover"].includes(rule.fit))style("object-fit",rule.fit);
+     if(photo&&["center","top","bottom","left","right"].includes(rule.focus))style("object-position",rule.focus);
      if(rule.border)style("border","1px solid currentColor");
      if(rule.shadow)style("box-shadow","0 8px 22px #0003");
      if(rule.motion==="lift")el.classList.add("ve-lift");

@@ -1,5 +1,8 @@
 /* Editable static copy only. Live application data, forms and listeners stay in the native modules. */
 const SiteFields = {
+  nativeMediaLayout(route,index){
+    return route==="home"&&[0,2].includes(index)||route==="welcome"&&index===0;
+  },
   extra(el,key) {
     if(key==="visit/faq")return [...el.querySelectorAll(".faq details")].flatMap((entry,i)=>[0,8].includes(i)?[]:[entry.querySelector("summary"),entry.querySelector("p")]);
     if(["about/pastor","about/church-testimony","about/team"].includes(key))return [...el.querySelectorAll(".prose>.note-card>p")];

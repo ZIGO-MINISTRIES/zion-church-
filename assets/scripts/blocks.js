@@ -4,8 +4,8 @@ const itemTitle = (item) => item.tk ? t(item.tk + ".n") : L(item.title);
 const itemDesc = (item) => item.tk ? t(item.tk + ".d") : L(item.desc);
 
 function lazy(fn, loading) {
-  const box = h("div", { class: "lazy" }, h("p", { class: "muted" }, loading || "Loading…"));
-  fn().then((n) => box.replaceChildren(n)).catch((e) => { console.error(e); box.replaceChildren(h("p", { class: "muted" }, "Could not load this section right now.")); });
+  const box = h("div", { class: "lazy" }, h("p", { class: "muted", role:"status" }, loading || "Loading…"));
+  fn().then((n) => box.replaceChildren(n)).catch((e) => { console.error(e); box.replaceChildren(h("p", { class: "muted", role:"status" }, "Could not load this section right now.")); });
   return box;
 }
 function pendingNote(text) {
@@ -17,23 +17,28 @@ function serviceRows(list) {
   const wrap = h("div", { class: "card list-card" });
   list.forEach((s) => {
     const loc = D.locations[s.loc];
-    wrap.append(h("div", { class: "list-row" }, h("div", null, h("b", null, t(s.nameKey)), h("small", null, loc.name + " · " + loc.place)), h("strong", { class: "accent" }, fmtTime(s) + " · " + t("day." + s.day))));
+    wrap.append(h("div", { class: "list-row", ...(Site.frame&&s.id?{"data-service":s.id}:{}) }, h("div", null, h("b", null, t(s.nameKey)), h("small", null, loc.name + " · " + loc.place)), h("strong", { class: "accent" }, fmtTime(s) + " · " + t("day." + s.day))));
   });
   return wrap;
 }
 function locationLinks() {
   const wrap = h("div", { class: "card list-card" });
-  Object.values(D.locations).forEach((loc) => wrap.append(h("a", { class: "list-row link-row", href: loc.map, target: "_blank", rel: "noopener noreferrer" }, h("div", null, h("b", null, loc.name), h("small", null, loc.city)), h("span", { class: "accent" }, t("contact.dirs")))));
+  Object.entries(D.locations).forEach(([id,loc]) => wrap.append(h("a", { class: "list-row link-row", ...(Site.frame?{"data-location":id}:{}), href: loc.map, target: "_blank", rel: "noopener noreferrer" }, h("div", null, h("b", null, loc.name), h("small", null, loc.city)), h("span", { class: "accent" }, t("contact.dirs")))));
   return wrap;
 }
 function createPlayer(videoId, opts) {
   opts = opts || {};
-  const id = opts.channel && CONFIG.live.youtubeChannelId ? null : videoId || CONFIG.live.youtubeVideoId || (D.sermons[0] && youtubeId(D.sermons[0].video_url));
+  const channel=opts.channel?CONFIG.live.youtubeChannelId:"";
+  const candidate=videoId||CONFIG.live.youtubeVideoId||(D.sermons[0]&&youtubeId(D.sermons[0].video_url));
+  const id=!channel&&/^[A-Za-z0-9_-]{11}$/.test(candidate||"")?candidate:null;
+  const channelSettings=Site.sharedField(opts.channel?"YouTube channel ID":null);
+  if(!channel&&!id)return h("div",{class:"note-card",...channelSettings},h("p",null,t("watch.offline")),
+    CONFIG.social.youtube?ctaBtn({label:"YouTube",href:CONFIG.social.youtube,sharedField:"YouTube",kind:"ghost",icon:"ext"}):null);
   const box = h("div", { class: id ? "player" : "player channel-art" });
-  const btn = h("button", { class: "player-btn", type: "button", "aria-label": "Play video" }, id ? h("img", { src: "https://img.youtube.com/vi/" + id + "/hqdefault.jpg", alt: "", loading: "lazy", width: 480, height: 360 }) : null, h("span", { class: "play-ico" }, icon("play", 26)), h("span", { class: "player-label" }, opts.label || "Play video"));
+  const btn = h("button", { class: "player-btn", ...channelSettings, type: "button", "aria-label": "Play video" }, id ? h("img", { src: "https://img.youtube.com/vi/" + id + "/hqdefault.jpg", alt: "", loading: "lazy", width: 480, height: 360 }) : null, h("span", { class: "play-ico" }, icon("play", 26)), h("span", { class: "player-label" }, opts.label || "Play video"));
   btn.addEventListener("click", () => {
-    const src = opts.channel && CONFIG.live.youtubeChannelId
-      ? "https://www.youtube-nocookie.com/embed/live_stream?channel=" + encodeURIComponent(CONFIG.live.youtubeChannelId) + "&autoplay=1&rel=0"
+    const src = channel
+      ? "https://www.youtube-nocookie.com/embed/live_stream?channel=" + encodeURIComponent(channel) + "&autoplay=1&rel=0"
       : "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(id) + "?autoplay=1&rel=0";
     box.replaceChildren(h("iframe", { src, title: opts.title || "Zion Miracle Harvest Church video", allow: "accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen", allowFullscreen: true, referrerPolicy: "strict-origin-when-cross-origin" }));
   });
@@ -56,12 +61,15 @@ function cellsList() {
     return grid;
   });
 }
+function managedRecord(area, id) {
+  return Site.frame && id ? { "data-managed": area, "data-record": id } : {};
+}
 function reportsList(limit) {
   return lazy(async () => {
     const rows = await safeList("outreach_reports", { filter: { is_public: true }, order: ["report_date", false], limit: limit || 20 });
     if (!rows.length) return pendingNote("Outreach reports will be shared here after each outreach.");
     const list = h("div", { class: "stack" });
-    rows.forEach((r) => list.append(h("article", { class: "card" },
+    rows.forEach((r) => list.append(h("article", { class: "card", ...managedRecord("outreach", r.id) },
       h("span", { class: "eyebrow" }, fmtDate(r.report_date) + (r.location ? " · " + r.location : "")), h("h3", null, r.title), h("p", null, r.summary),
       h("div", { class: "chips" }, r.people_reached != null ? h("span", { class: "chip" }, r.people_reached + " people reached") : null, r.decisions != null ? h("span", { class: "chip" }, r.decisions + " decisions for Christ") : null))));
     return list;
@@ -72,7 +80,7 @@ function testimoniesList(limit) {
     const rows = await safeList("testimonies", { filter: { status: "approved" }, order: ["created_at", false], limit: limit || 50 });
     if (!rows.length) return h("div", { class: "empty card" }, h("p", null, t("testi.empty")));
     const grid = h("div", { class: "grid g2" });
-    rows.forEach((x) => grid.append(h("figure", { class: "card quote-card" }, h("blockquote", null, "“" + x.text + "”"), h("figcaption", null, "— " + [x.name || "A church member", x.place].filter(Boolean).join(", ")))));
+    rows.forEach((x) => grid.append(h("figure", { class: "card quote-card", ...managedRecord("testimonies", x.id) }, h("blockquote", null, "“" + x.text + "”"), h("figcaption", null, "— " + [x.name || "A church member", x.place].filter(Boolean).join(", ")))));
     return grid;
   });
 }
@@ -103,26 +111,33 @@ async function galleryIndex(){
  const [legacy,albums]=await Promise.all([safeList("media_items",{filter:galleryFilter,legacyGallery:true}),safeList("media_items",{filter:galleryFilter,albumIndex:true})]);
  return [...legacy,...albums].filter(m=>m.kind==="gallery"&&m.is_published===true);
 }
+const eventTitleKey=value=>String(value||"").trim().toLowerCase();
+function eventMediaAssociation(events,media){
+ const album=Boolean(media.url?.includes("#events/gallery/"));
+ const id=album?media.id:media.event_id||/^event:\s*([\w-]+)/i.exec(media.description||"")?.[1];
+ const title=eventTitleKey(media.title);
+ const matches=events.filter(e=>id?e.id===id:title&&eventTitleKey(e.title)===title);
+ return {album,explicit:Boolean(id),event:matches.length===1?matches[0]:null,ambiguous:matches.length>1};
+}
+function datedCalendarRecords(events,programs){
+ return [...events,...programs.filter(p=>p.status==="published").map(p=>({...p,ministry:"prayer",prayerProgram:true,description:p.details}))];
+}
 function eventPhotos(events,media){
- const norm=v=>String(v||"").trim().toLowerCase();
  const photos=[];
  function add(src,caption,event,mediaId){
   if(!/^(https:\/\/|\/?assets\/)/i.test(src||"")||photos.some(p=>p.src===src&&p.event?.id===event?.id))return;
   photos.push({src,caption,event,mediaId});
  }
  for(const m of media){
-  const album=m.url?.includes("#events/gallery/");
-  const id=album?m.id:m.event_id||/^event:\s*([\w-]+)/i.exec(m.description||"")?.[1];
-  const matches=events.filter(e=>id?e.id===id:norm(m.title)===norm(e.title));
-  const event=matches.length===1?matches[0]:null;
-  if(id&&!event)continue;
+  const {album,explicit,event}=eventMediaAssociation(events,m);
+  if(explicit&&!event)continue;
   if(album)photos.unshift({album:m.id,url:m.url,event});
   else add(m.url,m.title,event,m.id);
  }
  for(const e of events)add(e.poster_url,e.title,e);
  for(const pic of D.gallery){
-  const match=events.filter(e=>norm(pic.caption)===norm(e.title));
-  add(pic.src,pic.caption,match.length===1?match[0]:null);
+  const {event}=eventMediaAssociation(events,{title:pic.caption});
+  add(pic.src,pic.caption,event);
  }
  return photos;
 }
@@ -147,7 +162,7 @@ function fullGallery(items,title){
   if(!dlg.open)return;
   clear(body);
   if(!list.length)body.textContent=ds("No photos yet","ಚಿತ್ರಗಳಿಲ್ಲ","अभी तस्वीरें नहीं हैं");
-  list.forEach((p,i)=>body.append(h("button",{type:"button",...(Site.frame&&p.event?.id&&p.album?{"data-managed":"album","data-record":p.event.id}:Site.frame&&p.mediaId?{"data-managed":"media","data-record":p.mediaId}:Site.frame&&p.event?{"data-managed":"events","data-record":p.event.id}:{}),onclick:()=>photoViewer(list,i)},
+  list.forEach((p,i)=>body.append(h("button",{type:"button",...(Site.frame&&p.event?.id&&p.album?managedRecord(p.event.prayerProgram ? "program-album" : "album", p.event.id):Site.frame&&p.mediaId?{"data-managed":"media","data-record":p.mediaId}:Site.frame&&p.event?{"data-managed":"events","data-record":p.event.id}:{}),onclick:()=>photoViewer(list,i)},
    h("img",{src:p.thumb||p.src,alt:p.caption||p.event?.title||title,loading:"lazy"}),h("span",null,p.event?.title||p.caption))));
  }).catch(()=>body.textContent=photoError());
 }
@@ -245,6 +260,9 @@ function calendarWidget(filterFn,publicEvents,onRefresh,{openGallery=false}={}) 
   const detail = h("div", { class: "cal-detail card" });
   let refreshing=false,photos=[],active;
   const locale={en:"en-IN",kn:"kn-IN",hi:"hi-IN"}[lang]||"en-IN";
+  const dateFormat=new Intl.DateTimeFormat(locale,{day:"numeric",month:"long",year:"numeric",timeZone:"UTC"});
+  const dateText=(y,m,d)=>dateFormat.format(new Date(Date.UTC(y,m,d)));
+  const countText=n=>ds(n+" items",n+" ಕಾರ್ಯಕ್ರಮಗಳು",n+" कार्यक्रम");
   const full=ds("View full gallery","ಎಲ್ಲಾ ಚಿತ್ರಗಳು","पूरी गैलरी देखें");
   box.preview=(e,anchor)=>openDay([e],anchor);
   function openDay(day,anchor){
@@ -258,7 +276,7 @@ function calendarWidget(filterFn,publicEvents,onRefresh,{openGallery=false}={}) 
     try{
       const [eventRows,media,programs]=await Promise.all([initial&&publicEvents?publicEvents:calendarEvents(),galleryIndex(),
         safeList("prayer_programs",{filter:{status:"published"},order:["starts_at",true]})]);
-      const rows=[...eventRows,...programs.filter(p=>p.status==="published").map(p=>({...p,ministry:"prayer",prayerProgram:true,description:p.details}))];
+      const rows=datedCalendarRecords(eventRows,programs);
       const next=eventPhotos(rows,media);
       if(!initial&&JSON.stringify(rows)===JSON.stringify(events)&&JSON.stringify(next)===JSON.stringify(photos))return;
       events=rows;photos=next;
@@ -292,7 +310,7 @@ function calendarWidget(filterFn,publicEvents,onRefresh,{openGallery=false}={}) 
     for (let i = 0; i < first; i++) grid.append(h("div", { class: "cal-cell blank" }));
     for (let d = 1; d <= days; d++) {
       const its = itemsFor(year, month, d), isToday = year === wall.getUTCFullYear() && month === wall.getUTCMonth() && d === wall.getUTCDate();
-      const cell = h("button", { class: "cal-cell" + (isToday ? " today" : "") + (selected === d ? " sel" : ""), type: "button", "aria-label": d + " " + MONTHS[month] + ", " + its.length + " items", onclick: () => {
+      const cell = h("button", { class: "cal-cell" + (isToday ? " today" : "") + (selected === d ? " sel" : ""), type: "button", "aria-label": dateText(year,month,d)+", "+countText(its.length), onclick: () => {
         selected=d;draw();
         box.querySelector(".cal-cell.sel")?.focus({preventScroll:true});
         const dayEvents=events.filter(e=>its.some(x=>x.kind==="event"&&x.id===e.id));
@@ -313,8 +331,8 @@ function calendarWidget(filterFn,publicEvents,onRefresh,{openGallery=false}={}) 
     const sel = selected || (year === wall.getUTCFullYear() && month === wall.getUTCMonth() ? wall.getUTCDate() : 1);
     const its = itemsFor(year, month, sel);
     clear(detail);
-    detail.append(h("h4", null, sel + " " + MONTHS[month] + " " + year));
-    if (!its.length) detail.append(h("p", { class: "muted" }, "Nothing scheduled."));
+    detail.append(h("h4", null, dateText(year,month,sel)));
+    if (!its.length) detail.append(h("p", { class: "muted" }, ds("Nothing scheduled.","ಯಾವುದೇ ಕಾರ್ಯಕ್ರಮ ನಿಗದಿಯಾಗಿಲ್ಲ.","कोई कार्यक्रम निर्धारित नहीं है।")));
     its.forEach((x) => detail.append(h("div", { class: "list-row" }, h("div", null, h("b", null, x.title), h("small", null, x.place)), h("span", { class: "accent" }, x.time))));
     box.append(detail);
     const matching=events.filter(e=>its.some(x=>x.kind==="event"&&x.id===e.id));
@@ -324,7 +342,7 @@ function calendarWidget(filterFn,publicEvents,onRefresh,{openGallery=false}={}) 
     }else if(its.length){
       detail.append(h("p",{class:"muted"},ds("No photos have been published for this date.","ಈ ದಿನದ ಚಿತ್ರಗಳನ್ನು ಪ್ರಕಟಿಸಲಾಗಿಲ್ಲ.","इस तारीख के लिए तस्वीरें प्रकाशित नहीं हुई हैं।")));
     }
-    box.append(h("div", { class: "legend" }, h("span", null, h("i", { class: "dot service" }), "Service"), h("span", null, h("i", { class: "dot online" }), "Online"), h("span", null, h("i", { class: "dot event" }), "Event")));
+    box.append(h("div", { class: "legend" }, h("span", null, h("i", { class: "dot service" }), ds("Service","ಆರಾಧನೆ","आराधना")), h("span", null, h("i", { class: "dot online" }), t("online")), h("span", null, h("i", { class: "dot event" }), ds("Event","ಕಾರ್ಯಕ್ರಮ","कार्यक्रम"))));
   }
   draw(); load(true);
   return box;
@@ -348,12 +366,12 @@ function renderBlocks(root, blocks, ctx) {
     else if (b.reports) root.append(reportsList(10));
     else if (b.testimonies) root.append(testimoniesList(30));
     else if (b.faq) root.append(faqList());
-    else if (b.visitor && Site.available("visit/first-time")) root.append(visitorForm());
+    else if (b.visitor && Site.available("visit/first-time")) root.append(dsFormDrawer(ds("Plan your visit","ನಿಮ್ಮ ಭೇಟಿಯನ್ನು ಯೋಜಿಸಿ","अपनी यात्रा की योजना बनाएँ"),visitorForm()));
     else if (b.req) root.append(requestForm(b.req.kind, Object.assign({}, b.req, ctx.prefix ? { prefix: ctx.prefix } : {})));
     else if (b.gather) {
       const s = D.schedule.find((x) => x.id === b.gather);
       if (!s) return;
-      const card = h("div", { class: "card pastel-lav gather-card" }, h("span", { class: "eyebrow" }, t("every." + s.day)), h("h3", null, t(s.nameKey)), h("p", { class: "muted" }, fmtTime(s) + " · " + t("online")));
+      const card = h("div", { class: "card pastel-lav gather-card", ...(Site.frame?{"data-service":s.id}:{}) }, h("span", { class: "eyebrow" }, t("every." + s.day)), h("h3", null, t(s.nameKey)), h("p", { class: "muted" }, fmtTime(s) + " · " + t("online")));
       card.append(ctaBtn(s.join ? { label: t("g.join"), href: s.join } : { label: t("g.link"), wa: "Hello Zion Miracle Harvest Church, please share the online link for " + I18N.T[s.nameKey][0] + "." }));
       root.append(card);
     } else if (b.zion) {
@@ -450,7 +468,9 @@ function sectionPage(page, sub) {
     body.append(h("h2",null,resources.label),resources.render());
   }
   if (page === "ministries") {
-    body.append(h("h3", { class: "blk-h" }, t("m.involved")), requestForm("ministry", { heading: "Ask about " + itemTitle(item), prefix: "Ministry: " + itemTitle(item) + "\n", messageLabel: "What would you like to know?" }));
+    body.append(h("h3", { class: "blk-h" }, t("m.involved")),
+      dsFormDrawer(ds("Ask about this ministry","ಈ ಸೇವೆಯ ಬಗ್ಗೆ ವಿಚಾರಿಸಿ","इस सेवकाई के बारे में पूछें"),
+        requestForm("ministry", { heading: "Ask about " + itemTitle(item), prefix: "Ministry: " + itemTitle(item) + "\n", messageLabel: "What would you like to know?" })));
   }
   const pager = h("nav", { class: "pager", "aria-label": "More pages" });
   const mk = (it, label, cls) => h("a", { class: cls, href: "#" + page + "/" + it.slug }, h("small", null, label), h("b", null, itemTitle(it)));

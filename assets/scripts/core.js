@@ -122,7 +122,11 @@ function toast(msg, kind) {
 function modal(opts) {
   const prev = document.activeElement;
   const close = () => { if (opts.canClose && !opts.canClose()) return; back.remove(); document.removeEventListener("keydown", onKey); document.body.classList.remove("lock"); if (prev && prev.focus) prev.focus(); if (opts.onClose) opts.onClose(); };
-  const onKey = (e) => { if (e.key === "Escape") close(); };
+  const onKey = (e) => {
+    if(e.key!=="Escape"||e.defaultPrevented||document.querySelector("dialog:modal")||[...document.querySelectorAll(".modal-back")].at(-1)!==back)return;
+    e.preventDefault();
+    close();
+  };
   const head = h("div", { class: "modal-head" }, h("h3", null, opts.title || ""), h("button", { class: "icon-btn", type: "button", "aria-label": "Close", onclick: close }, icon("close")));
   const box = h("div", { class: "modal" + (opts.wide ? " wide" : ""), role: "dialog", "aria-modal": "true", "aria-label": opts.title || "Dialog" }, head, h("div", { class: "modal-body" }, opts.body));
   const back = h("div", { class: "modal-back", onmousedown: (e) => { if (e.target === back) close(); } }, box);

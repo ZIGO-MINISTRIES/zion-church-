@@ -48,7 +48,7 @@ function programSchedule(){
     }
     const upcoming=rows.filter(r=>Date.parse(r.ends_at)>Date.now());
     if(!upcoming.length)return emptyState(t("daily.empty"),"");
-    return h("div",{class:"grid g2"},upcoming.map(r=>h("article",{class:"card stack"},
+    return h("div",{class:"grid g2"},upcoming.map(r=>h("article",{class:"card stack",...managedRecord("programs",r.id)},
       h("small",null,fmtDateTime(r.starts_at)+" to "+fmtDateTime(r.ends_at)+" IST"),
       h("h2",null,r.title),h("p",null,r.details||""),
       /^https:\/\//i.test(r.join_url)?h("a",{class:"btn primary",href:r.join_url,target:"_blank",rel:"noopener noreferrer"},"Join online"):null)));
