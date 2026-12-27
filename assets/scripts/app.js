@@ -267,7 +267,8 @@ function openDoor(main,key){
   const welcome=(key==="welcome"?main:shell).querySelector(".welcome-page");
   if(!home)return;
   const tr=doorText, tag=(x)=>h("span",{class:"eyebrow"},x),
-    a=(href,label)=>h("a",{href},label," ↗"),row=(...els)=>h("div",{class:"od-links"},...els),
+    a=(href,label)=>h("a",{href,class:"od-link"},label,h("span",{class:"od-link-arrow","aria-hidden":"true"},icon("arrow",18))),
+    row=(...els)=>h("div",{class:"od-links"},...els),
     panel=(name,...els)=>h("section",{class:"od-band "+name},...els);
   const hero=home.querySelector(".hero"),intro=welcome?.querySelector(".welcome-photo"),
     details=welcome?.querySelector(".welcome-details"), art=hero?.querySelector(".gather-photo");
@@ -292,12 +293,14 @@ function openDoor(main,key){
     watch.firstElementChild.append(row(a("#watch/sermons",tr("Browse sermons","ಪ್ರಸಂಗಗಳು","उपदेश देखें")),a("#watch/notes",tr("Sermon notes","ಪ್ರಸಂಗ ಟಿಪ್ಪಣಿಗಳು","उपदेश नोट्स"))));
   }
   const next=home.querySelector(".next-card")?.closest("section");
-  const top=[];
-  const vision=Site.reading("about/vision"), mission=Site.reading("about/mission");
-  if(vision[1])top.push(panel("od-story",h("div",null,tag(vision[0]),h("h2",null,vision[1])),
-    h("div",null,h("p",null,vision[3]),mission[1]?h("p",null,mission[1]):null,row(a("#about",t("nav.about")),a("#about/vision",vision[0]),mission[0]?a("#about/mission",mission[0]):null))));
-  if(next)top.push(next);
-  if(hero)hero.after(...top);else home.prepend(...top);
+  const theme=home.querySelector(".year-banner");
+  if(next){
+    if(hero)hero.after(next);else home.prepend(next);
+    if(theme)next.before(theme);
+  }
+  const gallery=homeGallery();
+  const galleryAfter=home.querySelector(".od-watch")||next||theme||hero;
+  if(galleryAfter)galleryAfter.after(gallery);else home.prepend(gallery);
   const wall=home.querySelector("#home-wall");
   if(wall){
     wall.remove();
@@ -432,7 +435,7 @@ function dsMenu(nav,tg,open){
 function dsWelcome(home){
  const hero=home.querySelector(".od-opening");if(!hero)return;
  const next=home.querySelector(".next-card");
- if(next){next.closest("section").classList.add("san-time");hero.after(next.closest("section"))}
+ if(next)next.closest("section").classList.add("san-time");
  hero.querySelector(".cta-row:empty")?.remove();
  const paths=h("nav",{class:"san-paths","aria-label":t("b2.explore")});
  for(const [href,name,desc,ic] of [["#visit",t("nav.visit"),t("b2.visit.desc"),"map"],["#watch/sermons",t("b2.watch"),t("b2.watch.desc"),"video"],["#ministries",ds("Connect & groups","ಸಂಪರ್ಕ ಮತ್ತು ಗುಂಪುಗಳು","समूह"),t("b2.min.desc"),"users"],["#pray/request",ds("Prayer wall","ಪ್ರಾರ್ಥನಾ ಗೋಡೆ","प्रार्थना दीवार"),t("b2.pray.desc"),"heart"]]){
@@ -510,7 +513,7 @@ function dsTheater(s){
    const sec=m[1].split(":").reduce((n,x)=>n*60+Number(x),0);
    body.lastChild.append(dsButton(m[0],()=>play(sec)))
  }
- dsDialog(s.title,body,"theater");
+ return dsDialog(s.title,body,"theater");
 }
 
 

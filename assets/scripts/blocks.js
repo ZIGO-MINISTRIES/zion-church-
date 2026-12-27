@@ -111,6 +111,99 @@ async function galleryIndex(){
  const [legacy,albums]=await Promise.all([safeList("media_items",{filter:galleryFilter,legacyGallery:true}),safeList("media_items",{filter:galleryFilter,albumIndex:true})]);
  return [...legacy,...albums].filter(m=>m.kind==="gallery"&&m.is_published===true);
 }
+function galleryVideoId(source){
+  try{
+    const url=new URL(source);
+    if(!["https://www.youtube.com","https://youtube.com","https://youtu.be"].includes(url.origin)||url.username||url.password)return "";
+    return youtubeId(url.href)
+  }catch{return ""}
+}
+function homeGallery(){
+  const title=ds("Life at Zion","ಜಿಯೋನ್‌ನಲ್ಲಿ ಜೀವನ","ज़ायन में जीवन");
+  const fallback={title:ds("Worship at Zion","ಜಿಯೋನ್‌ನಲ್ಲಿ ಆರಾಧನೆ","ज़ायन में आराधना"),src:"assets/media/backgrounds/home-hero.jpg"};
+  const panel=h("section",{class:"container section home-gallery","aria-label":title},h("h2",null,title));
+  const visual=h("div",{class:"home-gallery-viewport"});
+  const caption=h("p",{class:"home-gallery-caption","aria-live":"off"});
+  const dots=h("div",{class:"home-gallery-dots",role:"group",
+    "aria-label":ds("Choose a slide","ಚಿತ್ರವನ್ನು ಆಯ್ಕೆಮಾಡಿ","स्लाइड चुनें")});
+  const motion=matchMedia("(prefers-reduced-motion: reduce)");
+  let slides=[fallback],index=0,timer,active=true,visible=false,manualPause=motion.matches,hovering=false,viewer=false;
+  const toggle=h("button",{type:"button",class:"btn soft",onclick:()=>{manualPause=!manualPause;sync()}});
+  const previous=ds("Previous slide","ಹಿಂದಿನ ಚಿತ್ರ","पिछली स्लाइड");
+  const next=ds("Next slide","ಮುಂದಿನ ಚಿತ್ರ","अगली स्लाइड");
+  const button=(text,dir)=>h("button",{type:"button",class:"btn soft","aria-label":text,onclick:()=>go(index+dir,true)},dir<0?"←":"→");
+  const controls=h("div",{class:"home-gallery-controls","data-gallery-controls":"",hidden:true},button(previous,-1),dots,button(next,1),toggle);
+  panel.append(visual,h("div",{class:"home-gallery-meta"},caption,controls));
+
+  function sync(){
+    clearTimeout(timer);
+    const focused=panel.contains(document.activeElement)&&document.activeElement!==toggle;
+    const playing=active&&visible&&!document.hidden&&!manualPause&&!hovering&&!focused&&!viewer&&slides.length>1;
+    panel.classList.toggle("is-rotating",playing);
+    caption.setAttribute("aria-live",playing?"off":"polite");
+    toggle.textContent=manualPause?ds("Play slideshow","ಚಿತ್ರ ಸರಣಿ ಚಲಾಯಿಸಿ","स्लाइडशो चलाएँ"):
+      ds("Pause slideshow","ಚಿತ್ರ ಸರಣಿ ವಿರಾಮ","स्लाइडशो रोकें");
+    if(playing)timer=setTimeout(()=>go(index+1),4000)
+  }
+  function go(nextIndex,user=false){
+    index=(nextIndex+slides.length)%slides.length;
+    const slide=slides[index];
+    const image=h("img",{src:slide.src,alt:"",decoding:"async",loading:"lazy"});
+    image.addEventListener("error",()=>{if(image.getAttribute("src")!==fallback.src)image.src=fallback.src},{once:true});
+    const name=slide.video?ds("Play video","ವೀಡಿಯೊ ಚಲಾಯಿಸಿ","वीडियो चलाएँ"):ds("Enlarge photo","ಚಿತ್ರ ಹಿಗ್ಗಿಸಿ","फ़ोटो बड़ी करें");
+    const card=h("button",{type:"button",class:"home-gallery-media","aria-label":name+": "+slide.title,
+      ...managedRecord("media",slide.id),onclick:()=>{
+        viewer=true;sync();
+        const dialog=slide.video?dsTheater({title:slide.title,video_url:"https://youtu.be/"+slide.video}):
+          dsDialog(slide.title,h("div",{class:"album-slide"},h("img",{src:slide.src,alt:slide.title,decoding:"async"})),"event-day album-large");
+        dialog?.addEventListener("close",()=>{viewer=false;sync()},{once:true})
+      }},image,h("span",{class:"home-gallery-action","aria-hidden":"true"},icon(slide.video?"play":"ext",21),name));
+    visual.replaceChildren(card);
+    caption.textContent=slide.title;
+    for(const [i,dot] of [...dots.children].entries())dot.setAttribute("aria-current",String(i===index));
+    if(user)manualPause=true;
+    sync();
+  }
+  function onMotion(){manualPause=motion.matches;sync()}
+  const observer=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;sync()},{threshold:.25});
+  observer.observe(visual);
+  panel.addEventListener("pointerenter",e=>{if(e.pointerType==="mouse"){hovering=true;sync()}});
+  panel.addEventListener("pointerleave",()=>{hovering=false;sync()});
+  panel.addEventListener("focusin",sync);
+  panel.addEventListener("focusout",()=>queueMicrotask(sync));
+  panel.addEventListener("keydown",e=>{
+    if(!["ArrowLeft","ArrowRight"].includes(e.key)||slides.length<2)return;
+    e.preventDefault();go(index+(e.key==="ArrowRight"?1:-1),true);dots.children[index].focus()
+  });
+  document.addEventListener("visibilitychange",sync);
+  motion.addEventListener("change",onMotion);
+  onLeave(()=>{
+    active=false;
+    observer.disconnect();clearTimeout(timer);
+    document.removeEventListener("visibilitychange",sync);
+    motion.removeEventListener("change",onMotion)
+  });
+  go(0);
+  safeList("media_items",{filter:galleryFilter,legacyGallery:true,order:["created_at",false],limit:12}).then(rows=>{
+    if(!active)return;
+    const nextSlides=[];
+    for(const row of rows){
+      if(row.kind!=="gallery"||row.is_published!==true||!row.title)continue;
+      const video=galleryVideoId(row.url);
+      const src=video?"https://img.youtube.com/vi/"+video+"/hqdefault.jpg":row.url;
+      if(!/^(?:https:\/\/[^\s]+|assets\/media\/[^\s]+)$/i.test(src||"")||nextSlides.some(x=>x.src===src))continue;
+      nextSlides.push({title:row.title,src,video,id:row.id})
+    }
+    if(!nextSlides.length)return;
+    slides=nextSlides;
+    if(slides.every(x=>x.video))slides.unshift(fallback);
+    controls.hidden=slides.length<2;
+    dots.replaceChildren(...slides.map((slide,i)=>h("button",{type:"button",
+      "aria-label":(i+1)+". "+slide.title,onclick:()=>go(i,true)})));
+    go(0)
+  });
+  return panel
+}
 const eventTitleKey=value=>String(value||"").trim().toLowerCase();
 function eventMediaAssociation(events,media){
  const album=Boolean(media.url?.includes("#events/gallery/"));
@@ -132,7 +225,7 @@ function eventPhotos(events,media){
   const {album,explicit,event}=eventMediaAssociation(events,m);
   if(explicit&&!event)continue;
   if(album)photos.unshift({album:m.id,url:m.url,event});
-  else add(m.url,m.title,event,m.id);
+  else if(!galleryVideoId(m.url))add(m.url,m.title,event,m.id);
  }
  for(const e of events)add(e.poster_url,e.title,e);
  for(const pic of D.gallery){

@@ -888,3 +888,71 @@ html[data-theme] body #main [style*="--cms-paragraph-gap"] p + p{margin-block-st
 .album-pop label + .date-album .album-slide:first-child {
   padding-top: 0;
 }
+
+/* Home gallery */
+.home-gallery{display:grid;gap:1rem}
+.home-gallery h2{margin:0}
+.home-gallery-viewport{
+ position:relative;isolation:isolate;overflow:hidden;border:1px solid var(--edge);
+ border-radius:clamp(16px,4vw,36px) 12px clamp(16px,4vw,36px) 12px;
+ background:var(--glass);
+ box-shadow:var(--shadow);
+}
+.home-gallery-media::after{
+ position:absolute;inset:auto 0 0;content:"";height:3px;background:var(--gold);
+ transform:scaleX(0);transform-origin:left;pointer-events:none;
+}
+.home-gallery.is-rotating .home-gallery-media::after{animation:home-gallery-time 4s linear both}
+@keyframes home-gallery-time{to{transform:scaleX(1)}}
+.home-gallery-media{
+ display:block;position:relative;width:100%;padding:0;border:0;aspect-ratio:2.35;
+ min-height:190px;color:var(--ink);background:none;cursor:pointer;text-align:start;
+}
+.home-gallery-media img{display:block;width:100%;height:100%;object-fit:cover}
+.home-gallery-media[aria-label]::before{content:"";position:absolute;inset:40% 0 0;background:linear-gradient(transparent,color-mix(in srgb,var(--bg) 85%,transparent));pointer-events:none}
+.home-gallery-media:focus-visible{outline:3px solid var(--gold);outline-offset:-5px}
+.home-gallery-action{position:absolute;bottom:1rem;left:1rem;display:flex;align-items:center;gap:.55rem;
+ padding:.55rem .85rem;border:1px solid var(--edge);border-radius:100px;background:var(--bg);color:var(--ink)}
+.home-gallery-media:hover .home-gallery-action{border-color:var(--gold)}
+.home-gallery-meta,.home-gallery-controls,.home-gallery-dots{display:flex;align-items:center;gap:.55rem;flex-wrap:wrap}
+.home-gallery-meta{justify-content:space-between}
+.home-gallery-caption{margin:0;min-width:0;overflow-wrap:anywhere;font-weight:600}
+.home-gallery-controls[hidden]{display:none}
+.home-gallery-dots button{display:grid;place-items:center;width:34px;height:36px;padding:0;border:0;background:transparent;cursor:pointer}
+.home-gallery-dots button::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--muted)}
+.home-gallery-dots button[aria-current=true]::before{width:19px;border-radius:12px;background:var(--gold)}
+.home-gallery-dots button:focus-visible{outline:2px solid var(--gold);border-radius:8px}
+@media(max-width:600px){.home-gallery-media{aspect-ratio:1.45}.home-gallery-controls{width:100%}}
+@media(prefers-reduced-motion:reduce){.home-gallery.is-rotating .home-gallery-media::after{animation:none}}
+
+/* Contextual navigation, in the existing Evening palette. */
+#main .od-links{gap:.65rem}
+#main .od-links a.od-link:not(.btn){
+ gap:.8rem;justify-content:space-between;min-width:0;max-width:100%;padding:.35rem .4rem .35rem .9rem;
+ border:1px solid var(--edge);border-radius:12px;background:var(--glass);color:var(--ink);
+ text-decoration:none;text-align:start;overflow-wrap:anywhere;
+ box-shadow:inset 0 1px color-mix(in srgb,var(--ink) 9%,transparent);
+ transition:background-color .18s,border-color .18s,box-shadow .18s;
+}
+#main .od-links .od-link-arrow{
+ display:grid;place-items:center;flex:0 0 32px;height:32px;border-radius:8px;
+ color:var(--gold);background:color-mix(in srgb,var(--gold) 10%,transparent);
+}
+#main .od-links a.od-link:is(:hover,:focus-visible){border-color:var(--gold)}
+#main .od-links a.od-link:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+ #main .od-link-arrow svg{transition:transform .18s}
+ #main a.od-link:hover .od-link-arrow svg{transform:translateX(3px)}
+}
+@media(max-width:600px){
+ #main .od-care .od-links{align-items:stretch;max-width:26rem;margin-inline:auto}
+}
+html[data-theme] body #main [style*="--cms-weight"] :is(h1,h2,h3,h4,h5,h6,p,li,blockquote,figcaption,summary){
+ font-weight:var(--cms-weight)!important;
+}
+html[data-theme] body #main [style*="--cms-tracking"] :is(h1,h2,h3,h4,h5,h6,p,li,blockquote,figcaption,summary){
+ letter-spacing:var(--cms-tracking)!important;
+}
+html[data-theme] body #main [style*="--cms-case"] :is(h1,h2,h3,h4,h5,h6,p,li,blockquote,figcaption,summary){
+ text-transform:var(--cms-case);
+}

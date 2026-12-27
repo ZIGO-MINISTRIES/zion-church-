@@ -124,12 +124,17 @@ const Site=(()=>{
    for(const [k,name] of Object.entries(tokens)){
      const v=s[k],p="--"+name;
      el.style.removeProperty(p);el.removeAttribute("data-style-"+k);
-     if(["text","bg","primary"].includes(k)?/^#[0-9a-f]{6}$/i.test(v):["body","heading"].includes(k)?["Poppins","Georgia","Arial","Verdana","Rounded"].includes(v):Number.isInteger(v)&&v>=8&&v<=40){
-       el.style.setProperty(p,typeof v==="number"?v+"px":v);
+     if(["text","bg","primary"].includes(k)?/^#[0-9a-f]{6}$/i.test(v):["body","heading"].includes(k)?Object.hasOwn(SiteFonts,v):Number.isInteger(v)&&v>=8&&v<=40){
+       el.style.setProperty(p,typeof v==="number"?v+"px":Object.hasOwn(SiteFonts,v)?SiteFonts[v]:v);
        el.setAttribute("data-style-"+k,"")
      }
    }
    for(const prop of ["bold","italic","round"])el.toggleAttribute("data-copy-"+prop,s[prop]===true);
+   for(const [property,setting] of [["--cms-weight",["400","500","600","700","800"].includes(s.weight)?s.weight:""],
+      ["--cms-tracking",Object.hasOwn(textTracking,s.tracking)?textTracking[s.tracking]:""],
+      ["--cms-case",["none","uppercase","lowercase","capitalize"].includes(s.textCase)?s.textCase:""]]){
+     if(setting)el.style.setProperty(property,setting);else el.style.removeProperty(property)
+   }
    if(["left","center","right","justify"].includes(s.align))el.dataset.copyAlign=s.align;else delete el.dataset.copyAlign;
    for(const [k,min,max,unit] of [["width",40,100,"%"],["height",0,800,"px"]]){
      const valid=Number.isInteger(s[k])&&s[k]>=min&&s[k]<=max;
@@ -309,6 +314,15 @@ const Site=(()=>{
 })();
 
 // Only stable editorial copy is addressable. Never capture submitted or operational content.
+const SiteFonts=Object.freeze({
+  Poppins:"Poppins, sans-serif", Rounded:"Rounded, sans-serif", Georgia:"Georgia, serif",
+  Arial:"Arial, sans-serif", Verdana:"Verdana, sans-serif",
+  Editorial:"'Palatino Linotype', Palatino, Georgia, serif",
+  Classic:"'Times New Roman', Times, serif",
+  Humanist:"'Segoe UI', Tahoma, sans-serif",
+  Monospace:"'Cascadia Mono', Consolas, monospace"
+});
+const textTracking={tight:"-.02em",normal:"0",wide:".045em"};
 const VisualMap=(()=>{
  const selector="h1,h2,h3,h4,h5,h6,p,a,button,label,legend,summary,li,figcaption,blockquote,span,small,strong,em,b,img,dt,dd,time,th";
  const restricted="[data-zion],input,select,textarea,option,script,style,svg,video,audio,iframe,form [role=status],.field-error,.bad-text,[aria-live],.cal,.lazy,.ticker,.next-card,.od-reading,.od-service,.countdown,.san-countdown,.media-card,.cms-piece,[data-managed],.san-stars,.prayer-node,.prayer-list,.prayer-wall,.gallery,.toast,.form-result,.error,.player,.location-social,.contact-direct,.welcome-details,.od-invite,.od-feed,.od-story,.od-days,.tb article";
@@ -374,10 +388,16 @@ const VisualMap=(()=>{
        else if(!photo)style("min-height",rule.height+"px")
      }
      if(["left","center","right","justify"].includes(rule.align))style("text-align",rule.align);
-     if(["Georgia","Arial","Poppins","Verdana","Rounded"].includes(rule.font))style("font-family",rule.font+",sans-serif");
-     if(rule.bold)style("font-weight","700");
+     if(Object.hasOwn(SiteFonts,rule.font))style("font-family",SiteFonts[rule.font]);
+     if(["400","500","600","700","800"].includes(rule.weight))style("font-weight",rule.weight);
+     else if(rule.bold)style("font-weight","700");
      if(rule.italic)style("font-style","italic");
-     if(!photo&&rule.underline)style("text-decoration-line","underline");
+     if(!photo){
+       if(Object.hasOwn(textTracking,rule.tracking))style("letter-spacing",textTracking[rule.tracking]);
+       if(["none","uppercase","lowercase","capitalize"].includes(rule.textCase))style("text-transform",rule.textCase);
+       const decoration=[rule.underline&&"underline",rule.strike&&"line-through"].filter(Boolean).join(" ");
+       if(decoration)style("text-decoration-line",decoration)
+     }
      if(!photo&&Number.isInteger(rule.lineHeight)&&rule.lineHeight>=130&&rule.lineHeight<=200)style("line-height",rule.lineHeight+"%");
      if(photo&&["contain","cover"].includes(rule.fit))style("object-fit",rule.fit);
      if(photo&&["center","top","bottom","left","right"].includes(rule.focus))style("object-position",rule.focus);
