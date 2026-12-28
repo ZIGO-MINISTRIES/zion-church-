@@ -225,14 +225,26 @@ function crud(key, o) {
   if (o.title) root.append(h("h3", { class: "crud-title" }, o.title));
   root.append(tools, wrap);
 
-  const order = h("select",{"aria-label":"Sort membership records",onchange:()=>draw()},
-    ...["full_name","member_no","status","church_location"].map(k=>h("option",{value:k},cols.find(c=>c.k===k)?.l||k)));
-  if(key==="membership_records")tools.insertBefore(order,count);
+  const sortable=cols.filter(c=>!["actions","html","attachment"].includes(c.k));
+  const order=h("select",{"aria-label":"Sort "+res.label,onchange:()=>draw()},
+    h("option",{value:""},"Default order"),sortable.flatMap(c=>[
+      h("option",{value:c.k},c.l+" · ascending"),
+      h("option",{value:"-"+c.k},c.l+" · descending")
+    ]));
+  if(sortable.length)tools.insertBefore(order,count);
+  const read=(record,c)=>c.t==="ref"?(refMap[c.ref]?.[record[c.k]]??""):record[c.k]??"";
+  const compare=new Intl.Collator(undefined,{numeric:true,sensitivity:"base"});
   const filtered = () => {
-    const result=rows.filter(r=>(statusPick==="all"||r.status===statusPick)&&(!query||
-      (res.search||cols.map(c=>c.k)).some(k=>String(r[k]??"").toLowerCase().includes(query))||
-      cols.some(c=>c.t==="ref"&&String((refMap[c.ref]||{})[r[c.k]]||"").toLowerCase().includes(query))));
-    return key==="membership_records"?result.sort((a,b)=>String(a[order.value]||"").localeCompare(String(b[order.value]||""),undefined,{numeric:true})):result;
+    const result=rows.filter(r=>{
+      if(statusPick!=="all"&&r.status!==statusPick)return false;
+      if(!query)return true;
+      return (res.search||cols.map(c=>c.k)).some(k=>String(r[k]??"").toLowerCase().includes(query))||
+        cols.some(c=>c.t==="ref"&&String(read(r,c)).toLowerCase().includes(query));
+    });
+    if(!order.value)return result;
+    const descending=order.value.startsWith("-");
+    const column=sortable.find(c=>c.k===(descending?order.value.slice(1):order.value));
+    return result.sort((a,b)=>(descending?-1:1)*compare.compare(String(read(a,column)),String(read(b,column))));
   };
   let page=0,previousQuery="";
   function draw() {
@@ -243,7 +255,7 @@ function crud(key, o) {
     page=Math.min(page,Math.max(0,Math.ceil(list.length/20)-1));
     count.textContent=list.length+" of "+rows.length+(more?" loaded · load more to search the remaining records":"");
     moreRecords.hidden=!more;moreRecords.disabled=loading;
-    if(exportCsv)exportCsv.disabled=loading||more;
+    if(exportCsv)exportCsv.disabled=loading||more||!list.length;
     clear(wrap);
     if (!list.length) { wrap.append(h("div", { class: "empty" }, h("p", null, rows.length ? "Nothing matches your search." : "Nothing here yet."))); return; }
     const head = h("tr", null, cols.map((c) => h("th", { scope: "col" }, c.l)), h("th", { scope: "col", class: "actions-col" }, "Actions"));
@@ -289,6 +301,11 @@ function crud(key, o) {
       if(form.el.querySelector(".upload-row [aria-busy=true]")){err.textContent="Wait for the upload to finish.";return}
       if (!form.validate()) { err.textContent = "Please fill in the highlighted fields."; return; }
       const vals = Object.assign({}, hiddenDefaults, form.values());
+      const beginning=key==="announcements"?vals.starts_at:vals.publish_from;
+      const ending=key==="announcements"?vals.ends_at:vals.publish_until;
+      if(beginning&&ending&&Date.parse(ending)<=Date.parse(beginning)){
+        err.textContent="Choose a hide time after the show time (India time).";return
+      }
       if(key==="membership_records")for(const k of ["member_no","dob","anniversary","joined_on"])if(!vals[k])vals[k]=null;
       visible.forEach((d) => { if (d.readonly) delete vals[d.k]; });
       saving = true; save.disabled = true;
@@ -322,7 +339,7 @@ function crud(key, o) {
       rows=[...records.values()];offset=start+batch.length;more=batch.length===batchSize;
       loading=false;draw();
       const {page,sub,rest}=parseHash();
-      if(!selectedRecord&&page==="admin"&&(rest[0]==="edit"||["events","prayer_programs"].includes(key)&&rest[0]==="album")&&({events:"events",programs:"prayer_programs",sermons:"sermons",media:"media_items",announcements:"announcements",outreach:"outreach_reports",testimonies:"testimonies",prayers:"prayer_requests"})[sub]===key&&DB.isAdmin()){
+      if(!selectedRecord&&page==="admin"&&(rest[0]==="edit"||["events","prayer_programs"].includes(key)&&rest[0]==="album")&&({events:"events",programs:"prayer_programs",ministries:"ministries",sermons:"sermons",members:"membership_records",media:"media_items",announcements:"announcements",outreach:"outreach_reports",testimonies:"testimonies",prayers:"prayer_requests"})[sub]===key&&DB.isAdmin()){
         selectedRecord=true;
         const id=rest[1];
         let record=rows.find(r=>r.id===id);

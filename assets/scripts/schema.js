@@ -94,6 +94,7 @@ const RES = {
       f("starts_at", "Starts", "datetime", { req: 1 }), f("location", "Location", "text"),
       f("ministry", "Ministry", "select", { options: ["", ...MINS] }), f("capacity", "Capacity (optional)", "number"),
       f("poster_url", "Event gallery poster", "url", {upload:1}),
+      f("publish_from","Show from (India time)","datetime"),f("publish_until","Hide after (India time)","datetime"),
       f("is_public", "Show on the public website", "bool", { def: true })
     ]
   },
@@ -241,5 +242,6 @@ RES.prayer_programs = {
   fields:[f("title","Program title","text",{req:1}),f("details","Details","textarea"),
     f("starts_at","Starts (India time)","datetime",{req:1}),f("ends_at","Ends (India time)","datetime",{req:1}),
     f("join_url","Online meeting URL (HTTPS)","url"),
+    f("publish_from","Show from (India time)","datetime"),f("publish_until","Hide after (India time)","datetime"),
     f("status","Status","select",{options:["draft","published","archived"],def:"draft",req:1})]
 };

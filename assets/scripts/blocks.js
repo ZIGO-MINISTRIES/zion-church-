@@ -269,7 +269,7 @@ function photoViewer(list,index,container){
   clear(pane);
   if(e)pane.append(h("strong",null,e.title),h("small",null,[fmtDateTime(e.starts_at),e.location].filter(Boolean).join(" · ")));
   if(p.src){
-   const image=h("img",{src:p.src,alt:p.caption||e?.title||"",decoding:"async"});
+   const image=h("img",{src:p.src,alt:p.alt||p.caption||e?.title||"",decoding:"async"});
    image.onerror=()=>image.replaceWith(h("span",null,photoError()));
    pane.append(container?h("button",{type:"button",class:"album-zoom",onclick:()=>photoViewer(list.filter(x=>x.src),list.slice(0,index).filter(x=>x.src).length)},image):image);
    if(p.caption&&p.caption!==e?.title)pane.append(h("span",null,p.caption));

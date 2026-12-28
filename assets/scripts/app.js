@@ -60,7 +60,7 @@ function renderHeader() {
     if (!n.items) { li.append(h("a", { href: n.href, ...Site.sharedLinkAttrs(n.sharedLink), "aria-current": n.id === cur ? "page" : null }, n.label)); }
     else {
       const btn = h("button", { class: "nav-top" + (n.id === cur ? " cur" : ""), type: "button", "aria-expanded": "false", onclick: (e) => { e.stopPropagation(); const was = li.classList.contains("open"); closeMenus(); li.classList.toggle("open", !was); btn.setAttribute("aria-expanded", String(!was)); } }, n.label);
-      const menu = h("ul", { class: "menu" + (n.cols ? " cols" : "") }, n.items.map((it) => h("li", null, h("a", { href: it.href }, it.sub ? h("span", null, it.label, h("small", null, it.sub)) : it.label))));
+      const menu = h("ul", { class: "menu" + (n.cols ? " cols" : "") }, n.items.map((it) => h("li", null, h("a", { href: it.href, ...Site.sharedLinkAttrs(it.sharedLink) }, it.sub ? h("span", null, it.label, h("small", null, it.sub)) : it.label))));
       li.append(btn, menu);
     }
     ul.append(li);
