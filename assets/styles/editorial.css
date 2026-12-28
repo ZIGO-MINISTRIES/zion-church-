@@ -467,7 +467,7 @@ body #main:not([data-page=admin]) .btn.primary:hover,.san-dialog .btn.primary:ho
 html body :is(button,input,textarea,select,a,summary):focus-visible{outline:3px solid var(--gold)!important;outline-offset:3px;box-shadow:0 0 0 3px #182347!important}
 html[data-theme=night] :is(#main,.modal,.san-dialog,.desk-dialog,.app-shell) :is(.card,.page-head,.tabs,.tab,.btn:not(.primary),.chip,.empty,.cms-piece,.desk-list,.desk-block,.desk-group,.desk-dock,.od-reading,.sanctuary-next,.cd,.list-row,table,td,th,.modal-body,.app-side,.app-main,.pager a,.contact-desk,.content-col,.note-card,.social-link,.icon-btn){background:#161f32!important;color:var(--ink)!important;border-color:var(--edge)!important}
 html[data-theme=night] :is(#main,.modal,.san-dialog,.desk-dialog) :is(h1,h2,h3,h4,p,small,.muted,.lead,li,label,.help,.link,a:not(.primary),strong,b,figcaption,blockquote,.eyebrow,summary,.od-days button:not([aria-pressed=true])){color:var(--ink)!important}
-html[data-theme=night] #main .od-opening h1 em,html[data-theme=night] #main .eyebrow{color:var(--gold)!important}
+html[data-theme=night] #main .od-opening h1 em,html[data-theme=night] #main .eyebrow{color:var(--emphasis-ink,var(--gold))!important}
 html[data-theme=night] :is(.desk-dialog,.modal,.desk-hero,.desk-group,.contact-direct,.contact-jumps){background:#111a2c;color:var(--ink)}
 html[data-theme=night] #main :is(.tab.active,.tab[aria-selected=true],.chip.active){background:#344b92!important}
 @media(max-width:1150px){.san-paths,.san-stars{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -539,10 +539,12 @@ html[data-theme=night] .san-dialog.drawer :is(.form-success,.success,.note,.aler
 /* Evening glass. Keep a dark base behind content, especially over the aurora. */
 :root{--pane:linear-gradient(122deg,rgba(101,146,219,.23),rgba(22,38,65,.06) 58%,rgba(62,155,179,.14)),rgba(16,26,46,.46);--glint:inset 0 1px 0 #ffffff16,0 12px 38px #0002}
 #site-header.site-header{background:rgba(14,21,37,.76)!important;backdrop-filter:blur(22px) saturate(140%);box-shadow:var(--glint)}
-#site-header .nav-bar a.brand img{width:clamp(112px,13vw,142px);height:auto;aspect-ratio:1.82;object-fit:cover;background:#000;transition:transform .22s,box-shadow .22s;transform-origin:left center}
+#site-header .nav-bar a.brand img{width:clamp(124px,14.5vw,160px);height:auto;aspect-ratio:1.82;object-fit:contain;background:#000;transition:transform .22s,box-shadow .22s;transform-origin:left center}
+/* The official square file has black top and bottom margins around the full wordmark. */
+#site-header .nav-bar a.brand img[src$="/zigo-official.jpg"]{object-fit:cover;object-position:center}
 #site-header .brand{position:relative}
 @media(hover:hover) and (pointer:fine){
- #site-header .nav-bar a.brand:is(:hover,:focus-visible) img{position:relative;transform:translateY(4px) scale(1.17);box-shadow:0 9px 30px #000a,0 0 0 1px #e5b86988}
+ #site-header .nav-bar a.brand:is(:hover,:focus-visible) img{position:relative;transform:translateY(4px) scale(1.12);box-shadow:0 9px 30px #000a,0 0 0 1px #e5b86988}
  #site-header .brand .name{transition:transform .22s}
  #site-header .brand:is(:hover,:focus-visible) .name{transform:translateX(22px)}
 }
@@ -553,10 +555,7 @@ html[data-theme=night] .san-dialog.drawer :is(.form-success,.success,.note,.aler
 }
 @media(max-width:760px){
  #main .home-story .od-opening .gather-photo img{height:min(95vw,620px)}
- #site-header .nav-bar a.brand img{width:clamp(86px,25vw,130px)}
-}
-@media(max-width:380px){
- #site-header .nav-bar a.brand img{width:78px}
+ #site-header .nav-bar a.brand img{width:clamp(94px,27vw,144px)}
 }
 html[data-theme=night] #main .home-story :is(.od-story,.od-times,.od-life,.od-care,.od-invite,.od-events,.od-reading),html[data-theme=night] #main .container.section :is(.page-head,.card:not(.primary)),#main .home-story .san-paths>a,#main .home-story .next-card,#main .home-story .od-invite>.card{
  background:var(--pane)!important;box-shadow:var(--glint);border-color:#b1d3ff35!important
@@ -583,7 +582,7 @@ html[data-theme=night] #main .home-story .od-invite .list-row .accent{color:#f0c
 #main .home-story .od-opening .cta-row{align-items:center}
 #main .home-story .od-opening .cta-row a{display:inline-flex;align-items:center}
 @media(max-width:640px){
- #site-header .nav-bar a.brand img{width:clamp(84px,30vw,132px)}
+ #site-header .nav-bar a.brand img{width:clamp(90px,31vw,144px)}
  #main .home-story .od-opening .cta-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px}
  #main .home-story .od-opening .cta-row button{grid-column:1/-1;width:100%}
 }
@@ -601,22 +600,54 @@ html[data-theme=night] #main .home-story .od-invite .list-row .accent{color:#f0c
 .san-dialog .wall-request .row{position:sticky;bottom:0;background:#161f32;padding-block:.65rem;z-index:1}
 .san-dialog .wall-request :is(input,textarea,select){scroll-margin-block:90px}
 
-/* One type scale for static, CMS and form content. */
+/* Editorial hierarchy with a warm palette for public copy. */
 html[data-theme]{
  --type:Poppins,"Noto Sans Kannada","Noto Sans Devanagari",sans-serif;
- --display:var(--type);--body:var(--type);
- --headline:clamp(2rem,3.65vw,3.65rem);--section:clamp(1.5rem,2.25vw,2.25rem);
+ --display:Georgia,"Noto Sans Kannada","Noto Sans Devanagari",serif;
+ --body:var(--type);
+ --headline:clamp(2.2rem,4.3vw,4.25rem);--section:clamp(1.55rem,2.4vw,2.4rem);
  --subtitle:clamp(1.125rem,1.4vw,1.375rem);--copy:1rem;--caption:.875rem;
+ --heading-ink:#30251e;--reading-ink:#40352d;--emphasis-ink:#89521f;--secondary-ink:#5b5046;
 }
+html[data-theme=night]{
+ --heading-ink:#fff2de;--reading-ink:#e9e0d4;--emphasis-ink:#f2c988;--secondary-ink:#cbc0b2;
+}
+html[data-theme]:lang(kn){--display:"Noto Sans Kannada",Poppins,sans-serif}
+html[data-theme]:lang(hi){--display:"Noto Sans Devanagari",Poppins,sans-serif}
 html[data-theme] body :is(h1,h2,h3,h4,h5,h6,p,small,a,span,label,input,textarea,button,select,summary,strong,b,li,blockquote,em,td,th){font-family:var(--type)!important}
-html[data-theme] body #main:not([data-page=admin]) :is(h1,h2,h3,h4){line-height:1.26!important;font-weight:600!important;letter-spacing:-.025em!important;overflow-wrap:anywhere}
+html[data-theme] body #main:not([data-page=admin]) :is(h1,h2,h3,h4){line-height:1.26!important;font-weight:600!important;letter-spacing:-.02em!important;overflow-wrap:anywhere}
+html[data-theme] #main:not([data-page=admin]) :is(h1,.yb-title,.od-band > h2,.od-care h2,.od-watch .split h2,.prose > h2,.content-col > h2,.cms-copy > h2,.welcome-details > h2),
+html[data-theme] #main:not([data-page=admin]) :is(h1,.yb-title) em{
+ font-family:var(--display)!important;text-wrap:balance;
+}
+html[data-theme] #main:not([data-page=admin]) :is(.od-opening h1,.entry-top h1,.page-head h1) em{
+ color:var(--emphasis-ink);font-style:italic;font-weight:inherit;
+}
 html[data-theme] #main h1{font-size:var(--headline)!important}
-html[data-theme] #main .home-story .od-opening h1{font-size:clamp(2rem,4.1vw,4.7rem)!important;line-height:1.15!important}
+html[data-theme] #main .home-story .od-opening h1{font-size:clamp(2.3rem,4.65vw,5rem)!important;line-height:1.12!important}
 html[data-theme] #main h2{font-size:var(--section)!important}
 html[data-theme] #main :is(h3,h4,.od-service strong,.od-paths>a){font-size:var(--subtitle)!important}
 html[data-theme] #main :is(p,li,input,textarea,select,.btn,.od-days button,.contact-number){font-size:var(--copy)!important;line-height:1.65!important}
 html[data-theme] #main p.lead{font-size:clamp(1.05rem,1.3vw,1.22rem)!important}
 html[data-theme] #main :is(small,.eyebrow,.help){font-size:var(--caption)!important}
+html[data-theme] #main:not([data-page=admin]) :is(.prose > p,.prose > ul,.prose > ol,.page-head > .lead,.od-opening .lead,.entry-top > div > p,.od-watch .lead,.cms-copy > p){
+ max-inline-size:65ch;text-wrap:pretty;
+}
+html[data-theme] #main:not([data-page=admin]) :is(.od-reading,.yb-verse,.blk-quote,.quote-card,.tb,.cms-piece) blockquote{
+ font-family:var(--display)!important;font-style:italic;line-height:1.5;
+}
+html[data-theme] #main:not([data-page=admin]) .prose{ text-align:start; }
+html[data-theme] #main .od-reading blockquote{max-inline-size:42ch;margin-inline:auto;text-align:center;text-wrap:pretty}
+html[data-theme] #main .od-reading figcaption{font-weight:500}
+html[data-theme] body #main[data-page]:not([data-page=admin]) :where(h1,.yb-title,.od-band > h2,.od-care h2,.od-watch .split h2,.prose > h2,.content-col > h2,.cms-copy > h2,.welcome-details > h2,.od-reading blockquote){color:var(--color-text,var(--heading-ink))!important}
+html[data-theme] body #main[data-page]:not([data-page=admin]) :where(.prose > p,.prose > li,.page-head > .lead,.od-opening .lead,.entry-top > div > p,.od-watch .lead,.cms-copy > p){color:var(--color-text,var(--reading-ink))!important}
+html[data-theme] body #main[data-page]:not([data-page=admin]) :where(.od-reading figcaption){color:var(--color-text,var(--secondary-ink))!important}
+html[data-theme] #main:not([data-page=admin]) :is(.eyebrow,.od-opening h1 em,.entry-top h1 em){color:var(--emphasis-ink)}
+html[data-theme] #main:not([data-page=admin]) :is(.prose,.cms-copy) :is(strong,b){font-weight:700}
+html[data-theme]:is(:lang(kn),:lang(hi)) body #main:not([data-page=admin]) :is(h1,h2,h3,h4){
+ letter-spacing:normal!important;line-height:1.36!important;
+}
+html[data-theme]:is(:lang(kn),:lang(hi)) #main:not([data-page=admin]) :is(.od-opening h1,.entry-top h1) em{font-style:normal}
 html[data-theme] #main [hidden]{display:none!important}
 html[data-theme] #main .contact-desk{background:transparent!important;box-shadow:none;gap:clamp(18px,3vw,48px)}
 html[data-theme] #main .contact-direct{background:radial-gradient(ellipse at 0 0,#27567477,transparent 85%),var(--pane)!important;box-shadow:var(--glint)}
@@ -841,7 +872,7 @@ main [data-copy-align="justify"] :is(.cms-copy,p,blockquote,.lead){margin-inline
 #main .facts[hidden]{display:none!important}
 #main .fact :is(b,span){overflow-wrap:anywhere}
 
-html[data-theme] body #main .year-banner .yb-title{color:var(--color-text,#f4f6f9);overflow-wrap:anywhere}
+html[data-theme] body #main .year-banner .yb-title{color:var(--color-text,var(--heading-ink));overflow-wrap:anywhere}
 
 /* CMS layout presets preserve the page order and collapse on narrow screens. */
 #main .home-story .od-opening[data-cms-layout="stack"],
