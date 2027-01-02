@@ -1186,10 +1186,10 @@ html[data-theme] #main [data-responsive-element][style*="--ve-"][style*="-width:
 #main .daily-verse-toggle{
  font:inherit;font-size:.78rem;font-weight:600;white-space:nowrap;color:inherit;
  background:transparent;border:1px solid var(--edge,#b1d3ff55);
- border-radius:10px;padding:0 12px;min-height:40px;cursor:pointer;
+ border-radius:10px;padding:0 12px;min-height:44px;cursor:pointer;
 }
 #main .daily-verse-toggle:focus-visible{outline:2px solid var(--emphasis-ink,#e5b869);outline-offset:2px}
-#main .daily-verse-banner:is(:hover,:focus-within) .daily-verse-track{animation-play-state:paused}
+#main .daily-verse-window:hover .daily-verse-track{animation-play-state:paused}
 #main .daily-verse-banner:is(.is-paused,.is-preview) .daily-verse-track{
  width:auto;animation:none;transform:none;
 }
@@ -1205,7 +1205,7 @@ html[data-theme] #main [data-responsive-element][style*="--ve-"][style*="-width:
   grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;padding-block:5px 10px;
  }
  #main .daily-verse-label{grid-row:1;grid-column:1}
- #main .daily-verse-toggle{grid-row:1;grid-column:2;min-height:36px}
+ #main .daily-verse-toggle{grid-row:1;grid-column:2;min-height:44px}
  #main .daily-verse-window{grid-column:1/-1;grid-row:2}
 }
 @media(prefers-reduced-motion:reduce){
