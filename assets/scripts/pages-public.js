@@ -110,34 +110,78 @@ function welcomePage() {
 }
 
 /* ---------- home ---------- */
+const IST_DAY_MS=86400000, IST_OFFSET_MS=19800000;
+function dailyVerseDay(now=Date.now()){
+  return Math.floor((now+IST_OFFSET_MS)/IST_DAY_MS);
+}
+function dailyVerseForDate(now=Date.now()){
+  const day=dailyVerseDay(now);
+  const index=((day%DAILY_VERSES.length)+DAILY_VERSES.length)%DAILY_VERSES.length;
+  return DAILY_VERSES[index];
+}
+function dailyVerseBanner(){
+  const title=h("figcaption",{class:"eyebrow daily-verse-label"},t("verse.kicker"));
+  const text=h("span",{class:"daily-verse-text"}),ref=h("cite",{class:"daily-verse-reference"});
+  const first=h("div",{class:"daily-verse-item","aria-live":"polite"},text,ref);
+  const repeatedText=h("span",{class:"daily-verse-text"}),repeatedRef=h("cite",{class:"daily-verse-reference"});
+  const repeated=h("div",{class:"daily-verse-item daily-verse-repeat","aria-hidden":"true"},repeatedText,repeatedRef);
+  const track=h("div",{class:"daily-verse-track"},first,repeated);
+  const viewport=h("div",{class:"daily-verse-window"},track);
+  let paused=false,lastDay,rollover,observer,active=true;
+  const pauseLabel=ds("Pause verse banner","ವಚನದ ಚಲನೆಯನ್ನು ನಿಲ್ಲಿಸಿ","वचन बैनर रोकें");
+  const resumeLabel=ds("Resume verse banner","ವಚನದ ಚಲನೆಯನ್ನು ಮುಂದುವರಿಸಿ","वचन बैनर फिर चलाएँ");
+  const toggle=h("button",{class:"daily-verse-toggle",type:"button","aria-label":pauseLabel,"aria-pressed":"false",title:pauseLabel},ds("Pause","ವಿರಾಮ","रोकें"));
+  const verse=h("figure",{class:"verse card daily-verse-banner"},title,viewport,toggle);
+  const motion=matchMedia("(prefers-reduced-motion: reduce)");
+  function measure(){
+    if(!active||!viewport.isConnected||paused||motion.matches||Site.frame)return;
+    const width=Math.round(viewport.getBoundingClientRect().width);
+    if(width<1)return;
+    track.style.setProperty("--verse-window",width+"px");
+    const distance=first.getBoundingClientRect().width;
+    if(distance>0)track.style.setProperty("--verse-duration",Math.max(12,distance/48)+"s");
+  }
+  function refresh(){
+    if(!active)return;
+    const now=Date.now(),day=dailyVerseDay(now);
+    if(day!==lastDay){
+      lastDay=day;
+      const [value,reference]=dailyVerseForDate(now);
+      text.textContent=repeatedText.textContent="“"+value+"”";
+      ref.textContent=repeatedRef.textContent=reference+" · KJV";
+      verse.dataset.verseDay=String(day);
+      requestAnimationFrame(measure);
+    }
+    clearTimeout(rollover);
+    rollover=setTimeout(refresh,Math.max(1000,(day+1)*IST_DAY_MS-IST_OFFSET_MS-now+100));
+  }
+  toggle.addEventListener("click",()=>{
+    paused=!paused;
+    verse.classList.toggle("is-paused",paused);
+    toggle.setAttribute("aria-pressed",String(paused));
+    toggle.setAttribute("aria-label",paused?resumeLabel:pauseLabel);
+    toggle.title=paused?resumeLabel:pauseLabel;
+    toggle.textContent=paused?ds("Resume","ಮುಂದುವರಿಸಿ","चलाएँ"):ds("Pause","ವಿರಾಮ","रोकें");
+    requestAnimationFrame(measure);
+  });
+  if(Site.frame){verse.classList.add("is-preview");toggle.hidden=true}
+  observer=new ResizeObserver(measure);
+  observer.observe(viewport);observer.observe(first);
+  motion.addEventListener("change",measure);
+  document.addEventListener("visibilitychange",refresh);
+  window.addEventListener("focus",refresh);
+  onLeave(()=>{
+    active=false;clearTimeout(rollover);observer.disconnect();
+    document.removeEventListener("visibilitychange",refresh);
+    window.removeEventListener("focus",refresh);
+    motion.removeEventListener("change",measure);
+  });
+  refresh();
+  return verse;
+}
 function homePage() {
   const yt = CONFIG.yearTheme;
-  /* verse card */
-  const configuredReadings=Site.readings();
-  const readings=!D.verseOptions?.daily&&configuredReadings.length?configuredReadings:DAILY_VERSES;
-  let vi = 0;
-  const vt = h("blockquote"), vr = h("figcaption");
-  const showVerse = (i) => {
-    vi = (i + readings.length) % readings.length;
-    vt.textContent = "“" + readings[vi][0] + "”";
-    vr.textContent = readings[vi][1] + (readings===DAILY_VERSES?" · KJV":"");
-  };
-  /* Manual verse navigation avoids unexpected reading interruptions. */
-  const verse = h("figure", { class: "verse card", "aria-live": "polite" }, h("span", { class: "eyebrow" }, t("verse.kicker")), vt, vr,
-    h("div", { class: "verse-nav" }, h("button", { class: "icon-btn", type: "button", "aria-label": "Previous verse", onclick: () => showVerse(vi - 1) }, "←"), h("button", { class: "icon-btn", type: "button", "aria-label": "Next verse", onclick: () => showVerse(vi + 1) }, "→")));
-
-  if(D.verseOptions?.rotate){
-    let paused=false;
-    const pauseLabel=ds("Pause verses","ವಚನಗಳ ಸರದಿಯನ್ನು ವಿರಾಮಗೊಳಿಸಿ","वचनों का क्रम रोकें");
-    const resumeLabel=ds("Resume verses","ವಚನಗಳ ಸರದಿಯನ್ನು ಮುಂದುವರಿಸಿ","वचनों का क्रम फिर शुरू करें");
-    const toggle=h("button",{type:"button",class:"btn sm ghost",onclick:()=>{
-      paused=!paused;toggle.textContent=paused?resumeLabel:pauseLabel;toggle.setAttribute("aria-pressed",String(paused))
-    }},pauseLabel);
-    toggle.setAttribute("aria-pressed","false");verse.querySelector(".verse-nav").append(toggle);
-    const motion=matchMedia("(prefers-reduced-motion: reduce)");
-    const rotate=setInterval(()=>{if(!paused&&!motion.matches&&!document.hidden&&!verse.matches(":hover,:focus-within")){verse.setAttribute("aria-live","off");showVerse(vi+1);verse.setAttribute("aria-live","polite")}},30000);
-    onLeave(()=>clearInterval(rotate));
-  }
+  const verse=dailyVerseBanner();
   const hero = h("section", { class: "hero" }, h("div", { class: "container hero-grid" },
     h("div", null, h("span", { class: "eyebrow" }, "ZIGO MINISTRIES · BENGALURU"), h("h1", { html: t("hero.h1") }), h("p", { class: "lead" }, t("hero.p")),
       h("div", { class: "cta-row" }, h("a", { class: "btn primary lg", href: "#visit" }, t("hero.visit"), icon("arrow", 18)), h("a", { class: "btn ghost lg", href: "#watch/live" }, icon("video", 18), t("nav.live")))),
@@ -145,20 +189,6 @@ function homePage() {
     verse));
 
 
-  let lastDay;
-  function refreshReading() {
-    const number = Math.floor((Date.now()+19800000)/86400000);
-    if (lastDay === number) return;
-    lastDay = number;
-    showVerse((readings===DAILY_VERSES?2:1)*number);
-  }
-  refreshReading();
-  const clock = setInterval(refreshReading,60000);
-  document.addEventListener("visibilitychange", refreshReading);
-  onLeave(()=>{
-    clearInterval(clock);
-    document.removeEventListener("visibilitychange", refreshReading);
-  });
   // Keep the original CMS index reserved for the optional annual theme.
   const banner = yt.title ? h("section",{class:"year-banner"},
     h("div",{class:"container yb-text"},yt.lead?h("span",Site.sharedField("Annual introduction"),yt.lead):null,h("span",{class:"yb-title",...Site.sharedField("Annual theme")},yt.title),yt.year?h("span",Site.sharedField("Year"),yt.year):null)) : h("template");
