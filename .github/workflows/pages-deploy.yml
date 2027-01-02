@@ -1,7 +1,7 @@
 name: Deploy verified GitHub Pages release
 on:
   push:
-    branches: [main]
+    branches: [main, youtube-automatic-feed-2027]
   workflow_dispatch:
   schedule:
     - cron: "17,47 * * * *"
@@ -34,10 +34,28 @@ jobs:
           YOUTUBE_SERMONS_PLAYLIST_ID: ${{ vars.YOUTUBE_SERMONS_PLAYLIST_ID }}
           YOUTUBE_WORSHIP_PLAYLIST_ID: ${{ vars.YOUTUBE_WORSHIP_PLAYLIST_ID }}
         run: python3 .github/scripts/youtube_feed.py public/assets/youtube-feed.json
+      - name: Verify configured channel and report public playlists
+        if: github.ref != 'refs/heads/main'
+        env:
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+        run: |
+          python3 - <<'PY'
+          import sys, os, json
+          sys.path.insert(0, ".github/scripts")
+          from youtube_feed import YouTube, CHANNEL
+          data=json.load(open("public/assets/youtube-feed.json"))
+          print("Eligible counts:", {k:len(v) for k,v in data["groups"].items()})
+          print("Playlist status:", data["playlistStatus"])
+          for p in YouTube(os.environ["YOUTUBE_API_KEY"]).pages("playlists", part="snippet,status", channelId=CHANNEL):
+              if p.get("status",{}).get("privacyStatus")=="public":
+                  print(json.dumps({"id":p["id"],"title":p["snippet"]["title"]},ensure_ascii=True))
+          PY
       - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main'
         with:
           path: public
   deploy:
+    if: github.ref == 'refs/heads/main'
     needs: verify
     runs-on: ubuntu-latest
     permissions:
