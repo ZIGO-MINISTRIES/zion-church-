@@ -18,8 +18,12 @@ sermon notes, speaker/category search, Facebook Live and editor preview remain.
    ([channel](https://www.youtube.com/@ZionChurchBanglore1999)).
    The runner obtains the uploads playlist from the channel API. It finds exactly
    one public playlist titled **Sermons** and **Worship & Praise** (case-insensitive;
-   ampersand and “and” equivalent). If either playlist has a different name or
-   ambiguous matches, create Actions repository variables
+   ampersand and “and” equivalent). The real channel currently has no exact
+   Worship & Praise playlist, so the two verified public playlists Sunday Worship
+   (PL6lEg6IAlJw1Cn8FVuyc9K271XNwWu5PH) and SUNDAY KANNADA WORSHIP
+   (PL6lEg6IAlJw2vtJwN3uBFmXPMNOb6C35E) are combined and deduplicated.
+   An exact Worship & Praise playlist or explicit override takes priority.
+   To override the selections or resolve ambiguous matches, create Actions repository variables
    **YOUTUBE_SERMONS_PLAYLIST_ID** and/or **YOUTUBE_WORSHIP_PLAYLIST_ID** using
    the exact value after `list=` in each corresponding playlist URL. Do not
    guess IDs. The workflow prints verified IDs and warns about unresolved playlists.
