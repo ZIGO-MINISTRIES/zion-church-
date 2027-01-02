@@ -245,7 +245,7 @@ function sermonCard(s) {
   const th = sermonThumb(s);
   const meta = [s.preached_on ? fmtDate(s.preached_on) : "", s.speaker, s.category].filter(Boolean).join(" · ");
   return h("article", { class: "card media-card",...(Site.frame?{"data-managed":"sermons","data-record":s.id}:{}) },
-    s.video_url ? h("button", { class: "thumb", type: "button", "aria-label": "Play " + s.title, onclick: () => dsTheater(s) }, th ? h("img", { src: th, alt: "", loading: "lazy", width: 480, height: 360 }) : null, h("span", { class: "play-ico" }, icon("play", 22))) : null,
+    s.video_url ? h("button", { class: "thumb", type: "button", "aria-label": "Play " + s.title, onclick: () => s.youtubeEmbeddable===false?window.open(s.video_url,"_blank","noopener"):dsTheater(s) }, th ? h("img", { src: th, alt: "", loading: "lazy", width: 480, height: 360 }) : null, h("span", { class: "play-ico" }, icon("play", 22))) : null,
     h("div", { class: "media-body" }, h("h3", null, s.title), meta ? h("p", { class: "muted small" }, meta) : null,
       s.video_url ? null : sermonAudio(s.audio_url), sermonNotesAction(s.notes_url,"btn ghost sm")));
 }
@@ -272,15 +272,43 @@ function sermonLibrary() {
     results.append(h("div", { class: "grid g3" }, list.slice(0, shown).map(sermonCard)));
     if (list.length > shown) more.append(h("button", { class: "btn ghost", type: "button", onclick: () => { shown += 9; draw(); } }, ds("Show more","ಇನ್ನಷ್ಟು ತೋರಿಸಿ","और दिखाएँ")));
   }
-  safeList("sermons", { filter: { is_published: true }, order: ["preached_on", false] }).then((r) => {
+  function setRows(r) {
     rows=r;
+    const speaker=speakers.value;
+    while(speakers.options.length>1)speakers.remove(1);
+    catBox.replaceChildren();
     for(const name of new Set(r.map(x=>x.speaker).filter(Boolean)))speakers.append(h("option",{value:name},name));
-    for(const topic of new Set(["All",...r.map(x=>x.category).filter(Boolean)])){
+    speakers.value=[...speakers.options].some(o=>o.value===speaker)?speaker:"";
+    const topics=new Set(["All",...r.map(x=>x.category).filter(Boolean)]);
+    if(!topics.has(cat))cat="All";
+    for(const topic of topics){
       catBox.append(h("button",{class:"chip-btn",type:"button","data-topic":topic,
         onclick:()=>{cat=topic;shown=9;draw()}},topic==="All"?ds("All","ಎಲ್ಲ","सभी"):topic))
     }
     draw()
-  });
+  }
+  const cms=safeList("sermons",{filter:{is_published:true},order:["preached_on",false]}).catch(()=>[]);
+  if(Site.frame)cms.then(setRows);
+  else {
+    const status=h("p",{class:"muted small",role:"status"},ds("Loading sermons from YouTube…","YouTube ನಿಂದ ಪ್ರಸಂಗಗಳನ್ನು ಲೋಡ್ ಮಾಡಲಾಗುತ್ತಿದೆ…","YouTube से उपदेश लोड हो रहे हैं…"));
+    root.prepend(status);
+    let last="", result=null, curated=[];
+    function refresh(){
+      if(!result)return;
+      status.textContent=ytStatus(result,"sermons");
+      const byId=new Map(curated.map(s=>[youtubeId(s.video_url),s]));
+      const next=YouTubeFeed.list(result.feed,"sermons").map(v=>({
+        ...byId.get(v.id),id:byId.get(v.id)?.id||v.id,title:v.title,
+        preached_on:YouTubeFeed.day(v.publishedAt),video_url:"https://www.youtube.com/watch?v="+v.id,
+        youtubeEmbeddable:v.embeddable
+      }));
+      const signature=JSON.stringify(next);
+      if(signature!==last){last=signature;setRows(next)}
+    }
+    cms.then(r=>{curated=r;refresh()});
+    YouTubeFeed.subscribe(value=>{result=value;refresh()});
+    root.append(h("div",{class:"cta-row"},ytChannelLink()));
+  }
   return root;
 }
 function mediaGrid(kinds, emptyText, channelPath) {
@@ -308,8 +336,7 @@ function notesList() {
   });
 }
 function liveTab() {
-  const yt = h("div", { class: "card" }, h("span", { class: "eyebrow" }, "YouTube Live"), h("h3", null, "Watch on YouTube"), createPlayer(null, { label: "Play live service", title: "Zion YouTube live", channel: true }),
-    h("p", {class:"muted"}, t("watch.offline")),
+  const yt = h("div", { class: "card" }, h("span", { class: "eyebrow" }, "YouTube Live"), h("h3", null, "Watch on YouTube"), Site.frame?createPlayer(null, { label: "Play live service", title: "Zion YouTube live", channel: true }):ytLivePanel(),
     h("div", { class: "cta-row" }, ctaBtn({ label: "YouTube", href: CONFIG.social.youtube, sharedField:"YouTube", kind: "ghost", icon: "ext" })));
   const fbUrl = CONFIG.live.facebookUrl;
   const fb = h("div", { class: "card" }, h("span", { class: "eyebrow" }, "Facebook Live"), h("h3", null, "Watch on Facebook"),
@@ -317,11 +344,13 @@ function liveTab() {
       : h("div", { class: "note-card" }, h("p", null, CONFIG.social.facebook ? "Join us live on our Facebook page." : "Our Facebook Live will appear here once the church adds its Facebook page.")),
     CONFIG.social.facebook ? h("div", { class: "cta-row" }, ctaBtn({ label: "Open Facebook", href: CONFIG.social.facebook, sharedField:"Facebook", kind: "ghost", icon: "ext" })) : null);
   const sched = h("div", { class: "card" }, h("h3", null, "When we go live"), serviceRows(onsite()), h("p", { class: "muted small" }, "Services are streamed live when possible. Recordings are added to the Sermons tab."));
-  return h("div", { class: "stack" }, h("div", { class: "grid g2" }, yt, fb), sched);
+  return h("div", { class: "stack" }, h("div", { class: "grid g2" }, yt, fb), sched,
+    Site.frame?null:h("section",{class:"stack"},h("h2",null,ds("Latest uploads","ಇತ್ತೀಚಿನ ವೀಡಿಯೊಗಳು","नवीनतम वीडियो")),ytVideoGrid("uploads",{limit:6})),
+    Site.frame?null:h("section",{class:"stack"},h("h2",null,ds("Video gallery","ವೀಡಿಯೊ ಗ್ಯಾಲರಿ","वीडियो गैलरी")),h("p",{class:"muted small"},ds("More channel videos from the last two years.","ಕಳೆದ ಎರಡು ವರ್ಷಗಳ ಇನ್ನಷ್ಟು ವೀಡಿಯೊಗಳು.","पिछले दो वर्षों के और वीडियो।")),ytVideoGrid("uploads",{skip:6})));
 }
 function watchPage(sub) {
-  const tabs = [{ id: "live", label: "Live", render: liveTab }, { id: "sermons", label: "Sermons", render: sermonLibrary }, { id: "songs", label: "Songs & playlists", render: () => mediaGrid(["song", "playlist"], "Songs and playlists are coming", "/playlists") },
-    { id: "notes", label: "Sermon notes", render: notesList }, { id: "inspire", label: "Inspiration", render: () => mediaGrid(["inspiration"], "Short inspirational videos are coming", "/shorts") }];
+  const tabs = [{ id: "live", label: "Live", render: liveTab }, { id: "sermons", label: "Sermons", render: sermonLibrary }, { id: "songs", label: "Songs & playlists", render: () => Site.frame?mediaGrid(["song", "playlist"], "Songs and playlists are coming", "/playlists"):ytVideoGrid("worship") },
+    { id: "notes", label: "Sermon notes", render: notesList }, { id: "inspire", label: "Inspiration", render: () => Site.frame?mediaGrid(["inspiration"], "Short inspirational videos are coming", "/shorts"):ytInspiration() }];
   return tabbed("watch", sub, tabs.map((x) => Object.assign({}, x)), { eyebrow: t("nav.watch"), title: "Watch, listen and grow", lead: "Join our livestream, search every sermon, and find songs, notes and short encouragements." });
 }
 
@@ -499,3 +528,4 @@ function contactPage() {
     h("div",{class:"contact-desk"},channels,desk),
     h("section",{id:"church-locations",tabindex:"-1"},h("h2",null,tr("Church locations","ಸಭೆಯ ಸ್ಥಳಗಳು","चर्च के स्थान")),h("div",{class:"grid g3"},cards)));
 }
+
