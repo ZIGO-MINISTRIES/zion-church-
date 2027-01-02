@@ -137,10 +137,21 @@ def build(api, channel, sermon_id="", worship_id="", now=None):
                  if p.get("status", {}).get("privacyStatus") == "public"]
     sermon, ss = playlist_choice(api, playlists, "Sermons", sermon_id, channel)
     worship, ws = playlist_choice(api, playlists, "Worship & Praise", worship_id, channel)
+    worship_sources = [worship] if worship else []
+    # Existing channel has two verified public worship playlists. Prefer a future
+    # exact Worship & Praise playlist or explicit administrator override.
+    if not worship_id and ws == "missing":
+        fallback = [p["id"] for p in playlists if p["id"] in {
+            "PL6lEg6IAlJw1Cn8FVuyc9K271XNwWu5PH",  # Sunday Worship
+            "PL6lEg6IAlJw2vtJwN3uBFmXPMNOb6C35E",  # SUNDAY KANNADA WORSHIP
+        }]
+        if fallback:
+            worship_sources = fallback
+            worship, ws = fallback[0], "ok"
     # Fetch every relevant playlist page, including nonchronological custom playlists.
     groups = {"uploads": playlist_videos(api, uploads, now),
               "sermons": playlist_videos(api, sermon, now) if sermon else [],
-              "worship": playlist_videos(api, worship, now) if worship else []}
+              "worship": list(dict.fromkeys(v for source in worship_sources for v in playlist_videos(api, source, now)))}
     ids = list(dict.fromkeys(v for group in groups.values() for v in group))
     catalog = {}
     for item in details(api, ids):
@@ -169,7 +180,7 @@ def build(api, channel, sermon_id="", worship_id="", now=None):
         print(f"Live status unavailable: {exc}", file=sys.stderr)
     return {"version": 1, "channelId": channel, "generatedAt": now.isoformat(),
             "playlists": {"uploads": uploads, "sermons": sermon, "worship": worship},
-            "playlistStatus": {"sermons": ss, "worship": ws},
+            "playlistStatus": {"sermons": ss, "worship": ws}, "worshipSources": worship_sources,
             "videos": catalog, "groups": groups, "live": live}
 
 
@@ -187,6 +198,7 @@ def main():
             print(f"::warning::YouTube {kind} playlist {status}; configure the exact public playlist ID.")
     print("YouTube snapshot:", len(payload["videos"]), "eligible videos; live:", payload["live"]["state"])
     print("Playlist IDs:", json.dumps(payload["playlists"]))
+    print("Worship source IDs:", json.dumps(payload["worshipSources"]))
 
 
 if __name__ == "__main__":
