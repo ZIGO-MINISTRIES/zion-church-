@@ -3,6 +3,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: "17,47 * * * *"
 permissions:
   contents: read
 concurrency:
@@ -16,12 +18,22 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 .github/scripts/seo_gate.py --directory .
+      - name: Test YouTube feed and date rules
+        run: |
+          python3 -m unittest discover -s .github/scripts -p test_youtube_feed.py
+          node .github/scripts/test_youtube_browser.cjs
       - name: Stage public files
         run: |
           mkdir public
           cp -r assets public/
           cp index.html robots.txt sitemap.xml .nojekyll CNAME public/
           python3 .github/scripts/seo_gate.py --directory public
+      - name: Refresh public YouTube metadata
+        env:
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+          YOUTUBE_SERMONS_PLAYLIST_ID: ${{ vars.YOUTUBE_SERMONS_PLAYLIST_ID }}
+          YOUTUBE_WORSHIP_PLAYLIST_ID: ${{ vars.YOUTUBE_WORSHIP_PLAYLIST_ID }}
+        run: python3 .github/scripts/youtube_feed.py public/assets/youtube-feed.json
       - uses: actions/upload-pages-artifact@v3
         with:
           path: public
@@ -46,3 +58,4 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 .github/scripts/seo_gate.py
+
