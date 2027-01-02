@@ -281,7 +281,7 @@ function openDoor(main,key){
     if(live && (live.getAttribute("href")!=="#watch/live" || live.textContent.trim()!==t("nav.live")))links.append(live);
     hero.className="od-band od-opening";
     hero.replaceChildren(copy,art);
-    if(verse){verse.querySelectorAll(".verse-nav .icon-btn").forEach((b,i)=>b.setAttribute("aria-label",i?tr("Next verse","ಮುಂದಿನ ವಚನ","अगला वचन"):tr("Previous verse","ಹಿಂದಿನ ವಚನ","पिछला वचन")));verse.className="od-reading";hero.after(verse)}
+    if(verse){verse.classList.remove("verse","card");verse.classList.add("od-reading");hero.after(verse)}
   }
   const ticker=home.querySelector(".ticker");
   const quick=home.querySelector(".b2-section-title")?.closest("section");
